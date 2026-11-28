@@ -291,6 +291,25 @@ const REQUIRED_DOCS = {
  "Public notice": "Advocate's letterhead (signed and stamped), court order, affidavit or gazette, as applicable",
 };
 const NAME_CHANGE_TEMPLATE = "I have changed my name from [OLD NAME] to [NEW NAME], Address: [FULL ADDRESS]";
+const PROP_INTENT = {"For sale":"FOR SALE","For rent":"FOR RENT","Required on rent":"REQUIRED ON RENT","Required on sale":"REQUIRED ON SALE"};
+// Gujarati samples, worded to pass the same newspaper rules
+const GU_INTENT = {"For sale":"વેચવાનો છે ફ્લેટ","For rent":"ભાડે આપવાનો છે ફ્લેટ","Required on rent":"ભાડે ફ્લેટ જોઈએ છે","Required on sale":"ખરીદવા માટે ફ્લેટ જોઈએ છે"};
+function sampleAdGu(cat, sub){
+ if (cat==="Name change") return "મેં મારું નામ [જૂનું નામ] થી બદલીને [નવું નામ] કરેલ છે. સરનામું: [પૂરું સરનામું]";
+ if (cat==="Property") return (GU_INTENT[sub]||GU_INTENT["For sale"])+", [રૂમની સંખ્યા] બીએચકે, [વિસ્તાર]. સંપર્ક [મોબાઈલ નંબર]";
+ if (cat==="Recruitment") return "જોઈએ છે [પુરુષ કે સ્ત્રી] [હોદ્દો], [દુકાન કે કંપની] માટે, [વિસ્તાર]. સંપર્ક [મોબાઈલ નંબર]";
+ if (cat==="Matrimonial") return "લગ્નવિષયક: [જ્ઞાતિ] જ્ઞાતિના [યુવક કે યુવતી], ઉંમર [ઉંમર] વર્ષ, [અભ્યાસ], [વ્યવસાય] માટે યોગ્ય પાત્ર જોઈએ છે. સંપર્ક [મોબાઈલ નંબર]";
+ return "";
+}
+function sampleAd(cat, sub, lang){
+ if (lang==="gu") return sampleAdGu(cat, sub);
+ if (cat==="Name change") return NAME_CHANGE_TEMPLATE;
+ if (cat==="Property") return (PROP_INTENT[sub]||"FOR SALE")+" flat, [SIZE] BHK, in [AREA]. Contact [MOBILE]";
+ if (cat==="Matrimonial") return "MATRIMONIAL: Alliance invited for [CASTE] caste [BOY or GIRL], age [AGE] yrs, [EDUCATION], [JOB]. Contact [MOBILE]";
+ if (cat==="Recruitment") return "REQUIRED [MALE or FEMALE] [POST] for [BUSINESS], [AREA]. Contact [MOBILE]";
+ if (cat==="Lost and found" || cat==="Lost documents") return "LOST: [DOCUMENT or ITEM] of [NAME], number [NUMBER], lost near [PLACE]. Finder please contact [MOBILE]";
+ return "";
+}
 const PROP_TYPES = [["flat"],["bungalow","bunglow"],["tenement","tenament"],["row house","rowhouse","raw house","rawhouse"],["penthouse","pent house"],["shop"],["office"],["showroom","show room"],["plot"]];
 const CASTES = /caste|patel|patidar|kadva|leuva|brahmin|brahman|jain|vania|vaniya|baniya|lohana|rajput|kshatriya|prajapati|soni|darji|panchal|suthar|mistry|modh|nagar|maheshwari|agarwal|marwadi|sindhi|bhanushali|ahir|koli|thakor|rabari|desai|christian|muslim|parsi|any caste|caste no bar/i;
 // Gujarati equivalents so ads typed in Gujarati pass the same checks
@@ -333,8 +352,8 @@ function adRules(cat, text){
   if (!/i\s+have\s+changed\s+my\s+name\s+from\s+.+\s+to\s+.+/.test(t) && !GU.nc.test(t)) err.push("Use the format: I have changed my name from ... to ...");
   if (!/\baddress\s*:/.test(t) && !GU.addr.test(t)) err.push("Add your address after \"Address:\".");
   if (/all purposes|affidavit|notari[sz]ed/.test(t) || GU.ncBad.test(t)) err.push("Leave out \"for all purposes\", the affidavit date and \"notarized\".");
-  if (/\[(old|new) name\]|\[full address\]/.test(t)) err.push("Replace the [brackets] with your details.");
- }
+   }
+ if (/\[[^\]]*\]/.test(t)) err.push("Replace the [brackets] with your details.");
  return err;
 }
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","bold"],dates:[1]}).per===400+175, "DB yellow ₹125 + bold ₹50");
@@ -360,4 +379,4 @@ console.assert(quote({paper:"Times of India",city:"Mumbai",cat:"Property",type:"
 console.assert(Math.round(quote({paper:"Gujarat Samachar",city:"Ahmedabad",cat:"Business",type:"da",w:3.9,h:10,dates:[1]}).sub)===27600, "GS 10 col-cm × ₹2760");
 console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",dates:[1]})===null, "no card = on request");
 
-if (typeof module!=="undefined") module.exports = {CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+if (typeof module!=="undefined") module.exports = {sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

@@ -7,3 +7,6 @@ data/
 
 # source rate cards stay local
 *.pdf
+
+# payment keys
+razorpay*.csv

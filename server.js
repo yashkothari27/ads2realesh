@@ -4,9 +4,14 @@
 // Uploads (documents, artwork) go to Google Cloud Storage when GCS_BUCKET and a service account are set:
 //   GCS_BUCKET=ad2release-uploads GCS_CLIENT_EMAIL=...@....iam.gserviceaccount.com GCS_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n..."
 //   (or GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json). Without them, uploads are saved to data/uploads.
-// Gujarati typing uses Google Input Tools (no key). "Translate to Gujarati" uses Google Cloud Translation:
-//   GOOGLE_TRANSLATE_API_KEY=... (an API key restricted to the Cloud Translation API).
+// Gujarati typing uses Google Input Tools (no key). "Translate to Gujarati" uses whichever of these are set, in this order:
+//   SARVAM_API_KEY=...                     (Sarvam Translate)
+//   INDICTRANS_URL=http://127.0.0.1:5005   (self-hosted AI4Bharat IndicTrans2, see indictrans_server.py)
+//   LOCAL_LLM_URL=http://127.0.0.1:5005    (free local model such as Gemma 4, any OpenAI-style server; LOCAL_LLM_MODEL names it)
+//   GOOGLE_TRANSLATE_API_KEY=...           (Google Cloud Translation)
+// Admin dashboard at /admin: ADMIN_PASSWORD=... (see admin.js). Invoices by email and WhatsApp: see notify.js.
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
+const notify = require("./notify.js"), { admin, csv } = require("./admin.js");
 const { P, CATS, TYPES, PAGES, CUTOFF_DAYS, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS } = require("./site/pricing.js");
 
 const PORT = +process.env.PORT || 3000;
@@ -84,64 +89,117 @@ function checkBooking(b) {
 async function rzp(pathname, body) {
   const r = await fetch(RZP_API + pathname, {
     method: "POST", headers: { "content-type": "application/json", authorization: "Basic " + Buffer.from(KEY_ID + ":" + KEY_SECRET).toString("base64") },
-    body: JSON.stringify(body),
+    body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
   });
   const j = await r.json();
   if (!r.ok) throw Object.assign(new Error(j?.error?.description || "Payment gateway error."), { status: 502 });
   return j;
 }
 
+// signs invoice links; generated once and kept with the data
+const SECRET = process.env.INVOICE_SECRET || (() => { const f = path.join(__dirname, "data", "secret"); try { return fs.readFileSync(f, "utf8"); } catch { const s = crypto.randomBytes(32).toString("hex"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s, { mode: 0o600 }); return s; } })();
+// invoice numbers run in sequence within each April-to-March financial year
+function invoiceNo(db, at = new Date()) {
+  const ist = new Date(+at + 330 * 60e3), y = ist.getUTCFullYear() - (ist.getUTCMonth() < 3 ? 1 : 0), fy = `${y % 100}-${(y + 1) % 100}`;
+  const last = Math.max(0, ...Object.values(db).map(b => b.invoice_no?.startsWith(`A2R/${fy}/`) ? +b.invoice_no.split("/")[2] : 0));
+  return `A2R/${fy}/${String(last + 1).padStart(4, "0")}`;
+}
+// sends the invoice and records the outcome; reloads before writing so it can't undo a newer change
+async function deliver(id) {
+  const b = load()[id]; if (!b?.paid_at) return null;
+  const result = await notify.send(b, SECRET), db = load(); db[id].notify = result; save(db); return result;
+}
+// the one place a booking becomes paid: saves it, then sends the invoice once
+function paid(db, id, paymentId, via) {
+  const fresh = db[id] && !db[id].paid_at;
+  if (!markPaid(db, id, paymentId, via)) return false;
+  save(db);
+  if (fresh) deliver(id).catch(e => console.error("invoice:", id, e.message));
+  return true;
+}
 const newId = db => { let id; do id = "A2R-" + crypto.randomInt(10000, 99999); while (db[id]); return id; };
 function markPaid(db, id, paymentId, via) {
   const b = db[id]; if (!b) return false;
-  if (b.status === "PAID") return true; // idempotent: replayed webhooks / double verify do nothing
-  Object.assign(b, { status: "PAID", razorpay_payment_id: paymentId, paid_at: new Date().toISOString(), paid_via: via });
+  if (b.paid_at) return true; // idempotent: replayed webhooks / double verify never undo a later status
+  Object.assign(b, { status: "PAID", razorpay_payment_id: paymentId, paid_at: new Date().toISOString(), paid_via: via, invoice_no: invoiceNo(db) });
   return true;
 }
 
 /* ---------- Gujarati: Google transliteration (typing) and Cloud Translation (whole ad) ---------- */
 const TRANSLATE_KEY = process.env.GOOGLE_TRANSLATE_API_KEY || "";
 const tcache = new Map(); // ponytail: in-memory cache of word suggestions; fine for one process
-async function transliterate({ word }) {
+const TL_LANGS = ["gu", "hi", "mr"];
+const SPELL = { gu: { ahmedabad: "અમદાવાદ", male: "મેલ", female: "ફીમેલ" }, hi: { makan: "मकान" } }; // add words here when customers report them
+async function transliterate({ word, lang = "gu" }) {
+  if (!TL_LANGS.includes(lang)) throw Object.assign(new Error("Unsupported language."), { status: 400 });
   const w = String(word || "").trim();
   if (!/^[A-Za-z]{1,40}$/.test(w)) throw Object.assign(new Error("Send one English-letter word."), { status: 400 });
-  if (tcache.has(w)) return { word: w, options: tcache.get(w) };
-  const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=gu-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=ad2release`, { signal: AbortSignal.timeout(4000) });
+  const ck = lang + ":" + w; if (tcache.has(ck)) return { word: w, options: tcache.get(ck) };
+  const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=${lang}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=ad2release`, { signal: AbortSignal.timeout(4000) });
   const j = await r.json();
   const options = j[0] === "SUCCESS" && j[1]?.[0]?.[1] ? j[1][0][1].slice(0, 5) : [];
-  if (tcache.size > 5000) tcache.clear(); tcache.set(w, options);
-  return { word: w, options };
+  if (tcache.size > 5000) tcache.clear(); tcache.set(ck, options);
+  const fix = SPELL[lang]?.[w.toLowerCase()];
+  return { word: w, options: fix ? [fix, ...options.filter(o => o !== fix)].slice(0, 5) : options };
 }
-async function translate({ text }) {
-  if (!TRANSLATE_KEY) throw Object.assign(new Error("Translation isn't set up yet. Type in Gujarati, or our desk translates it for free."), { status: 503 });
+// whole-ad translation: every configured service is tried in this order until one answers
+const SARVAM_KEY = process.env.SARVAM_API_KEY || "", INDICTRANS_URL = process.env.INDICTRANS_URL || "";
+const SARVAM_API = process.env.SARVAM_API || "https://api.sarvam.ai"; // overridable only so tests can stand in for Sarvam
+async function postJson(url, headers, body, ms = 8000) {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+const LLM_URL = process.env.LOCAL_LLM_URL || "", LLM_MODEL = process.env.LOCAL_LLM_MODEL || "mlx-community/gemma-4-12B-it-4bit";
+const LANG_NAME = { gu: "Gujarati", hi: "Hindi", mr: "Marathi" };
+const llmPrompt = lang => `You translate Indian newspaper classified advertisements from English into ${LANG_NAME[lang]}. Use the natural wording of ${LANG_NAME[lang]} newspaper classifieds. Keep every phone number, digit, price, name and address exactly as given; write place and person names in ${LANG_NAME[lang]} script. Add nothing and leave nothing out. Reply with the translation only.`;
+const TRANSLATORS = [
+  ["Sarvam", () => SARVAM_KEY, async (q, lang) => (await postJson(SARVAM_API + "/translate", { "api-subscription-key": SARVAM_KEY },
+    { input: q, source_language_code: "en-IN", target_language_code: lang + "-IN", model: "sarvam-translate:v1" })).translated_text],
+  ["IndicTrans2", () => INDICTRANS_URL, async (q, lang) => (await postJson(INDICTRANS_URL + "/translate", {}, { text: q, lang }, 60000)).text],
+  ["Local AI model", () => LLM_URL, async (q, lang) => (await postJson(LLM_URL + "/v1/chat/completions", {},
+    { model: LLM_MODEL, temperature: 0, max_tokens: 1200, messages: [{ role: "system", content: llmPrompt(lang) }, { role: "user", content: q }] }, 90000)).choices[0].message.content.trim()],
+  ["Google", () => TRANSLATE_KEY, async (q, lang) => (await postJson("https://translation.googleapis.com/language/translate/v2?key=" + encodeURIComponent(TRANSLATE_KEY), {},
+    { q, source: "en", target: lang, format: "text" })).data.translations[0].translatedText],
+];
+// every run of digits, with Gujarati and Devanagari digits read as 0-9
+const numbers = s => (s.replace(/[\u0AE6-\u0AEF\u0966-\u096F]/g, c => String((c.charCodeAt(0) - 6) % 16)).replace(/(\d),(?=\d)/g, "$1").match(/\d+/g) || []).sort().join(" ");
+async function translate({ text, lang = "gu" }) {
+  if (!TL_LANGS.includes(lang)) throw Object.assign(new Error("Unsupported language."), { status: 400 });
+  const on = TRANSLATORS.filter(([, ready]) => ready());
+  if (!on.length) throw Object.assign(new Error("Translation isn't set up yet. Type in your language, or our desk translates it for free."), { status: 503 });
   const q = String(text || "").slice(0, 1200).trim();
   if (!q) throw Object.assign(new Error("Write the ad in English first."), { status: 400 });
-  const r = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(TRANSLATE_KEY)}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q, source: "en", target: "gu", format: "text" }), signal: AbortSignal.timeout(8000) });
-  const j = await r.json();
-  if (!r.ok) throw Object.assign(new Error("Translation failed. Please try again."), { status: 502 });
-  return { text: j.data.translations[0].translatedText };
+  for (const [by, , run] of on) {
+    try { const out = await run(q, lang); if (!out) throw new Error("empty reply"); if (numbers(out) !== numbers(q)) throw new Error("numbers changed in translation"); return { text: out, by }; }
+    catch (e) { console.error("translate:", by, e.message); }
+  }
+  throw Object.assign(new Error("Translation failed. Please try again."), { status: 502 });
 }
+
+// path only, so it works on whatever address the customer is using
+const invoiceUrl = b => `/invoice/${b.id}?t=${notify.token(b.id, SECRET)}`;
 
 const routes = {
   "POST /api/transliterate": transliterate,
   "POST /api/translate": translate,
+  "POST /api/features": async () => ({ translate: TRANSLATORS.some(([, ready]) => ready()) }), // the page hides what isn't set up
   "POST /api/upload-url": async body => uploadSlot(body || {}),
   "POST /api/order": async body => {
     const booking = checkBooking(body), db = load(), id = newId(db);
     db[id] = { ...booking, id, status: "CREATED", created_at: new Date().toISOString() };
     if (booking.quote) { db[id].status = "QUOTE"; save(db); return { quote: true, booking_id: id }; }
-    if (!LIVE) { markPaid(db, id, "demo", "demo"); save(db); return { demo: true, booking_id: id, amount: booking.amount_paise }; }
+    if (!LIVE) { paid(db, id, "demo", "demo"); return { demo: true, booking_id: id, amount: booking.amount_paise, invoice_url: invoiceUrl(db[id]) }; }
     const order = await rzp("/orders", { amount: booking.amount_paise, currency: "INR", receipt: id, notes: { booking_id: id } });
-    db[id].razorpay_order_id = order.id; save(db);
+    const now = load(); now[id] = { ...db[id], razorpay_order_id: order.id }; save(now); // reload: others may have saved while we waited
     return { key_id: KEY_ID, order_id: order.id, amount: order.amount, booking_id: id, prefill: { name: booking.name, email: booking.email, contact: booking.phone } };
   },
   "POST /api/verify": async ({ booking_id, razorpay_order_id, razorpay_payment_id, razorpay_signature }) => {
     const db = load(), b = db[booking_id];
-    if (!b || b.razorpay_order_id !== razorpay_order_id) throw Object.assign(new Error("Booking not found."), { status: 404 });
+    if (!LIVE || !b?.razorpay_order_id || b.razorpay_order_id !== razorpay_order_id) throw Object.assign(new Error("Booking not found."), { status: 404 });
     if (!safeEq(hmac(KEY_SECRET, razorpay_order_id + "|" + razorpay_payment_id), razorpay_signature)) throw Object.assign(new Error("Payment signature mismatch."), { status: 400 });
-    markPaid(db, booking_id, razorpay_payment_id, "checkout"); save(db);
-    return { ok: true, booking_id };
+    paid(db, booking_id, razorpay_payment_id, "checkout");
+    return { ok: true, booking_id, invoice_url: invoiceUrl(db[booking_id]) };
   },
 };
 
@@ -150,7 +208,7 @@ async function webhook(raw, sig) {
   const ev = JSON.parse(raw), pay = ev?.payload?.payment?.entity;
   if (ev.event === "payment.captured" || ev.event === "order.paid") {
     const db = load(), id = pay?.notes?.booking_id || Object.keys(db).find(k => db[k].razorpay_order_id === pay?.order_id);
-    if (id && markPaid(db, id, pay.id, "webhook")) save(db);
+    if (id) paid(db, id, pay.id, "webhook");
   }
   return 200;
 }
@@ -158,13 +216,19 @@ async function webhook(raw, sig) {
 const TYPES_MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon" };
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 
-const server = http.createServer(async (req, res) => {
+const handle = async (req, res) => {
   const url = new URL(req.url, "http://x");
+  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { load, save, send, secret: SECRET, deliver, paid, uploads: UPLOADS, KEY_RE, gcsUrl: GCS_ON ? k => gcsSignedUrl("GET", k, "", 300) : null });
+  if (req.method === "GET" && url.pathname.startsWith("/invoice/")) {
+    const b = load()[url.pathname.slice(9)];
+    if (!b?.paid_at || !safeEq(notify.token(b.id, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }); return res.end(notify.invoiceHTML(b));
+  }
   if (req.method === "GET" && url.pathname.startsWith("/api/booking/")) {
     const b = load()[decodeURIComponent(url.pathname.slice(13)).toUpperCase()];
     const em = (url.searchParams.get("email") || "").toLowerCase();
     // booking IDs are short, so the booker's email must match or it looks like the booking doesn't exist
-    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100 }) : send(res, 404, { error: "Not found" });
+    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, invoice_url: b.paid_at ? invoiceUrl(b) : "" }) : send(res, 404, { error: "Not found" });
   }
   if (req.method === "PUT" && url.pathname.startsWith("/api/upload/")) {
     const key = url.pathname.slice(12);
@@ -175,6 +239,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200); return res.end();
   }
   if (req.method === "POST") {
+    req.setEncoding("utf8"); // a chunk boundary must not split Gujarati text or break the webhook signature
     let raw = ""; for await (const c of req) { raw += c; if (raw.length > 1e6) return send(res, 413, { error: "Too large" }); }
     if (url.pathname === "/api/razorpay/webhook") { res.writeHead(await webhook(raw, req.headers["x-razorpay-signature"])); return res.end(); }
     const fn = routes["POST " + url.pathname]; if (!fn) return send(res, 404, { error: "Not found" });
@@ -188,7 +253,9 @@ const server = http.createServer(async (req, res) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
     res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream" }); res.end(buf);
   });
-});
+};
+// one bad request (malformed URL, odd payload) must not take the server down
+const server = http.createServer((req, res) => handle(req, res).catch(e => { console.error(req.method, req.url, e.message); if (!res.headersSent) res.writeHead(400); res.end(); }));
 
 if (process.argv[2] === "--check") {
   const assert = require("node:assert");
@@ -206,6 +273,27 @@ if (process.argv[2] === "--check") {
     Object.assign(GCS, { bucket: "b", email: "x@y.iam.gserviceaccount.com", key: privateKey.export({ type: "pkcs8", format: "pem" }) });
     const u = new URL(gcsSignedUrl("PUT", "uploads/2026-01-01/abcdef0123456789.pdf", "application/pdf"));
     assert.ok(u.host === "storage.googleapis.com" && u.searchParams.get("X-Goog-SignedHeaders") === "content-type;host" && /^[0-9a-f]{512}$/.test(u.searchParams.get("X-Goog-Signature")), "V4 signed URL"); }
+  assert.deepEqual(TRANSLATORS.map(t => t[0]), ["Sarvam", "IndicTrans2", "Local AI model", "Google"]);
+  assert.equal(numbers("call ૯૮૨૫૦ 2 BHK, 1,200"), numbers("2 BHK 1200 call 98250"));
+  assert.notEqual(numbers("call 9825041736"), numbers("call 9825041737"));
+  assert.deepEqual(notify.gstSplit(31500, "", "24ABCDE1234F1Z5"), { taxable: 30000, cgst: 750, sgst: 750, igst: 0 });
+  assert.deepEqual(notify.gstSplit(31500, "27ABCDE1234F1Z5", "24ABCDE1234F1Z5"), { taxable: 30000, cgst: 0, sgst: 0, igst: 1500 });
+  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-03-31T10:00:00Z")), "A2R/26-27/0008");
+  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-04-01T10:00:00Z")), "A2R/27-28/0001");
+  assert.ok(csv([{ ...b, id: "X", status: "PAID", created_at: "x", name: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`), "no spreadsheet formulas from customer text");
+  { const later = { Y: { status: "PUBLISHED", paid_at: "x" } }; markPaid(later, "Y", "pay_9", "webhook"); assert.equal(later.Y.status, "PUBLISHED", "replay must not undo publishing"); }
+  assert.ok(!notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString(), name: "<script>" }).includes("<script>"));
+  { const { sampleAd, adRules } = require("./site/pricing.js");
+    for (const c of ["Name change", "Property", "Matrimonial", "Recruitment", "Lost documents"]) {
+      assert.ok(adRules(c, sampleAd(c, "For rent")).some(m => /brackets/.test(m)), c + ": unfilled sample must be rejected");
+      const filled = sampleAd(c, "For rent").replace("[CASTE]", "Patel").replace("[BOY or GIRL]", "boy").replace("[AGE]", "29").replace("[MALE or FEMALE]", "male").replace(/\[[^\]]+\]/g, "Bopal");
+      assert.deepEqual(adRules(c, filled), [], c + ": filled sample must pass the paper's rules"); } }
+  { const { sampleAd, adRules } = require("./site/pricing.js");
+    const fill = { "[પુરુષ કે સ્ત્રી]": "પુરુષ", "[જ્ઞાતિ]": "પટેલ", "[ઉંમર]": "29" };
+    for (const [c, s] of [["Property", "For rent"], ["Property", "For sale"], ["Property", "Required on rent"], ["Property", "Required on sale"], ["Name change", ""], ["Recruitment", ""], ["Matrimonial", ""]]) {
+      const t = sampleAd(c, s, "gu"); assert.ok(adRules(c, t).some(m => /brackets/.test(m)), c + ": unfilled Gujarati sample must be rejected");
+      assert.deepEqual(adRules(c, t.replace(/\[[^\]]+\]/g, m => fill[m] || "બોપલ")), [], c + " " + s + ": filled Gujarati sample must pass"); } }
+  assert.ok(SPELL.gu.ahmedabad === "અમદાવાદ" && TL_LANGS.includes("hi"));
   const db = { X: { status: "CREATED" } }; markPaid(db, "X", "pay_1", "webhook"); markPaid(db, "X", "pay_2", "webhook");
   assert.equal(db.X.razorpay_payment_id, "pay_1", "replayed payment must not overwrite");
   console.log("checks ok");

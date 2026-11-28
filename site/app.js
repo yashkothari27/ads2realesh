@@ -12,13 +12,10 @@ const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch
 $("#yr").textContent = new Date().getFullYear();
 const opt = (v,t=v)=>new Option(t,v);
 $("#strip").innerHTML = P.slice(0,14).map(p=>`<a href="#" data-paper="${esc(p.name)}">${esc(p.name)}</a>`).join("");
-// colour per category (hue 0-360): icon and its soft tile background
-const CAT_HUE = {"Matrimonial":330,"Name change":262,"Property":28,"Recruitment":212,"Obituary":220,"Remembrance":275,"Public notice":45,"Court notice":200,"Title clear notice":168,"Lost and found":190,"Lost documents":15,"Lost share certificate":235,"Business":145,"Personal and greetings":315,"Vehicles":8,"Education":250,"Travel":180,"To let":38,"Tenders":95,"Astrology":285,"Retail":350,"Services":160,"Marriage bureau":340,"Situation wanted":205,"Announcement":52,"Computers":225,"Wedding services":300,"Finance and loans":130,"Medical":0};
-const hueOf = c => CAT_HUE[c] ?? 210;
 // 12 most-booked Gujarat categories first; the rest open with "All categories"
 const POPULAR = ["Matrimonial","Name change","Property","Recruitment","Obituary","Public notice","Lost documents","To let","Business","Education","Vehicles","Announcement"];
 const CAT_SORTED = [...POPULAR, ...CATS.filter(c=>!POPULAR.includes(c))];
-$("#cats").innerHTML = CAT_SORTED.map((c,i)=>`<button class="cat" data-cat="${esc(c)}" ${i>=12?"data-extra hidden":""}><span class="cico" style="--h:${hueOf(c)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("");
+$("#cats").innerHTML = CAT_SORTED.map((c,i)=>`<button class="cat" data-cat="${esc(c)}" ${i>=12?"data-extra hidden":""}><span class="cico"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("");
 $("#catMore").textContent=`All ${CATS.length} categories`;
 $("#catMore").addEventListener("click",e=>{ const open=e.currentTarget.getAttribute("aria-expanded")!=="true"; $$("#cats [data-extra]").forEach(b=>b.hidden=!open); e.currentTarget.setAttribute("aria-expanded",open); e.currentTarget.textContent=open?"Show fewer":`All ${CATS.length} categories`; });
 $("#fCats").innerHTML = CATS.slice(0,7).map(c=>`<a href="#" data-cat="${esc(c)}">${esc(c)}</a>`).join("");
@@ -33,12 +30,14 @@ $("#fCity").append(...CITIES.map(c=>opt(c)));
 $("#fCity").value = "Ahmedabad";
 
 let lang = "All";
+// matches the paper's name or any city it publishes in
+const paperHit = (p, q) => !(q = (q||"").trim().toLowerCase()) || [p.name, ...p.cities].some(s => s.toLowerCase().includes(q));
 function renderPapers(){
  const list = P.filter(p=>lang==="All"||p.lang===lang);
  $("#langs").innerHTML = ["All",...LANGS].map(l=>`<button class="chip" aria-pressed="${l===lang}" data-lang="${l}">${l}</button>`).join("");
  const card=p=>`<div class="pitem"><div><strong>${esc(p.name)}</strong><small>${p.lang} · ${p.cities.length} edition${p.cities.length>1?"s":""} · ${fromLabel(p)}</small></div><button class="btn sm" data-paper="${esc(p.name)}">Book</button></div>`;
  if (lang!=="All") $("#plist").innerHTML = list.map(card).join("");
- else $("#plist").innerHTML = LANGS.filter(l=>list.some(p=>p.lang===l)).map(l=>`<h3 class="pgrp">${l==="English"?"English dailies":l+" papers"}</h3>`+list.filter(p=>p.lang===l).map(card).join("")).join("");
+ if (lang==="All") $("#plist").innerHTML = LANGS.filter(l=>list.some(p=>p.lang===l)).map(l=>`<h3 class="pgrp">${l==="English"?"English dailies":l+" papers"}</h3>`+list.filter(p=>p.lang===l).map(card).join("")).join("");
  $("#pcount").textContent = `${P.length} Gujarat newspapers in Gujarati and English`;
 }
 renderPapers();
@@ -230,22 +229,23 @@ function stepHTML(){
   return `<h3>What do you want to announce?</h3>
   <p class="err" id="e-cat" role="alert"></p>
   <div class="catstep">
-   <div class="ctiles" role="group" aria-label="Categories">${CAT_SORTED.map(c=>`<button class="ctile" data-pickcat="${esc(c)}" aria-pressed="${S.cat===c}"><span class="cico" style="--h:${hueOf(c)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("")}</div>
+   <div class="ctiles" role="group" aria-label="Categories">${CAT_SORTED.map(c=>`<button class="ctile" data-pickcat="${esc(c)}" aria-pressed="${S.cat===c}"><span class="cico"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("")}</div>
    <div class="cpanel${S.cat||q?" active":""}">
     <label class="sr" for="catQ">Search sub-categories</label>
-    <div class="csearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="catQ" type="search" placeholder="Search: flat, driver, besnu, name change..." value="${esc(S._q||"")}" autocomplete="off"></div>
+    <div class="csearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="catQ" type="search" placeholder="Search categories" aria-label="Search categories" value="${esc(S._q||"")}" autocomplete="off"></div>
     <div id="cpanelBody">${panel}</div>
    </div>
   </div>`; }
  case 1: { const open = P.find(x=>x.name===S._open);
-  const list = P.filter(x=>(!S._lang||x.lang===S._lang)&&(!S._cityF||x.cities.includes(S._cityF)));
+  const list = P.filter(x=>(!S._lang||x.lang===S._lang)&&(!S._cityF||x.cities.includes(S._cityF))&&paperHit(x,S._paperQ));
   return `<h3>Choose newspapers and editions</h3>
   <div class="seg" role="group" aria-label="Ad format">${Object.entries(TYPES).map(([k,t])=>`<button class="segb" aria-pressed="${S.type===k}" data-set="type" data-v="${k}"><svg class="i"><use href="#${t.ico}"/></svg>${t.n}</button>`).join("")}</div>
   <div class="r3" style="margin-top:4px">
-   <div class="catpath" style="grid-column:1/-1"><span class="cico" style="--h:${hueOf(S.cat)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[S.cat]||"i-tag"}"/></svg></span><span><b>${esc(S.cat)}</b>${S.sub?` › ${esc(S.sub)}`:""}${S.child?` › ${esc(S.child)}`:""}</span><button class="btn sm ghost" data-go="0">Change</button></div>
+   <div class="catpath" style="grid-column:1/-1"><span class="cico"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[S.cat]||"i-tag"}"/></svg></span><span><b>${esc(S.cat)}</b>${S.sub?` › ${esc(S.sub)}`:""}${S.child?` › ${esc(S.child)}`:""}</span><button class="btn sm ghost" data-go="0">Change</button></div>
    <div>${F("wLang","Language",`<select id="wLang"><option value="">All languages</option>${LANGS.map(l=>`<option ${S._lang===l?"selected":""}>${l}</option>`).join("")}</select>`)}</div>
    <div>${F("wCityF","City",`<select id="wCityF"><option value="">All cities</option>${CITIES.map(c=>`<option ${S._cityF===c?"selected":""}>${c}</option>`).join("")}</select>`)}</div>
   </div>
+  ${F("wPaperQ","Search newspapers",`<input id="wPaperQ" type="search" value="${esc(S._paperQ||"")}" placeholder="Sandesh, Bhuj..." autocomplete="off">`)}
   ${S.items.length?`<div class="selchips">${S.items.map(it=>`<span class="selchip">${esc(it.paper)} · ${esc(it.city)}<button data-rm="${esc(key(it))}" aria-label="Remove ${esc(it.paper)} ${esc(it.city)}"><svg class="i"><use href="#i-x"/></svg></button></span>`).join("")}</div>`:""}
   <p class="err" id="e-items"></p>
   <div class="pick">${list.map(x=>{const c=S.items.filter(i=>i.paper===x.name).length; return `<button class="opt" aria-pressed="${S._open===x.name}" aria-expanded="${S._open===x.name}" data-open-paper="${esc(x.name)}"><strong>${esc(x.name)}</strong><small>${x.lang} · ${x.cities.length} edition${x.cities.length>1?"s":""} · ${rateOf(x)}</small>${c?`<small style="color:var(--accent);font-weight:600">${c} selected</small>`:""}</button>`}).join("")||`<p class="muted">No newspapers match these filters. Clear a filter to see more.</p>`}</div>
@@ -253,25 +253,28 @@ function stepHTML(){
    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" data-all="1">All editions</button><button class="btn sm ghost" data-all="0">Clear</button></div></div>`:""}`; }
  case 2: { const mn = Math.max(0,...S.items.map(it=>minWords(P.find(x=>x.name===it.paper),it.city,S.cat)));
   const guide = AD_GUIDE[S.cat==="To let"?"Property":S.cat];
-  const help = guide ? `<div class="rules"><strong>${esc(S.cat)} ads must follow the newspaper's format</strong><ul>${guide.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>${S.cat==="Name change"?`<button class="btn sm" data-tpl>Use name-change format</button>`:""}</div>` : "";
+  const help = guide ? `<div class="rules"><strong>${esc(S.cat)} ads must follow the newspaper's format</strong><ul>${guide.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>${sampleAd(S.cat,S.sub)?`<button class="btn sm" data-tpl>${S.cat==="Name change"?"Use name-change format":"Use a sample ad"}</button>`:""}${sampleAd(S.cat,S.sub,"gu")?` <button class="btn sm" data-tpl="gu" lang="gu">ગુજરાતી નમૂનો</button>`:""}</div>` : "";
   const docF = REQUIRED_DOCS[S.cat] ? F("doc",`Required document: ${esc(REQUIRED_DOCS[S.cat])}`,`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="dn">${S.doc?esc(S.doc):"Upload PDF or photo (up to 10 MB)"}</span><input id="doc" type="file" accept=".pdf,.jpg,.jpeg,.png" class="sr"></label>`,"Our desk checks it before sending the notice to the newspaper.") : "";
-  const kb = `<div class="seg kbsw" role="group" aria-label="Typing language"><button class="segb" data-kb="en" aria-pressed="${S.kb!=="gu"}">English</button><button class="segb" data-kb="gu" aria-pressed="${S.kb==="gu"}" lang="gu">ગુજરાતી</button></div><button class="btn sm ghost" data-translate type="button">Translate English text to Gujarati</button><span class="hint" id="trMsg" role="status"></span>
-  ${S.kb==="gu"?`<p class="hint">Type in English letters and each word changes to Gujarati, the way Google's Gujarati keyboard does: makan → મકાન, lagna → લગ્ન, sampark → સંપર્ક. Tap a suggestion to pick another spelling. You can also paste Gujarati from your phone keyboard.</p>`:""}`;
+  const ln = KB_NAMES[S.kb];
+  const kb = `<div class="seg kbsw" role="group" aria-label="Typing language"><button class="segb" data-kb="en" aria-pressed="${!ln}">English</button>${Object.entries(KB_NAMES).map(([k,[,own]])=>`<button class="segb" data-kb="${k}" aria-pressed="${S.kb===k}" lang="${k}">${own}</button>`).join("")}</div>
+  ${ln?`<p class="hint">Type in English letters: ${ln[2]}.</p>`:""}`;
+  const tr = TR_ON ? `<div class="trrow"><span class="hint">Wrote it in English? Translate to</span>${Object.entries(KB_NAMES).map(([k,[en]])=>`<button class="btn sm" data-translate="${k}" type="button">${en}</button>`).join("")}<span class="hint" id="trMsg" role="status"></span></div>` : "";
   if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
   ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words. Your papers charge a minimum of ${mn} words. Phone numbers count as one word. Need help writing it? Our desk drafts and translates for free.`)}
-  ${S.kb==="gu"?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ગુજરાતી</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it · keep typing to move on</div></div>`:""}
+  ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
+  ${tr}
   <label class="f">Enhancements</label><div class="checks">${ENH.map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
   return `<h3>Size and artwork</h3>
   <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}">`,"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="2" max="52" step="1" value="${S.h}">`)}</div>
   <div class="row2">${S.type==="da"?F("page","Page",`<select id="page">${Object.entries(PAGES).map(([k,v])=>`<option value="${k}" ${S.page===k?"selected":""}>${v}</option>`).join("")}</select>`,"Front +100%, last +50%, third +25% on most papers"):"<div></div>"}<div class="checks" style="align-self:center"><label><input type="checkbox" id="color" ${S.color?"checked":""}> Colour ad</label></div></div>
   ${F("file","Artwork (JPG, PNG or PDF, up to 10 MB)",`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="fn">${S.file?esc(S.file):"Click to upload your artwork"}</span><input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="sr"></label>`)}
-  ${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}`; }
+  ${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${tr}`; }
  case 3: { const m=viewMonth, md=minDate(); const days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(); const lead=(m.getDay()+6)%7;
   let cells=["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<span class="dh">${d}</span>`).join("")+"<span></span>".repeat(lead);
   for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); cells+=`<button data-date="${k}" ${dt<md?"disabled":""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}">${d}</button>`;}
   const canPrev = m > new Date(md.getFullYear(),md.getMonth(),1);
-  return `<h3>Pick publishing dates</h3><p class="muted sm">Earliest date: ${fmt(iso(md))}. Every date you pick runs in all ${S.items.length} selected edition${S.items.length>1?"s":""}.</p>
+  return `<h3>Pick publishing dates</h3><p class="muted sm">Book by 5 pm to run in tomorrow's paper. Earliest date now: ${fmt(iso(md))}. Every date you pick runs in all ${S.items.length} selected edition${S.items.length>1?"s":""}.</p>
   <div class="calhd"><button class="btn sm" data-mon="-1" ${canPrev?"":"disabled"} aria-label="Previous month"><svg class="i"><use href="#i-chevl"/></svg></button><strong>${m.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</strong><button class="btn sm" data-mon="1" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button></div>
   <div class="cal">${cells}</div><p class="err" id="e-dates"></p>
   ${S.dates.length?`<p class="sm"><b>Selected:</b> ${[...S.dates].sort().map(fmt).join(", ")}</p>`:""}`; }
@@ -289,7 +292,7 @@ function stepHTML(){
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="err" id="e-terms"></p>
   ${q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
  case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--soft),var(--accent-2),var(--soft));background-size:200% 100%"></div><span class="eyebrow">Hang on. Don't close this tab.</span><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p></div>`;
- case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:#fff"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">We've sent the details to ${esc(S.email)}. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. The e-paper clipping comes to you on each publishing date.</p><p class="hint">A confirmation email with your GST invoice follows shortly.</p></div>`;
+ case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:#fff"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. The e-paper clipping comes to you on each publishing date.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
  }
 }
 function sideHTML(){
@@ -298,7 +301,7 @@ function sideHTML(){
   ${L("Format",TYPES[S.type].n)}${L("Category",esc(S.cat)||"-")}
   ${S.items.length?`<hr style="border:none;border-top:1px solid var(--line)">`+(q.qs.map(x=>L(`${esc(x.paper)}<br><small>${esc(x.city)}</small>`,x.q?inr(x.q.per):"On request")).join("")):L("Editions","-")}
   ${q?`<hr style="border:none;border-top:1px solid var(--line)">${L("Total / insertion",inr(q.perGst))}${L("Dates",S.dates.length||"-")}${L("Subtotal",inr(q.sub))}${L("GST 5%",inr(q.gst))}<div class="ln tot"><span>Total</span><span>${inr(q.total)}</span></div>${step<1?`<p class="hint">Shown for a minimum-length ad. The final price is set once you write the ad.</p>`:""}`:`<p class="muted sm" style="margin-top:10px">Pick an edition to see the price.</p>`}
-  <div class="help"><a href="tel:+919000000000"><svg class="i"><use href="#i-phone"/></svg>Call us</a><a href="https://wa.me/919000000000"><svg class="i"><use href="#i-mail"/></svg>WhatsApp</a></div>`;
+  <div class="help"><a href="tel:+919000000000"><svg class="i"><use href="#i-phone"/></svg>Call us</a><a href="https://wa.me/919000000000"><svg class="i"><use href="#i-chat"/></svg>WhatsApp</a></div>`;
 }
 function render(){
  const fin = step>=5;
@@ -339,25 +342,36 @@ $("#stepBox").addEventListener("click",e=>{
  if (e.target.closest("[data-back-sub]")){ S.sub=""; S.child=""; render(); return; }
  if (e.target.closest("[data-clear-cat]")){ S.cat=""; S.sub=""; S.child=""; render(); return; }
  const sg = e.target.closest("[data-sg]"); if (sg){ swapWord(+sg.dataset.at, sg.dataset.cur, sg.dataset.sg, sg.dataset.latin==="1"); return; }
- if (e.target.closest("[data-translate]")){ translateAd(); return; }
+ const tr = e.target.closest("[data-translate]"); if (tr){ translateAd(tr.dataset.translate); return; }
  const kbb = e.target.closest("[data-kb]"); if (kbb){ S.kb=kbb.dataset.kb; render(); $("#text")?.focus(); return; }
- if (e.target.closest("[data-tpl]")){ S.text = NAME_CHANGE_TEMPLATE; render(); const t=$("#text"); t.focus(); t.setSelectionRange(t.value.indexOf("["), t.value.indexOf("]")+1); }
+ const tp = e.target.closest("[data-tpl]"); if (tp){ S.text = sampleAd(S.cat,S.sub,tp.dataset.tpl); if (tp.dataset.tpl==="gu") S.kb="gu"; render(); const t=$("#text"); t.focus(); t.setSelectionRange(t.value.indexOf("["), t.value.indexOf("]")+1); }
+});
+// the last word has no space after it, so convert it when the customer leaves the text box (not when tapping a suggestion)
+$("#stepBox").addEventListener("focusout",e=>{ const t=e.target;
+ if (t.id!=="text" || !KB_NAMES[S.kb] || e.relatedTarget?.closest?.("#sugg,[data-kb]")) return;
+ const m=t.value.match(/(^|\s)([A-Za-z]+)$/); if (!m) return;
+ t.value = t.value.slice(0,-m[2].length) + (GCACHE.get(S.kb+m[2])?.[0] || localSpell(m[2])); S.text=t.value; saveDraft();
+});
+$("#stepBox").addEventListener("keydown",e=>{ const t=e.target;
+ if (t.id!=="text" || !e.ctrlKey || e.key.toLowerCase()!=="x" || t.selectionStart!==t.selectionEnd) return;
+ e.preventDefault(); const at=t.selectionStart; if (KB_NAMES[S.kb]) { S.kbLast=S.kb; S.kb="en"; } else S.kb=S.kbLast||"gu"; render(); const n=$("#text"); n.focus(); n.setSelectionRange(at,at);
 });
 $("#stepBox").addEventListener("input",e=>{
  const t=e.target, id=t.id;
  if (id) { const er=$("#e-"+id); if (er && er.textContent) { er.textContent=""; t.removeAttribute("aria-invalid"); } }
  if (id==="catQ"){ S._q=t.value; const tmp=document.createElement("div"); tmp.innerHTML=stepHTML(); $("#cpanelBody").innerHTML=tmp.querySelector("#cpanelBody").innerHTML; return; }
+ if (id==="wPaperQ"){ S._paperQ=t.value; const tmp=document.createElement("div"); tmp.innerHTML=stepHTML(); $(".pick").innerHTML=$(".pick",tmp).innerHTML; return; } // redraw the list only, so typing keeps focus
  if (id==="wLang"){S._lang=t.value; render(); return;} if (id==="wCityF"){S._cityF=t.value; render(); return;}
  if (id==="cat"){S.cat=t.value; S.sub=""; S.child=""; render(); return;}
  if (id==="sub"){S.sub=t.value; S.child=""; render(); return;}
  if (id==="child"){S.child=t.value; saveDraft(); return;}
  if (t.dataset.ed){ const it={paper:S._open,city:t.dataset.ed}; S.items = t.checked?[...S.items,it]:S.items.filter(i=>key(i)!==key(it)); render(); return; }
- if (id==="text" && S.kb==="gu" && /[\s.,;:!?)\-\/]$/.test(t.value.slice(0, t.selectionStart))){
+ if (e.isTrusted && id==="text" && KB_NAMES[S.kb] && /[\s.,;:!?)\-\/]$/.test(t.value.slice(0, t.selectionStart))){
   const pos=t.selectionStart, before=t.value.slice(0,pos), m=before.match(/([A-Za-z]+)([\s.,;:!?)\-\/])$/);
-  if (m){ const known=GCACHE.get(m[1]), g=(known&&known[0])||toGujarati(m[1]), start=before.length-m[0].length; const nb=before.slice(0,start)+g+m[2]; t.value=nb+t.value.slice(pos); t.setSelectionRange(nb.length,nb.length);
+  if (m){ const known=GCACHE.get(S.kb+m[1]), g=(known&&known[0])||localSpell(m[1]), start=before.length-m[0].length; const nb=before.slice(0,start)+g+m[2]; t.value=nb+t.value.slice(pos); t.setSelectionRange(nb.length,nb.length);
    if (known) showSugg(m[1], known, start, g); else googleWord(t, m[1], g, start); }
  }
- if (id==="text" && S.kb==="gu") liveSugg(t);
+ if (id==="text" && KB_NAMES[S.kb]) liveSugg(t);
  if (id==="text"){ S.text=t.value; const pv=$("#pv"); if(pv){ pv.textContent=(S.enh.includes("tick")?"✓ ":"")+(S.text||"Start typing to see your ad as it will print."); pv.classList.toggle("empty",!S.text);} if($("#wc")) $("#wc").textContent=wordCount(S.text); }
  if (t.dataset.enh){ S.enh = t.checked?[...S.enh,t.dataset.enh]:S.enh.filter(x=>x!==t.dataset.enh); render(); return; }
  if (id==="w"||id==="h") S[id]=+t.value;
@@ -388,16 +402,19 @@ const api = async (url, body) => { const r = await fetch(url,{method:"POST",head
 const loadScript = src => new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("Couldn't load the payment page. Check your connection.")); document.head.append(s); });
 async function pay(){
  if (location.protocol==="file:"){ await new Promise(r=>setTimeout(r,1800)); return localDemo(); } // opened without server.js
- const o = await api("/api/order", {...S, _lang:undefined, _cityF:undefined, _open:undefined});
+ const o = await api("/api/order", {...S, _lang:undefined, _cityF:undefined, _open:undefined, _paperQ:undefined});
+ S.invoiceUrl = o.invoice_url || "";
  if (o.demo || o.quote) { S.quote = !!o.quote; return o.booking_id; }
  if (!window.Razorpay) await loadScript("https://checkout.razorpay.com/v1/checkout.js");
  const res = await new Promise((ok,no)=>{
   const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"ad2release", description:`Booking ${o.booking_id}`, prefill:o.prefill, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
    handler: ok, modal:{ ondismiss:()=>no(new Error("Payment cancelled. You haven't been charged.")) } });
-  rz.on("payment.failed", r=>no(new Error(r.error?.description||"Payment failed. You haven't been charged.")));
+  // no "payment.failed" reject: the popup stays open for a retry, and a successful retry must still reach the handler
+  $("#wiz").close(); // a modal <dialog> sits above every z-index and would cover Razorpay's popup
   rz.open();
- });
- await api("/api/verify", {booking_id:o.booking_id, ...res});
+ }).finally(()=>{ if(!$("#wiz").open) $("#wiz").showModal(); });
+ try { S.invoiceUrl = (await api("/api/verify", {booking_id:o.booking_id, ...res})).invoice_url || ""; } // money has moved: never tell them it hasn't
+ catch { throw new Error(`Your payment went through but we couldn't confirm it yet. Don't pay again. Contact us with booking ${o.booking_id}, payment ${res.razorpay_payment_id}.`); }
  return o.booking_id;
 }
 function localDemo(){
@@ -434,12 +451,16 @@ async function upload(input, field, labelId, emptyText){
 
 
 /* live word bar: suggestions for the word being typed, before the space */
-const GCACHE = new Map(); let sgTimer = 0;
+const GCACHE = new Map(); let sgTimer = 0, TR_ON = false;
+const KB_NAMES = { gu:["Gujarati","ગુજરાતી","makan → મકાન, lagna → લગ્ન, sampark → સંપર્ક"], hi:["Hindi","हिन्दी","makan → मकान, vivah → विवाह, sampark → संपर्क"] };
+// offline fallback; Devanagari sits 0x180 below Gujarati in Unicode
+const localSpell = w => S.kb==="hi" ? toGujarati(w).replace(/[\u0A80-\u0AFF]/g, c=>String.fromCharCode(c.charCodeAt(0)-0x180)) : toGujarati(w);
 async function fetchSugg(word){
- if (GCACHE.has(word)) return GCACHE.get(word);
- if (location.protocol==="file:") return [toGujarati(word)];
- try { const { options } = await api("/api/transliterate", { word }); const o = options && options.length ? options : [toGujarati(word)]; GCACHE.set(word, o); return o; }
- catch { return [toGujarati(word)]; }
+ const lang = S.kb, ck = lang+word;
+ if (GCACHE.has(ck)) return GCACHE.get(ck);
+ if (location.protocol==="file:") return [localSpell(word)];
+ try { const { options } = await api("/api/transliterate", { word, lang }); const o = options && options.length ? options : [localSpell(word)]; GCACHE.set(ck, o); return o; }
+ catch { return [localSpell(word)]; }
 }
 function liveSugg(t){
  const before = t.value.slice(0, t.selectionStart), m = before.match(/([A-Za-z]+)$/);
@@ -457,7 +478,7 @@ function liveSugg(t){
 function showSugg(latin, opts, at, cur){
  const row = $("#sgRow"), typed = $("#sgTyped"); if (!row) return;
  typed.textContent = `you typed "${latin}"`;
- row.innerHTML = opts.slice(0,5).map((o,i)=>`<button type="button" class="chip${(cur?o===cur:i===0)?" on":""}" data-sg="${esc(o)}" data-at="${at}" data-cur="${esc(cur||latin)}" data-latin="${cur?"":"1"}" lang="gu">${esc(o)}</button>`).join("");
+ row.innerHTML = [...new Set([...opts.slice(0,5), ...(cur?[latin]:[])])].map((o,i)=>`<button type="button" class="chip${(cur?o===cur:i===0)?" on":""}" data-sg="${esc(o)}" data-at="${at}" data-cur="${esc(cur||latin)}" data-latin="${cur?"":"1"}" lang="${o===latin?"en":S.kb}">${esc(o)}</button>`).join("");
 }
 
 /* ---------- Google: word spelling while typing, and whole-ad translation (both proxied by server.js) ---------- */
@@ -485,14 +506,14 @@ function swapWord(at, cur, pick, latin){
  t.focus();
 }
 let lastEnglish = "";
-async function translateAd(){
+async function translateAd(lang){
  const t=$("#text"), msg=$("#trMsg"); if (!t) return;
  if (!/[A-Za-z]/.test(t.value)) { msg.textContent = "Write the ad in English first."; return; }
  msg.textContent = "Translating...";
  try {
-  const { text } = await api("/api/translate", { text: t.value });
+  const { text, by } = await api("/api/translate", { text: t.value, lang });
   lastEnglish = t.value; t.value = text; t.dispatchEvent(new Event("input",{bubbles:true}));
-  msg.innerHTML = `Translated by Google. Please check names and numbers. <button type="button" class="btn sm ghost" data-undo-tr>Undo</button>`;
+  msg.innerHTML = `Translated by ${esc(by)}. Please check names and numbers. <button type="button" class="btn sm ghost" data-undo-tr>Undo</button>`;
  } catch (x) { msg.textContent = x.message || "Translation failed. Please try again."; }
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-undo-tr]") && lastEnglish) { const t=$("#text"); t.value=lastEnglish; lastEnglish=""; t.dispatchEvent(new Event("input",{bubbles:true})); $("#trMsg").textContent=""; } });
@@ -516,6 +537,7 @@ function toGujarati(word){
  return out;
 }
 function closeWizard(){ $("#wiz").close(); }
+if (location.protocol!=="file:") fetch("/api/features",{method:"POST"}).then(r=>r.json()).then(f=>{ TR_ON=!!f.translate; }).catch(()=>{});
 $("#wiz").addEventListener("close",()=>history.replaceState(null,"",location.pathname+location.search));
 $("#wiz").addEventListener("cancel",e=>{ if(step===5) e.preventDefault(); });
 $("#next").onclick=()=>go(1); $("#back").onclick=()=>go(-1); $("#wzClose").onclick=()=>{ if(step!==5) closeWizard(); };
@@ -575,13 +597,14 @@ if (document.getElementById("dsPaper")){
 }
 
 /* ---------- manage booking (my/sign-in.html) ---------- */
-const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",DEMO:"Demo booking",PUBLISHED:"Published"};
+const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",APPROVED:"Approved. Waiting for the publish date.",REJECTED:"Not accepted. We'll contact you.",REFUNDED:"Refunded",DEMO:"Demo booking",PUBLISHED:"Published"};
 async function findBooking(id,email){
  try{ const r=await fetch(`/api/booking/${encodeURIComponent(id)}?email=${encodeURIComponent(email)}`); if(r.ok) return {id,...(await r.json())}; }catch{}
  const b=store.get("a2r_bookings",{})[id]; // browser-only copy (demo mode / static hosting)
  return b && (!b.email || b.email.toLowerCase()===email.toLowerCase()) ? {id,...b} : null;
 }
 function invoiceWindow(b){
+ if (b.invoice_url) return void window.open(b.invoice_url,"_blank","noopener");
  const w=window.open("","_blank"); if(!w) return alert("Allow pop-ups to download the invoice.");
  const sub=b.total/1.05, gst=b.total-sub;
  w.document.write(`<title>Invoice ${esc(b.id)}</title><body style="font:15px/1.5 system-ui;max-width:640px;margin:40px auto;color:#1c1917"><h1 style="margin:0">ad2release</h1><p>Tax invoice for booking <b>${esc(b.id)}</b></p><table style="width:100%;border-collapse:collapse"><tr><td style="padding:8px 0;border-bottom:1px solid #ddd">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("<br>")}<br><small>${b.dates.map(fmt).join(", ")}</small></td><td style="text-align:right;border-bottom:1px solid #ddd">${inr(sub)}</td></tr><tr><td style="padding:8px 0">GST 5%</td><td style="text-align:right">${inr(gst)}</td></tr><tr><td style="padding:8px 0"><b>Total</b></td><td style="text-align:right"><b>${inr(b.total)}</b></td></tr></table><p style="color:#666">Placeholder invoice. GSTIN and legal details are added before launch.</p><script>print()<\/script></body>`);

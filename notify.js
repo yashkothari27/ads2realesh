@@ -1,0 +1,67 @@
+// Invoices, and sending them by email (Resend) and WhatsApp (Meta WhatsApp Cloud API). No dependencies.
+//   PUBLIC_URL=https://www.your-domain.com   (used in the links customers receive)
+//   SELLER_NAME, SELLER_ADDRESS, SELLER_GSTIN   (without a GSTIN the document is a payment receipt, not a tax invoice)
+//   RESEND_API_KEY, MAIL_FROM="ad2release <billing@your-domain.com>"
+//   WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (approved template with 4 body values: name, booking ID, amount, invoice link)
+const crypto = require("node:crypto");
+const env = process.env;
+const RESEND_API = env.RESEND_API || "https://api.resend.com"; // overridable only so tests can stand in
+const WHATSAPP_API = env.WHATSAPP_API || "https://graph.facebook.com/v23.0";
+const emailOn = () => !!(env.RESEND_API_KEY && env.MAIL_FROM);
+const whatsappOn = () => !!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && env.WHATSAPP_TEMPLATE);
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rupees = paise => "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// prices include 5% GST; a buyer registered outside the seller's state (first two GSTIN digits) is charged IGST
+function gstSplit(paise, buyerGstin = "", sellerGstin = env.SELLER_GSTIN || "") {
+  const taxable = Math.round(paise / 1.05), gst = paise - taxable, state = sellerGstin.slice(0, 2) || "24";
+  const inter = /^\d{2}/.test(buyerGstin) && !buyerGstin.startsWith(state);
+  const cgst = inter ? 0 : Math.floor(gst / 2);
+  return { taxable, cgst, sgst: inter ? 0 : gst - cgst, igst: inter ? gst : 0 };
+}
+
+const link = (b, secret) => `${(env.PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, "")}/invoice/${b.id}?t=${token(b.id, secret)}`;
+const token = (id, secret) => crypto.createHmac("sha256", secret).update("invoice:" + id).digest("hex").slice(0, 32);
+
+function invoiceHTML(b) {
+  const g = gstSplit(b.amount_paise, b.gstin), tax = !!env.SELLER_GSTIN;
+  const row = (k, v) => `<tr><td style="padding:8px 0;border-bottom:1px solid #e7e5e4">${k}</td><td style="padding:8px 0;border-bottom:1px solid #e7e5e4;text-align:right">${v}</td></tr>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tax ? "Invoice" : "Receipt"} ${esc(b.invoice_no)}</title>
+<body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:640px;margin:32px auto;padding:0 16px">
+<h1 style="margin:0">${esc(env.SELLER_NAME || "ad2release")}</h1>
+<p style="margin:4px 0;color:#57534e">${esc(env.SELLER_ADDRESS || "")}${tax ? `<br>GSTIN: ${esc(env.SELLER_GSTIN)}` : ""}</p>
+<h2 style="margin:24px 0 4px">${tax ? "Tax invoice" : "Payment receipt"} ${esc(b.invoice_no)}</h2>
+<p style="margin:0">Date: ${esc(new Date(b.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }))} · Booking ${esc(b.id)}${b.status === "REFUNDED" ? " · <b>REFUNDED</b>" : ""}</p>
+<p><b>Billed to</b><br>${esc(b.name)}<br>${esc(b.phone)} · ${esc(b.email)}${b.gstin ? `<br>GSTIN: ${esc(b.gstin)}` : ""}</p>
+<p><b>${esc(b.cat)}</b>${b.sub ? " › " + esc(b.sub) : ""}${b.child ? " › " + esc(b.child) : ""}<br>
+Editions: ${b.items.map(i => esc(i.paper) + ", " + esc(i.city)).join("; ")}<br>Publish dates: ${b.dates.map(esc).join(", ")}</p>
+${b.text ? `<p style="border:1px solid #e7e5e4;padding:12px;white-space:pre-wrap">${esc(b.text)}</p>` : ""}
+<table style="width:100%;border-collapse:collapse">${row("Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row("<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
+<p style="color:#57534e">Paid by ${esc(b.payment_method || "Razorpay")} · Reference ${esc(b.razorpay_payment_id)}</p>
+</body></html>`;
+}
+
+async function post(url, headers, body) {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
+// returns what happened on each channel; never throws, so a mail outage can't break a payment
+async function send(b, secret) {
+  const url = link(b, secret), at = new Date().toISOString();
+  const run = async (on, fn) => { if (!on) return { status: "not set up", at }; try { await fn(); return { status: "sent", at }; } catch (e) { return { status: "failed", at, error: e.message }; } };
+  const [email, whatsapp] = await Promise.all([
+    run(emailOn(), () => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY },
+      { from: env.MAIL_FROM, to: [b.email], subject: `Booking ${b.id}: your ${env.SELLER_GSTIN ? "invoice" : "receipt"}`, html: invoiceHTML(b) + `<p><a href="${esc(url)}">Open or print it</a></p>` })),
+    run(whatsappOn(), () => post(`${WHATSAPP_API}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN },
+      { messaging_product: "whatsapp", to: "91" + b.phone, type: "template", template: { name: env.WHATSAPP_TEMPLATE, language: { code: env.WHATSAPP_LANG || "en" },
+        components: [{ type: "body", parameters: [b.name, b.id, rupees(b.amount_paise), url].map(text => ({ type: "text", text })) }] } })),
+  ]);
+  return { email, whatsapp };
+}
+
+// opens WhatsApp with the message already written; works without any API setup (a person presses send)
+const waLink = (b, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
+
+module.exports = { gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

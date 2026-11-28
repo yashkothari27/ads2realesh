@@ -41,3 +41,22 @@ Booking desk: each booking in `data/bookings.json` has `docKey` / `fileKey` = th
   2. APIs & Services → Credentials → Create credentials → **API key**; restrict it to *Cloud Translation API*.
   3. Start the server with `GOOGLE_TRANSLATE_API_KEY=... node server.js`.
   The key stays on the server; the browser only talks to `/api/translate`.
+
+## Admin dashboard
+Open `/admin`, user name `admin`, password = `ADMIN_PASSWORD` (10+ characters). It lists every booking with customer
+details, files and GST split; changes status (to review → ready to publish → published), records cash or bank payments
+and downloads CSV. Serve it over HTTPS only.
+
+## Invoices by email and WhatsApp
+Each paid booking gets a numbered invoice at a private link. Set these to send it automatically:
+- `PUBLIC_URL`, `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_GSTIN` (without a GSTIN it is a payment receipt)
+- Email: `RESEND_API_KEY`, `MAIL_FROM` (a sender on a domain verified in Resend)
+- WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` (Meta-approved template with four body
+  values: name, booking ID, amount, invoice link)
+Without WhatsApp settings the dashboard has a "Send on WhatsApp" button that opens the message ready to send.
+
+## Free translation model on a Mac (Apple silicon)
+```
+uv run --no-project --python 3.12 --with mlx-vlm python -m mlx_vlm.server --model mlx-community/gemma-4-12B-it-4bit --host 127.0.0.1 --port 5005
+```
+and set `LOCAL_LLM_URL=http://127.0.0.1:5005`. First start downloads about 7 GB.
