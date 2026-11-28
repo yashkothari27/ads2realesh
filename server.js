@@ -224,18 +224,26 @@ const handle = async (req, res) => {
     if (!b?.paid_at || !safeEq(notify.token(b.id, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }); return res.end(notify.invoiceHTML(b));
   }
+  if (req.method === "GET" && url.pathname.startsWith("/clipping/")) {
+    const [id, n] = url.pathname.slice(10).split("/"), db = load(), c = Object.hasOwn(db, id) && /^\d{1,3}$/.test(n) ? db[id].clippings?.[n] : null;
+    if (!c || !safeEq(notify.token(`${id}/clip/${+n}`, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
+    if (GCS_ON) { res.writeHead(302, { location: gcsSignedUrl("GET", c.key, "", 300), "cache-control": "no-store" }); return res.end(); }
+    const file = path.join(UPLOADS, c.key.slice(8)); if (!fs.existsSync(file)) return send(res, 404, { error: "Not found" });
+    res.writeHead(200, { "content-type": Object.keys(UPLOAD_TYPES).find(t => file.endsWith(UPLOAD_TYPES[t])), "x-content-type-options": "nosniff", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex" }); return res.end(fs.readFileSync(file));
+  }
   if (req.method === "GET" && url.pathname.startsWith("/api/booking/")) {
     const b = load()[decodeURIComponent(url.pathname.slice(13)).toUpperCase()];
     const em = (url.searchParams.get("email") || "").toLowerCase();
     // booking IDs are short, so the booker's email must match or it looks like the booking doesn't exist
-    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, invoice_url: b.paid_at ? invoiceUrl(b) : "" }) : send(res, 404, { error: "Not found" });
+    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, invoice_url: b.paid_at ? invoiceUrl(b) : "", clippings: (b.clippings || []).map((c, n) => ({ date: c.date, url: notify.clipPath(b, n, SECRET) })) }) : send(res, 404, { error: "Not found" });
   }
   if (req.method === "PUT" && url.pathname.startsWith("/api/upload/")) {
     const key = url.pathname.slice(12);
     if (GCS_ON || !KEY_RE.test(key)) return send(res, 404, { error: "Not found" });
     const chunks = []; let n = 0;
     for await (const c of req) { n += c.length; if (n > UPLOAD_MAX) return send(res, 413, { error: "File must be 10 MB or smaller." }); chunks.push(c); }
-    const dest = path.join(UPLOADS, key.slice(8)); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, Buffer.concat(chunks));
+    const dest = path.join(UPLOADS, key.slice(8)); fs.mkdirSync(path.dirname(dest), { recursive: true }); if (fs.existsSync(dest)) return send(res, 409, { error: "This file was already uploaded." });
+    fs.writeFileSync(dest, Buffer.concat(chunks), { flag: "wx" });
     res.writeHead(200); return res.end();
   }
   if (req.method === "POST") {
@@ -293,6 +301,7 @@ if (process.argv[2] === "--check") {
     for (const [c, s] of [["Property", "For rent"], ["Property", "For sale"], ["Property", "Required on rent"], ["Property", "Required on sale"], ["Name change", ""], ["Recruitment", ""], ["Matrimonial", ""]]) {
       const t = sampleAd(c, s, "gu"); assert.ok(adRules(c, t).some(m => /brackets/.test(m)), c + ": unfilled Gujarati sample must be rejected");
       assert.deepEqual(adRules(c, t.replace(/\[[^\]]+\]/g, m => fill[m] || "બોપલ")), [], c + " " + s + ": filled Gujarati sample must pass"); } }
+  assert.notEqual(notify.clipPath({ id: "X" }, 0, "s").split("t=")[1], notify.token("X", "s"), "a clipping link must not reuse the invoice token");
   assert.ok(SPELL.gu.ahmedabad === "અમદાવાદ" && TL_LANGS.includes("hi"));
   const db = { X: { status: "CREATED" } }; markPaid(db, "X", "pay_1", "webhook"); markPaid(db, "X", "pay_2", "webhook");
   assert.equal(db.X.razorpay_payment_id, "pay_1", "replayed payment must not overwrite");

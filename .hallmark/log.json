@@ -1,0 +1,37 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "site",
+  "shape": "Narrative Workflow",
+  "theme": "brand",
+  "axes": "light/high-contrast-serif/warm",
+  "hero": "Counter",
+  "nav": "slab",
+  "footer": "torn-poster mast",
+  "imagery": "product built (cut-out scene)",
+  "photos": [],
+  "entry": "rate search",
+  "fingerprint": "front-page headline, ruled columns, rows, ink band steps",
+  "sections": [
+   "Hero",
+   "Rail",
+   "Index",
+   "Rows",
+   "Table",
+   "Steps",
+   "Grid",
+   "Rows"
+  ],
+  "signature": "classified cut out of the page",
+  "waived": [
+   "80",
+   "47c",
+   "59",
+   "77",
+   "44c"
+  ],
+  "prompt": "full redesign of ad2release newspaper booking site",
+  "date": "2026-11-28"
+ }
+]

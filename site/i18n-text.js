@@ -436,6 +436,7 @@ window.A2R_T = {
 "Type in English letters and each word changes to Gujarati, the way Google's Gujarati keyboard does: makan → મકાન, lagna → લગ્ન, sampark → સંપર્ક. Tap a suggestion to pick another spelling. You can also paste Gujarati from your phone keyboard.":["अंग्रेज़ी अक्षरों में टाइप करें, हर शब्द Google के गुजराती कीबोर्ड की तरह गुजराती में बदल जाएगा: makan → મકાન, lagna → લગ્ન, sampark → સંપર્ક। दूसरी वर्तनी के लिए सुझाव पर टैप करें। आप फ़ोन के गुजराती कीबोर्ड से पेस्ट भी कर सकते हैं।", "અંગ્રેજી અક્ષરોમાં ટાઇપ કરો, દરેક શબ્દ Googleના ગુજરાતી કીબોર્ડની જેમ ગુજરાતીમાં બદલાઈ જશે: makan → મકાન, lagna → લગ્ન, sampark → સંપર્ક. બીજી જોડણી માટે સૂચન પર ટૅપ કરો. તમે ફોનના ગુજરાતી કીબોર્ડથી પેસ્ટ પણ કરી શકો છો."],
 "Category":["श्रेणी", "કેટેગરી"],
 "Search sub-categories":["उप-श्रेणी खोजें", "પેટા કેટેગરી શોધો"],
+"Back to top":["ऊपर जाएँ", "ઉપર જાઓ"],
 "Search categories":["श्रेणियाँ खोजें", "કેટેગરી શોધો"],
 "Pick a category, or search for what you want to announce.":["श्रेणी चुनें, या खोजें कि आप क्या घोषित करना चाहते हैं।", "કેટેગરી પસંદ કરો, અથવા શું જાહેર કરવું છે તે શોધો."],
 "Change":["बदलें", "બદલો"],

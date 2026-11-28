@@ -55,6 +55,11 @@ Each paid booking gets a numbered invoice at a private link. Set these to send i
   values: name, booking ID, amount, invoice link)
 Without WhatsApp settings the dashboard has a "Send on WhatsApp" button that opens the message ready to send.
 
+## Published clippings
+In the dashboard, approve a booking, then choose the publish date and upload the clipping (PDF, JPG or PNG). The
+booking is marked published, the customer sees the clipping in booking tracking, and it is sent by email and WhatsApp
+when set up (WhatsApp needs `WHATSAPP_CLIPPING_TEMPLATE`: name, booking ID, publish date, link).
+
 ## Free translation model on a Mac (Apple silicon)
 ```
 uv run --no-project --python 3.12 --with mlx-vlm python -m mlx_vlm.server --model mlx-community/gemma-4-12B-it-4bit --host 127.0.0.1 --port 5005

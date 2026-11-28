@@ -3,6 +3,7 @@
 //   SELLER_NAME, SELLER_ADDRESS, SELLER_GSTIN   (without a GSTIN the document is a payment receipt, not a tax invoice)
 //   RESEND_API_KEY, MAIL_FROM="ad2release <billing@your-domain.com>"
 //   WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (approved template with 4 body values: name, booking ID, amount, invoice link)
+//   WHATSAPP_CLIPPING_TEMPLATE (approved template with 4 body values: name, booking ID, publish date, clipping link)
 const crypto = require("node:crypto");
 const env = process.env;
 const RESEND_API = env.RESEND_API || "https://api.resend.com"; // overridable only so tests can stand in
@@ -21,7 +22,8 @@ function gstSplit(paise, buyerGstin = "", sellerGstin = env.SELLER_GSTIN || "") 
   return { taxable, cgst, sgst: inter ? 0 : gst - cgst, igst: inter ? gst : 0 };
 }
 
-const link = (b, secret) => `${(env.PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, "")}/invoice/${b.id}?t=${token(b.id, secret)}`;
+const base = () => (env.PUBLIC_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, "");
+const link = (b, secret) => `${base()}/invoice/${b.id}?t=${token(b.id, secret)}`;
 const token = (id, secret) => crypto.createHmac("sha256", secret).update("invoice:" + id).digest("hex").slice(0, 32);
 
 function invoiceHTML(b) {
@@ -47,21 +49,33 @@ async function post(url, headers, body) {
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
 
-// returns what happened on each channel; never throws, so a mail outage can't break a payment
-async function send(b, secret) {
-  const url = link(b, secret), at = new Date().toISOString();
+// returns what happened on each channel; never throws, so a mail outage can't break a payment or an upload
+async function deliverTo(b, subject, html, template, values) {
+  const at = new Date().toISOString();
   const run = async (on, fn) => { if (!on) return { status: "not set up", at }; try { await fn(); return { status: "sent", at }; } catch (e) { return { status: "failed", at, error: e.message }; } };
   const [email, whatsapp] = await Promise.all([
-    run(emailOn(), () => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY },
-      { from: env.MAIL_FROM, to: [b.email], subject: `Booking ${b.id}: your ${env.SELLER_GSTIN ? "invoice" : "receipt"}`, html: invoiceHTML(b) + `<p><a href="${esc(url)}">Open or print it</a></p>` })),
-    run(whatsappOn(), () => post(`${WHATSAPP_API}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN },
-      { messaging_product: "whatsapp", to: "91" + b.phone, type: "template", template: { name: env.WHATSAPP_TEMPLATE, language: { code: env.WHATSAPP_LANG || "en" },
-        components: [{ type: "body", parameters: [b.name, b.id, rupees(b.amount_paise), url].map(text => ({ type: "text", text })) }] } })),
+    run(emailOn(), () => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [b.email], subject, html })),
+    run(!!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && template), () => post(`${WHATSAPP_API}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN },
+      { messaging_product: "whatsapp", to: "91" + b.phone, type: "template", template: { name: template, language: { code: env.WHATSAPP_LANG || "en" },
+        components: [{ type: "body", parameters: values.map(text => ({ type: "text", text })) }] } })),
   ]);
   return { email, whatsapp };
 }
+async function send(b, secret) {
+  const url = link(b, secret);
+  return deliverTo(b, `Booking ${b.id}: your ${env.SELLER_GSTIN ? "invoice" : "receipt"}`, invoiceHTML(b) + `<p><a href="${esc(url)}">Open or print it</a></p>`, env.WHATSAPP_TEMPLATE, [b.name, b.id, rupees(b.amount_paise), url]);
+}
+
+// published clippings: a private link per clipping, n = its position in b.clippings
+const clipPath = (b, n, secret) => `/clipping/${b.id}/${n}?t=${token(`${b.id}/clip/${n}`, secret)}`;
+const clipLink = (b, n, secret) => base() + clipPath(b, n, secret);
+async function sendClipping(b, n, secret) {
+  const url = clipLink(b, n, secret), date = b.clippings[n].date;
+  return deliverTo(b, `Booking ${b.id}: your ad published on ${date}`, `<p>Hello ${esc(b.name)},</p><p>Your ad (booking ${esc(b.id)}) was published on ${esc(date)}.</p><p><a href="${esc(url)}">View the clipping</a></p>`, env.WHATSAPP_CLIPPING_TEMPLATE, [b.name, b.id, date, url]);
+}
+const waClip = (b, n, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, your ad (booking ${b.id}) was published on ${b.clippings[n].date}. Clipping: ${clipLink(b, n, secret)}`)}`;
 
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

@@ -123,7 +123,7 @@ function rcRender(){
   <table><thead><tr><th>Edition</th><th>${t==="ct"?"25-word ad":"4 × 5 cm"}</th><th>With GST</th></tr></thead><tbody>
    ${rows.map(({c,q})=>`<tr${c===city?' style="font-weight:600"':""}><td>${esc(c)}</td><td class="num">${q?inr(q.sub):"On request"}</td><td class="num">${q?inr(q.total):"-"}</td></tr>`).join("")}
   </tbody></table>
-  <button class="btn primary" style="width:100%;margin-top:18px" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="${t}">${lbl==="On request"?"Get a quote":"Book this ad"} <svg class="i"><use href="#i-arrow"/></svg></button>
+  <button class="btn primary" style="width:100%;margin-top:18px" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="${t}">${lbl==="On request"?"Get a quote":"Book this ad"}</button>
   <p class="muted sm" style="margin:10px 0 0">From the newspaper's rate card. The final rate is confirmed at checkout.</p>`;
 }
 $("#rcPaper").addEventListener("change",()=>{rcFill();rcRender();});
@@ -133,7 +133,7 @@ if (document.getElementById("rcPaper")) { rcFill(); rcRender(); }
 
 
 /* ---------- scroll reveal: one IntersectionObserver, no scroll listeners ---------- */
-const REVEAL = ".head,.fmt-head,.fc,.cat,.fi,.units,.box,.steps7 div,.pitem,.links a,.faqgrid,.finder,.rc,.trust";
+const REVEAL = ".head,.fmt-head,.fc,.cat,.fi,.units,.box,.steps7 li,.pitem,.links a,.faqgrid,.finder,.rc,.trust";
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }),{rootMargin:"0px 0px -8% 0px"}) : null;
 function reveal(root=document){
  if(!io || reduce) return;
@@ -292,7 +292,7 @@ function stepHTML(){
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="err" id="e-terms"></p>
   ${q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
  case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--soft),var(--accent-2),var(--soft));background-size:200% 100%"></div><span class="eyebrow">Hang on. Don't close this tab.</span><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p></div>`;
- case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:#fff"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. The e-paper clipping comes to you on each publishing date.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
+ case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. The e-paper clipping comes to you on each publishing date.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
  }
 }
 function sideHTML(){
@@ -309,7 +309,7 @@ function render(){
  $("#prog").style.display = fin?"none":"";
  const q = quoteAll(S);
  $("#selbar").innerHTML = fin||step===0?"":`<span>${S.items.length?`<b>${S.items.length}</b> edition${S.items.length>1?"s":""} selected`:"No edition selected yet"}</span><span>Total / insertion <b>${!q?"-":q.req&&!q.per?"On request":inr(q.perGst)+(q.req?" + quote":"")}</b></span>`;
- const box=$("#stepBox"); box.classList.toggle("enter", box.dataset.step!==String(step)); box.dataset.step=step; box.innerHTML = stepHTML(); $("#side").innerHTML = sideHTML();
+ const box=$("#stepBox"), moved=box.dataset.step!==String(step); box.classList.toggle("enter", moved); box.dataset.step=step; box.innerHTML = stepHTML(); if(moved) $(".wz-body").scrollTop=0; $("#side").innerHTML = sideHTML();
  $("#side").style.display = fin||step===0?"none":"";
  { const sg=$("#sugg"), tx=$("#text"); if (sg && tx && tx.parentNode) tx.after(sg); } // word bar right under the text box
  $(".wz-body").classList.toggle("solo",fin||step===0);
@@ -581,7 +581,7 @@ if (location.hash.startsWith("#book")){
 $("#trForm").addEventListener("submit",async e=>{ e.preventDefault(); const id=$("#trId").value.trim().toUpperCase(), em=$("#trEmail").value.trim();
  const b = await findBooking(id,em);
  $("#trErr").textContent = b?"":"We couldn't find a booking with that ID and email. Check both, or call +91 90000 00000.";
- $("#trOut").innerHTML = b?`<div class="box" style="margin-top:8px"><strong>${esc(id)}</strong><p class="muted sm" style="margin:6px 0 0">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")} · ${(b.dates||[]).map(fmt).join(", ")}<br>${inr(b.total)} · ${esc(STATUS[b.status]||b.status)}</p></div>`:""; });
+ $("#trOut").innerHTML = b?`<div class="box" style="margin-top:8px"><strong>${esc(id)}</strong><p class="muted sm" style="margin:6px 0 0">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")} · ${(b.dates||[]).map(fmt).join(", ")}<br>${inr(b.total)} · ${esc(STATUS[b.status]||b.status)}</p>${clipLinks(b)}</div>`:""; });
 
 /* ---------- display ad sizes (newspaper-display-booking.html) ---------- */
 const SIZES = [["Small strip","8 × 5 cm",8,5],["Quarter column","8 × 12 cm",8,12],["Eighth page","16 × 13 cm",16,13],["Quarter page","16 × 25 cm",16,25],["Half page","33 × 25 cm",33,25],["Full page","33 × 50 cm",33,50]];
@@ -598,6 +598,7 @@ if (document.getElementById("dsPaper")){
 
 /* ---------- manage booking (my/sign-in.html) ---------- */
 const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",APPROVED:"Approved. Waiting for the publish date.",REJECTED:"Not accepted. We'll contact you.",REFUNDED:"Refunded",DEMO:"Demo booking",PUBLISHED:"Published"};
+const clipLinks = b => (b.clippings||[]).map(c=>`<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">Clipping ${esc(fmt(c.date))}</a>`).join(" ");
 async function findBooking(id,email){
  try{ const r=await fetch(`/api/booking/${encodeURIComponent(id)}?email=${encodeURIComponent(email)}`); if(r.ok) return {id,...(await r.json())}; }catch{}
  const b=store.get("a2r_bookings",{})[id]; // browser-only copy (demo mode / static hosting)
@@ -617,7 +618,7 @@ function showBookings(list,who){
    <p class="muted sm" style="margin:6px 0 0">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")}<br>${(b.dates||[]).map(fmt).join(", ")} · <b>${inr(b.total)}</b></p></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:end">
    ${b.status==="CREATED"?`<button class="btn sm primary" data-act="pay" data-id="${esc(b.id)}">Pay now</button>`:""}
-   <button class="btn sm" data-act="inv" data-id="${esc(b.id)}">Invoice</button>
+   <button class="btn sm" data-act="inv" data-id="${esc(b.id)}">Invoice</button> ${clipLinks(b)}
    <a class="btn sm" href="https://wa.me/919000000000?text=${encodeURIComponent("Change release date for "+b.id)}">Change date</a>
    <a class="btn sm" href="https://wa.me/919000000000?text=${encodeURIComponent("Documents for booking "+b.id)}">Send documents</a></div></div>`).join("")
   : `<div class="box" style="text-align:center"><h3>No bookings yet</h3><p class="muted">Your newspaper ads appear here after you book.</p><button class="btn primary" data-book>Book an ad</button></div>`;

@@ -72,6 +72,9 @@ function detail(){
    ${b.paid_at?`<div class="acts"><a class="btn" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Open invoice</a><a class="btn" href="${esc(b.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="resend">Send email and WhatsApp again</button></div>`:""}
    <div class="acts">${(data.next[b.status]||[]).filter(s=>s!=="PAID"||b.paid_at).map(s=>`<button data-status="${s}" class="${s==="APPROVED"||s==="PUBLISHED"?"main":""}">Mark ${LABEL[s].toLowerCase()}</button>`).join("")}</div>
    ${!b.paid_at&&["CREATED","QUOTE"].includes(b.status)?`<div class="acts"><input id="amt" type="number" min="1" step="0.01" placeholder="Amount incl. GST" aria-label="Amount including GST" value="${b.amount_paise?b.amount_paise/100:""}"><select id="method" aria-label="Payment method">${data.methods.map(m=>`<option>${esc(m)}</option>`).join("")}</select><input id="ref" placeholder="Receipt / UTR no." aria-label="Payment reference"><button class="main" data-do="pay">Record payment</button></div>`:""}
+   ${b.clippings.length||["APPROVED","PUBLISHED"].includes(b.status)?`<h3>Published clippings</h3>`:""}
+   ${b.clippings.map((c,n)=>`<div class="acts"><span>${esc(c.date)}</span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button><small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></div>`).join("")}
+   ${["APPROVED","PUBLISHED"].includes(b.status)?`<div class="acts"><select id="cdate" aria-label="Publish date">${b.dates.map(d=>`<option>${esc(d)}</option>`).join("")}</select><input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="Clipping file"><button class="main" data-do="clip">Upload and send clipping</button></div>`:""}
    <label for="note">Desk note</label><textarea id="note" rows="2">${esc(b.note)}</textarea><div class="acts"><button data-do="note">Save note</button></div>`;
 }
 async function refresh(){
@@ -87,9 +90,17 @@ $("detail").addEventListener("click",async e=>{
   if (status){ if(["REJECTED","REFUNDED"].includes(status) && !confirm(`Mark ${open} as ${status.toLowerCase()}?${status==="REFUNDED"?" This only records it. Send the money back in Razorpay.":""}`)) return; url="/api/admin/status"; body.status=status; }
   else if (act==="pay"){ body = {...body, amount:$("amt").value, method:$("method").value, reference:$("ref").value}; if(!confirm(`Record ₹${body.amount} received for ${open}?`)) return; url="/api/admin/pay"; }
   else if (act==="note"){ url="/api/admin/note"; body.note=$("note").value; }
-  else if (act==="resend") url="/api/admin/resend"; else return;
+  else if (act==="resend") url="/api/admin/resend";
+  else if (act==="reclip"){ url="/api/admin/clipping/resend"; body.n=+t.dataset.n; }
+  else if (act==="clip"){ const file=$("cfile").files[0], date=$("cdate").value;
+    if (!file) { $("msg").textContent="Choose the clipping file first."; return; }
+    if (!confirm(`Upload ${file.name} for ${date}, mark ${open} published and send it to the customer?`)) return;
+    t.disabled = true; $("msg").textContent = "Uploading...";
+    try { const slot = await api("/api/upload-url", {type:file.type, size:file.size}); const r = await fetch(slot.url,{method:"PUT",headers:slot.headers,body:file}); if(!r.ok) throw new Error("Upload didn't go through. Try again."); body = {...body, key:slot.key, date}; url="/api/admin/clipping"; }
+    catch(x){ t.disabled=false; $("msg").textContent=x.message; return; } }
+  else return;
   t.disabled = true; $("msg").textContent = "Saving...";
-  try { await api(url,body); await refresh(); detail(); $("msg").textContent = "Done."; } catch(x){ t.disabled=false; $("msg").textContent = x.message; }
+  try { const out = await api(url,body); await refresh(); detail(); $("msg").textContent = out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."; } catch(x){ t.disabled=false; $("msg").textContent = x.message; }
 });
 refresh();
 </script>

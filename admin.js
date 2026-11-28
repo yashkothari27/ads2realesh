@@ -1,6 +1,6 @@
 // Admin dashboard API, behind ADMIN_PASSWORD (username "admin", the browser asks for it). Use only over HTTPS when hosted.
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const { gstSplit, waLink, link, emailOn, whatsappOn } = require("./notify.js");
+const { gstSplit, waLink, link, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
 
 // which status the desk may move a booking to; money-related moves go through "pay" and "REFUNDED"
 const NEXT = { QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
@@ -38,7 +38,8 @@ async function admin(req, res, url, ctx) {
   if (req.method === "GET" && p === "/admin") { res.writeHead(200, { ...safe, "content-type": "text/html; charset=utf-8" }); return res.end(fs.readFileSync(path.join(__dirname, "admin.html"))); }
   if (req.method === "GET" && p === "/api/admin/bookings")
     return send(res, 200, { next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(),
-      bookings: list().map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}) })) });
+      bookings: list().map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}),
+        clippings: (b.clippings || []).map((c, n) => ({ ...c, url: clipPath(b, n, secret), wa_url: waClip(b, n, secret) })) })) });
   if (req.method === "GET" && p === "/api/admin/export.csv") { res.writeHead(200, { ...safe, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="bookings.csv"' }); return res.end(csv(list())); }
   if (req.method === "GET" && p === "/api/admin/file") {
     const key = url.searchParams.get("key") || ""; if (!KEY_RE.test(key)) return send(res, 404, { error: "Not found" });
@@ -61,6 +62,19 @@ async function admin(req, res, url, ctx) {
     if (!(amount >= 100) || !METHODS.includes(body.method) || !ref) return bad("Enter the amount, method and reference.");
     Object.assign(b, { amount_paise: amount, payment_method: body.method });
     paid(db, b.id, ref, "admin"); return send(res, 200, { ok: true });
+  } else if (p === "/api/admin/clipping" || p === "/api/admin/clipping/resend") {
+    if (!["APPROVED", "PUBLISHED"].includes(b.status)) return bad("Approve the ad before adding its clipping.");
+    let n = body.n;
+    if (p === "/api/admin/clipping") {
+      if (!b.dates.includes(body.date)) return bad("Choose one of the booked publish dates.");
+      if (!KEY_RE.test(body.key || "") || (!gcsUrl && !fs.existsSync(path.join(uploads, body.key.slice(8))))) return bad("Upload the clipping file again.");
+      n = (b.clippings || []).length; if (n >= 200) return bad("Too many clippings on this booking.");
+      b.clippings = [...(b.clippings || []), { key: body.key, date: body.date, at: new Date().toISOString() }]; b.status = "PUBLISHED";
+      b.history = [...(b.history || []), { at: new Date().toISOString(), action: "clipping", status: b.status }]; save(db);
+    } else if (!Number.isInteger(n) || !b.clippings?.[n]) return bad("Clipping not found.");
+    const notify = await sendClipping(b, n, secret), now = load(); // reload: others may have saved while we waited
+    now[b.id].clippings[n].notify = notify; save(now);
+    return send(res, 200, { ok: true, notify });
   } else if (p === "/api/admin/note") b.note = String(body.note || "").slice(0, 500);
   else if (p === "/api/admin/resend") {
     if (!b.paid_at) return bad("Invoices exist only for paid bookings.");

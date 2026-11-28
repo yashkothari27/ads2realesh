@@ -1,0 +1,67 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(97% 0.004 250); --color-paper-2: oklch(94% 0.006 250); --color-paper-3: oklch(90% 0.008 250);
+  --color-ink: oklch(20% 0.012 260); --color-ink-2: oklch(32% 0.014 260); --color-muted: oklch(45% 0.014 260);
+  --color-rule: oklch(85% 0.008 255);
+  --color-accent: oklch(54% 0.2 27); --color-accent-ink: oklch(98% 0.005 27); --color-focus: oklch(54% 0.2 27);
+  --font-display: "DM Serif Display", "Noto Sans Gujarati", "Noto Sans Devanagari", Georgia, serif; --font-body: Outfit, "Noto Sans Gujarati", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif; --font-outlier: var(--font-body);
+  --radius-card: 4px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.01em; --display-weight: 400;
+}
+:root {
+  --color-card: oklch(99% 0.002 250); --color-accent-soft: oklch(93% 0.03 25); --color-band: oklch(20% 0.012 260); --color-on-band: oklch(96% 0.004 250); --color-accent-on-band: oklch(70% 0.17 25);
+  --font-news: Georgia, serif; --radius-card: 2px; --radius-input: 2px; --banner-height: 68px; --field-line: color-mix(in oklab, var(--color-muted) 80%, var(--color-rule));
+  --abs-black: #000;
+  --abs-white: #fff;
+  --news-ink-soft: #444;
+  --ink-faint: #888;
+  --shadow-2: #0002;
+  --shadow-3: #0003;
+  --shadow-4: #0004;
+  --shadow-6: #0006;
+  --shadow-9: #0009;
+  --light-2: #fff2;
+  --light-8: #fff8;
+  --news-blue: #1d4e89;
+  --news-ink: #1f1b16;
+  --wa-green: #137a41;
+  --news-green: #2e6b3a;
+  --news-maroon: #7a1f3d;
+  --news-slate: #7d8a96;
+  --news-sky: #9cc1dd;
+  --news-gold: #8a6508;
+  --news-mist: #b9c3cc;
+  --news-clay: #c9875a;
+  --news-tan: #c9b79c;
+  --news-line: #c9c0ae;
+  --news-curl: #d8d0c0;
+  --news-slot: #d9cfbc;
+  --news-green-soft: #d9f0c4;
+  --news-blue-soft: #e3f0fb;
+  --news: #f3eee2;
+  --news-sand: #f5c99b;
+  --news-hl: #f6d9c2;
+  --news-card: #f6f1e6;
+  --news-yellow: #ffd84d;
+  --news-cream: #fff4d6;
+  --news-red: #c62828;
+  --news-shadow-26: #3b2a1a26;
+  --news-shadow-40: #3b2a1a40;
+  --news-shadow-55: #3b2a1a55;
+  --news-shadow-80: #3b2a1a80;
+  --news-shadow-99: #3b2a1a99;
+  --skel-14: #ffffff14;
+  --skel-2e: #ffffff2e;
+}
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; --color-paper: oklch(17% 0.008 260); --color-paper-2: oklch(21% 0.01 260); --color-paper-3: oklch(26% 0.012 260); --color-card: oklch(20% 0.01 260); --color-ink: oklch(94% 0.005 250); --color-ink-2: oklch(84% 0.008 255); --color-muted: oklch(72% 0.012 255); --color-rule: oklch(32% 0.012 260); --color-accent: oklch(70% 0.17 25); --color-accent-ink: oklch(18% 0.04 25); --color-focus: oklch(70% 0.17 25); --color-accent-soft: oklch(28% 0.06 25); --color-band: oklch(11% 0.008 260); --color-error: oklch(72% 0.15 25); --color-success: oklch(72% 0.12 150); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-paper: oklch(17% 0.008 260); --color-paper-2: oklch(21% 0.01 260); --color-paper-3: oklch(26% 0.012 260); --color-card: oklch(20% 0.01 260); --color-ink: oklch(94% 0.005 250); --color-ink-2: oklch(84% 0.008 255); --color-muted: oklch(72% 0.012 255); --color-rule: oklch(32% 0.012 260); --color-accent: oklch(70% 0.17 25); --color-accent-ink: oklch(18% 0.04 25); --color-focus: oklch(70% 0.17 25); --color-accent-soft: oklch(28% 0.06 25); --color-band: oklch(11% 0.008 260); --color-error: oklch(72% 0.15 25); --color-success: oklch(72% 0.12 150); } }
