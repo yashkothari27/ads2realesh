@@ -8,8 +8,8 @@ const METHODS = ["Cash", "Bank/NEFT/RTGS", "Cheque/DD", "UPI (offline)"];
 const fails = new Map(); // ponytail: in-memory lockout; resets on restart
 
 const digest = s => crypto.createHash("sha256").update(String(s)).digest();
-function allowed(req, res) {
-  const pass = process.env.ADMIN_PASSWORD || "", ip = req.socket.remoteAddress, f = fails.get(ip);
+function allowed(req, res, ip) {
+  const pass = process.env.ADMIN_PASSWORD || "", f = fails.get(ip);
   const deny = (code, text, extra) => { res.writeHead(code, { "content-type": "text/plain", ...extra }); res.end(text); return false; };
   if (pass.length < 10) return deny(503, "Admin is off. Set ADMIN_PASSWORD (10 characters or more) and restart.");
   if (f && f.n >= 10 && Date.now() - f.at < 15 * 60e3) return deny(429, "Too many wrong passwords. Wait 15 minutes.");
@@ -30,7 +30,7 @@ function csv(list) {
 }
 
 async function admin(req, res, url, ctx) {
-  if (!allowed(req, res)) return;
+  if (!allowed(req, res, ctx.clientIp(req))) return;
   const { load, save, send, secret, deliver, paid, uploads, KEY_RE, gcsUrl } = ctx;
   const safe = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
   const list = () => Object.values(load()).sort((a, b) => b.created_at.localeCompare(a.created_at));

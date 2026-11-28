@@ -9,6 +9,7 @@ then run:   HF_TOKEN=hf_xxx uv run indictrans_server.py
 and start server.js with INDICTRANS_URL=http://127.0.0.1:5005
 """
 import json
+import os
 import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -57,5 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(reply)
 
 
-print("IndicTrans2 on http://127.0.0.1:5005")
-HTTPServer(("127.0.0.1", 5005), Handler).serve_forever()
+# stays on this computer unless HOST says otherwise (the container sets it; the port is never published)
+HOST = os.environ.get("HOST", "127.0.0.1")
+print(f"IndicTrans2 on http://{HOST}:5005", flush=True)
+HTTPServer((HOST, 5005), Handler).serve_forever()

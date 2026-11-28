@@ -216,9 +216,19 @@ async function webhook(raw, sig) {
 const TYPES_MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon" };
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 
+const clientIp = req => (process.env.TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress;
+// ponytail: in-memory per-address limit, resets each minute; use the proxy or a CDN if abuse gets serious
+const hits = new Map(); let windowStart = 0;
+function limited(ip, now = Date.now()) {
+  if (now - windowStart >= 60e3) { hits.clear(); windowStart = now; }
+  const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 300; // typing sends a request per word
+}
+
 const handle = async (req, res) => {
   const url = new URL(req.url, "http://x");
-  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { load, save, send, secret: SECRET, deliver, paid, uploads: UPLOADS, KEY_RE, gcsUrl: GCS_ON ? k => gcsSignedUrl("GET", k, "", 300) : null });
+  // Razorpay's webhook is exempt: it is signature-checked and must never be dropped
+  if (url.pathname.startsWith("/api/") && url.pathname !== "/api/razorpay/webhook" && limited(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a minute and try again." });
+  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { load, save, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, gcsUrl: GCS_ON ? k => gcsSignedUrl("GET", k, "", 300) : null });
   if (req.method === "GET" && url.pathname.startsWith("/invoice/")) {
     const b = load()[url.pathname.slice(9)];
     if (!b?.paid_at || !safeEq(notify.token(b.id, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
@@ -302,6 +312,7 @@ if (process.argv[2] === "--check") {
       const t = sampleAd(c, s, "gu"); assert.ok(adRules(c, t).some(m => /brackets/.test(m)), c + ": unfilled Gujarati sample must be rejected");
       assert.deepEqual(adRules(c, t.replace(/\[[^\]]+\]/g, m => fill[m] || "બોપલ")), [], c + " " + s + ": filled Gujarati sample must pass"); } }
   assert.notEqual(notify.clipPath({ id: "X" }, 0, "s").split("t=")[1], notify.token("X", "s"), "a clipping link must not reuse the invoice token");
+  { let n = 0; while (!limited("t", 1e6)) n++; assert.equal(n, 300, "request limit"); assert.ok(!limited("t", 1e6 + 60e3), "limit resets"); }
   assert.ok(SPELL.gu.ahmedabad === "અમદાવાદ" && TL_LANGS.includes("hi"));
   const db = { X: { status: "CREATED" } }; markPaid(db, "X", "pay_1", "webhook"); markPaid(db, "X", "pay_2", "webhook");
   assert.equal(db.X.razorpay_payment_id, "pay_1", "replayed payment must not overwrite");

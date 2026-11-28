@@ -1,0 +1,10 @@
+# local AI4Bharat IndicTrans2 translator, CPU only
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential && rm -rf /var/lib/apt/lists/*
+# CPU build of torch first, so pip never pulls the multi-gigabyte GPU libraries
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+ && pip install --no-cache-dir "transformers==4.49.0" "IndicTransToolkit==1.1.1" "sentencepiece==0.2.3"
+WORKDIR /app
+COPY indictrans_server.py ./
+ENV HOST=0.0.0.0 HF_HOME=/models HF_HUB_DISABLE_XET=1 PYTHONUNBUFFERED=1
+CMD ["python", "indictrans_server.py"]

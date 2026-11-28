@@ -1,0 +1,25 @@
+# One server for everything. Setup steps: DEPLOY.md
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+      INDICTRANS_URL: http://translator:5005
+    volumes: ["bookings:/app/data"]
+  translator:
+    build: { context: ., dockerfile: Dockerfile.translator }
+    restart: unless-stopped
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes: ["models:/models"]
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certs:/data"]
+    depends_on: [web]
+volumes: { bookings: {}, models: {}, certs: {} }

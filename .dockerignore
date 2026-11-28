@@ -1,0 +1,10 @@
+*
+!server.js
+!admin.js
+!admin.html
+!notify.js
+!indictrans_server.py
+!site
+site/cdp-*
+site/.hallmark
+site/*.png
