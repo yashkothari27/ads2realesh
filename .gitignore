@@ -13,3 +13,9 @@ razorpay*.csv
 
 # temporary browser profiles from headless test runs
 cdp-*/
+
+# design tool notes, business files and test reports stay local
+.hallmark/
+.impeccable/
+founder/
+qa/

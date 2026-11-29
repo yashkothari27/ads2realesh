@@ -52,5 +52,5 @@ Bookings and uploaded files are in Supabase. Turn on backups there (or export th
 a private copy of `.env`. Backups hold customer data.
 
 ## Before real customers
-Set the real domain in `build.js` (canonical links), run `node build.js`, and replace placeholder phone numbers.
+Set the real domain in `build.js` (canonical links) and run `node build.js`.
 In Vercel, disconnect or delete the old project, so customers don't reach the copy that cannot take payments.
