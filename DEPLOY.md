@@ -16,6 +16,9 @@ nano .env && chmod 600 .env
 ```
 DOMAIN=www.your-domain.com
 ADMIN_PASSWORD=a-long-new-password
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=the project's secret key (server only)
+INVOICE_SECRET=a long random string; keep it, or old invoice links stop working
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=another-long-random-string
@@ -23,6 +26,8 @@ HF_TOKEN=a new Hugging Face read token (needed only for the first model download
 # optional: SELLER_NAME, SELLER_ADDRESS, SELLER_GSTIN, RESEND_API_KEY, MAIL_FROM,
 # WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE, WHATSAPP_CLIPPING_TEMPLATE
 ```
+
+Run `supabase.sql` once in the Supabase SQL editor before starting (already done for the current project).
 
 ## 3. Start
 ```
@@ -42,13 +47,10 @@ The first start downloads the model (about 1.1 GB). Afterwards remove `HF_TOKEN`
 git pull && docker compose up -d --build
 ```
 
-## Back up daily (bookings, uploaded documents, invoice secret)
-```
-docker compose cp web:/app/data ./backup-$(date +%F)
-```
-Copy the backup off the server. It holds customer data, so keep it private. Never run `docker compose down -v`:
-`-v` deletes bookings.
+## Back up
+Bookings and uploaded files are in Supabase. Turn on backups there (or export the `bookings` table daily) and keep
+a private copy of `.env`. Backups hold customer data.
 
 ## Before real customers
 Set the real domain in `build.js` (canonical links), run `node build.js`, and replace placeholder phone numbers.
-Vercel can then be disconnected, so customers don't reach the copy that cannot take payments.
+In Vercel, disconnect or delete the old project, so customers don't reach the copy that cannot take payments.

@@ -31,57 +31,58 @@ function csv(list) {
 
 async function admin(req, res, url, ctx) {
   if (!allowed(req, res, ctx.clientIp(req))) return;
-  const { load, save, send, secret, deliver, paid, uploads, KEY_RE, gcsUrl } = ctx;
+  const { store, send, secret, deliver, paid, uploads, KEY_RE, remoteUrl } = ctx;
   const safe = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
-  const list = () => Object.values(load()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const list = async () => (await store.all()).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const p = url.pathname;
   if (req.method === "GET" && p === "/admin") { res.writeHead(200, { ...safe, "content-type": "text/html; charset=utf-8" }); return res.end(fs.readFileSync(path.join(__dirname, "admin.html"))); }
   if (req.method === "GET" && p === "/api/admin/bookings")
     return send(res, 200, { next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(),
-      bookings: list().map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}),
+      bookings: (await list()).map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}),
         clippings: (b.clippings || []).map((c, n) => ({ ...c, url: clipPath(b, n, secret), wa_url: waClip(b, n, secret) })) })) });
-  if (req.method === "GET" && p === "/api/admin/export.csv") { res.writeHead(200, { ...safe, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="bookings.csv"' }); return res.end(csv(list())); }
+  if (req.method === "GET" && p === "/api/admin/export.csv") { res.writeHead(200, { ...safe, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="bookings.csv"' }); return res.end(csv(await list())); }
   if (req.method === "GET" && p === "/api/admin/file") {
     const key = url.searchParams.get("key") || ""; if (!KEY_RE.test(key)) return send(res, 404, { error: "Not found" });
-    if (gcsUrl) { res.writeHead(302, { ...safe, location: gcsUrl(key) }); return res.end(); }
+    if (remoteUrl) { const to = await remoteUrl(key); if (!to) return send(res, 404, { error: "File not found" }); res.writeHead(302, { ...safe, location: to }); return res.end(); }
     const file = path.join(uploads, key.slice(8)); if (!fs.existsSync(file)) return send(res, 404, { error: "File not found" });
     res.writeHead(200, { ...safe, "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${path.basename(file)}"` }); return res.end(fs.readFileSync(file));
   }
   // a JSON content type can't be sent cross-site without permission, so other websites can't trigger changes
   if (req.method !== "POST" || !/^application\/json/.test(req.headers["content-type"] || "")) return send(res, 404, { error: "Not found" });
-  let raw = ""; for await (const c of req) { raw += c; if (raw.length > 1e4) return send(res, 413, { error: "Too large" }); }
-  const body = JSON.parse(raw || "{}"), db = load(), b = Object.hasOwn(db, body.id) ? db[body.id] : null;
+  const raw = await ctx.body(req, 1e4); if (raw === null) return send(res, 413, { error: "Too large" });
+  const body = JSON.parse(raw || "{}"), b = await store.get(String(body.id));
   if (!b) return send(res, 404, { error: "Booking not found." });
   const bad = error => send(res, 400, { error });
+  const entry = (action, status) => ({ at: new Date().toISOString(), action, status });
+  // applies a change to the newest copy of the booking and notes it in the history
+  const apply = (action, change) => store.modify(b.id, x => { change(x); x.history = [...(x.history || []), entry(action, x.status)]; });
   if (p === "/api/admin/status") {
     if (!NEXT[b.status]?.includes(body.status) || (body.status === "PAID" && !b.paid_at)) return bad(`Can't change ${b.status} to ${body.status}.`);
-    b.status = body.status;
+    await apply("status", x => { x.status = body.status; });
   } else if (p === "/api/admin/pay") { // cash, bank transfer, or a quote the customer accepted and paid
     const amount = Math.round(+body.amount * 100), ref = String(body.reference || "").trim().slice(0, 80);
     if (b.paid_at || !["CREATED", "QUOTE"].includes(b.status)) return bad("This booking can't take a payment.");
     if (!(amount >= 100) || !METHODS.includes(body.method) || !ref) return bad("Enter the amount, method and reference.");
-    Object.assign(b, { amount_paise: amount, payment_method: body.method });
-    paid(db, b.id, ref, "admin"); return send(res, 200, { ok: true });
+    await paid(b.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
   } else if (p === "/api/admin/clipping" || p === "/api/admin/clipping/resend") {
     if (!["APPROVED", "PUBLISHED"].includes(b.status)) return bad("Approve the ad before adding its clipping.");
-    let n = body.n;
+    let n = body.n, current = b;
     if (p === "/api/admin/clipping") {
       if (!b.dates.includes(body.date)) return bad("Choose one of the booked publish dates.");
-      if (!KEY_RE.test(body.key || "") || (!gcsUrl && !fs.existsSync(path.join(uploads, body.key.slice(8))))) return bad("Upload the clipping file again.");
-      n = (b.clippings || []).length; if (n >= 200) return bad("Too many clippings on this booking.");
-      b.clippings = [...(b.clippings || []), { key: body.key, date: body.date, at: new Date().toISOString() }]; b.status = "PUBLISHED";
-      b.history = [...(b.history || []), { at: new Date().toISOString(), action: "clipping", status: b.status }]; save(db);
+      const there = KEY_RE.test(body.key || "") && (remoteUrl ? !!(await remoteUrl(body.key)) : fs.existsSync(path.join(uploads, body.key.slice(8))));
+      if (!there) return bad("Upload the clipping file again.");
+      if ((b.clippings || []).length >= 200) return bad("Too many clippings on this booking.");
+      current = await apply("clipping", x => { x.clippings = [...(x.clippings || []), { key: body.key, date: body.date, at: new Date().toISOString() }]; x.status = "PUBLISHED"; n = x.clippings.length - 1; });
     } else if (!Number.isInteger(n) || !b.clippings?.[n]) return bad("Clipping not found.");
-    const notify = await sendClipping(b, n, secret), now = load(); // reload: others may have saved while we waited
-    now[b.id].clippings[n].notify = notify; save(now);
+    const notify = await sendClipping(current, n, secret);
+    await store.modify(b.id, x => { x.clippings[n].notify = notify; });
     return send(res, 200, { ok: true, notify });
-  } else if (p === "/api/admin/note") b.note = String(body.note || "").slice(0, 500);
+  } else if (p === "/api/admin/note") await apply("note", x => { x.note = String(body.note || "").slice(0, 500); });
   else if (p === "/api/admin/resend") {
     if (!b.paid_at) return bad("Invoices exist only for paid bookings.");
     return send(res, 200, { ok: true, notify: await deliver(b.id) });
   } else return send(res, 404, { error: "Not found" });
-  b.history = [...(b.history || []), { at: new Date().toISOString(), action: p.split("/").pop(), status: b.status }];
-  save(db); return send(res, 200, { ok: true });
+  return send(res, 200, { ok: true });
 }
 
 module.exports = { admin, csv, NEXT };

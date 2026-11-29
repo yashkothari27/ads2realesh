@@ -8,8 +8,7 @@ Newspaper ad booking site: classified, display and legal notices.
 - `docs/` architecture decision, SRS, project guide
 
 ## Deploy
-Vercel serves `site/` as a static site (see `vercel.json`). Payments need the server in `server.js`
-(or Vercel functions) and Razorpay keys; the static deploy cannot take payments.
+Everything runs on one server; see [DEPLOY.md](DEPLOY.md).
 
 ## Uploads (documents and artwork) on Google Cloud Storage
 Customers' files go straight from the browser to your bucket through a 15-minute signed upload link.
@@ -36,11 +35,8 @@ Booking desk: each booking in `data/bookings.json` has `docKey` / `fileKey` = th
 - **Typing (ગુજરાતી mode):** each word typed in English letters is replaced with Google's Gujarati spelling
   (Google Input Tools, no key needed), with up to 5 alternative spellings to tap. Falls back to the built-in
   converter if Google can't be reached.
-- **"Translate English text to Gujarati":** uses Google Cloud Translation on your Google Cloud project.
-  1. In Google Cloud console, enable **Cloud Translation API**.
-  2. APIs & Services → Credentials → Create credentials → **API key**; restrict it to *Cloud Translation API*.
-  3. Start the server with `GOOGLE_TRANSLATE_API_KEY=... node server.js`.
-  The key stays on the server; the browser only talks to `/api/translate`.
+- **Translating a whole ad:** done by our own AI4Bharat IndicTrans2 server (`indictrans_server.py`); set
+  `INDICTRANS_URL=http://127.0.0.1:5005`.
 
 ## Admin dashboard
 Open `/admin`, user name `admin`, password = `ADMIN_PASSWORD` (10+ characters). It lists every booking with customer
@@ -59,9 +55,3 @@ Without WhatsApp settings the dashboard has a "Send on WhatsApp" button that ope
 In the dashboard, approve a booking, then choose the publish date and upload the clipping (PDF, JPG or PNG). The
 booking is marked published, the customer sees the clipping in booking tracking, and it is sent by email and WhatsApp
 when set up (WhatsApp needs `WHATSAPP_CLIPPING_TEMPLATE`: name, booking ID, publish date, link).
-
-## Free translation model on a Mac (Apple silicon)
-```
-uv run --no-project --python 3.12 --with mlx-vlm python -m mlx_vlm.server --model mlx-community/gemma-4-12B-it-4bit --host 127.0.0.1 --port 5005
-```
-and set `LOCAL_LLM_URL=http://127.0.0.1:5005`. First start downloads about 7 GB.
