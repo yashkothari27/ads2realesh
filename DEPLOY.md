@@ -23,7 +23,7 @@ RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=another-long-random-string
 HF_TOKEN=a new Hugging Face read token (needed only for the first model download)
-# optional: SELLER_NAME, SELLER_ADDRESS, SELLER_GSTIN, RESEND_API_KEY, MAIL_FROM,
+# optional: SELLER_NAME, SELLER_ADDRESS, SELLER_PHONE, SELLER_EMAIL, SELLER_GSTIN, RESEND_API_KEY, MAIL_FROM,
 # WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE, WHATSAPP_CLIPPING_TEMPLATE
 ```
 
@@ -38,7 +38,7 @@ The first start downloads the model (about 1.1 GB). Afterwards remove `HF_TOKEN`
 `docker compose up -d`, and delete the token on huggingface.co.
 
 ## 4. Check
-- `https://DOMAIN` loads, translate buttons appear on the writing step, `/admin` asks for a password.
+- `https://DOMAIN` loads, translate buttons appear on the writing step, `/admin` shows the sign-in page.
 - Razorpay dashboard: add webhook `https://DOMAIN/api/razorpay/webhook` with the webhook secret and the events
   `payment.captured` and `order.paid`. Make one test payment before switching to live keys.
 

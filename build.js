@@ -67,7 +67,7 @@ const CL_FAQ = [
   ["Which newspaper should I choose?", "Pick the paper your audience reads. English dailies reach professionals across a city; regional-language papers reach deeper into local readership. The rate finder ranks papers in your city by price."],
   ["How soon will my ad appear?", "Text classifieds approved by 5 pm usually run the next morning. Sunday editions close earlier, and boxed ads need a day or two for layout."],
   ["What is the difference between text and boxed classifieds?", "A text classified is plain words, charged by line or word. A boxed (classified display) ad adds a border, logo or photo and is charged per sq. cm."],
-  ["How do I know my ad was published?", "We email you the e-paper clipping on every publishing date, along with your GST invoice."],
+  ["How do I know my ad was published?", "Your invoice and published clippings are on the Track booking page."],
 ];
 
 /* ---- classified booking ---- */
@@ -162,24 +162,20 @@ page("newspaper-display-booking.html", {
 /* ---- sign in ---- */
 page("my/sign-in.html", {
   title: "Manage Your Booking | ad2release",
-  desc: "Find your newspaper ad booking with its ID, or get a sign-in code by email. Check status, download invoices and manage dates.",
+  desc: "Find your newspaper ad booking with its ID and email. Check status, download invoices and manage dates.",
   body: `<section class="phero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <span aria-current="page">My bookings</span></nav>
- <h1>Manage your booking</h1><p class="lead muted">No password needed. Find a single booking with its ID, or get a code by email to see all your orders.</p></div></section>
+ <h1>Manage your booking</h1><p class="lead muted">No password needed. Find your booking with its ID and the email you used.</p></div></section>
 <section><div class="wrap split" style="align-items:start">
- <div class="grid2" style="grid-template-columns:1fr 1fr;align-items:start">
-  <form class="box" id="lookForm" novalidate><h2 style="font:700 22px Outfit;margin:0 0 4px">Find my booking</h2><p class="muted sm">Use the Ad ID from your confirmation SMS, WhatsApp or email.</p>
+ <div>
+  <form class="box" id="lookForm" novalidate><h2 style="font:700 22px Outfit;margin:0 0 4px">Find my booking</h2><p class="muted sm">Use the Ad ID shown on screen after you booked.</p>
    <label class="f" for="siId">Ad ID</label><input id="siId" placeholder="e.g. A2R-48213" autocomplete="off" style="text-transform:uppercase">
    <label class="f" for="siEmail">Email used while booking</label><input id="siEmail" type="email" autocomplete="email">
    <p class="err" id="lookErr" role="alert"></p><button class="btn primary" style="width:100%">Find my booking</button></form>
-  <form class="box" id="codeForm" novalidate><h2 style="font:700 22px Outfit;margin:0 0 4px">Email me a code</h2><p class="muted sm" id="codeNote">See every booking on your email. The code expires in 10 minutes.</p>
-   <label class="f" for="cdEmail">Email address</label><input id="cdEmail" type="email" autocomplete="email">
-   <div id="cdWrap" hidden><label class="f" for="cdCode">6-digit code</label><input id="cdCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
-   <p class="err" id="codeErr" role="alert"></p><button class="btn primary" id="cdBtn" style="width:100%">Send me a code</button></form>
  </div>
  <div class="fl">
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div><strong>No password</strong><p>A one-time code or your Ad ID is all you need.</p></div></div>
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><div><strong>All bookings in one place</strong><p>Status, invoices and proof of publication for every order.</p></div></div>
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div><strong>Help on WhatsApp</strong><p>Message us from 10 am to 7 pm. <a href="https://wa.me/919000000000"><b>Open WhatsApp</b></a></p></div></div>
+  <div class="fi"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div><strong>No password</strong><p>Your Ad ID and email are all you need.</p></div></div>
+  <div class="fi"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><div><strong>Status and proof</strong><p>Status, invoice and published clipping for your booking.</p></div></div>
+  <div class="fi"><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div><strong>Help on WhatsApp</strong><p>Message us from 10 am to 7 pm. <a href="https://wa.me/919879207132"><b>Open WhatsApp</b></a></p></div></div>
  </div>
 </div></section>
 <section id="siOut" hidden style="background:var(--soft)"><div class="wrap"><div class="head"><div><h2>Your bookings</h2><p class="muted" id="siWho" style="margin:0"></p></div><a class="btn" href="index.html" data-book>Book another ad</a></div><div id="siList" class="fl"></div></div></section>`,
@@ -210,9 +206,9 @@ page("refund-policy.html", {
    + POL("No refund is possible when", ["The newspaper has already processed or printed the ad.", "The ad was printed exactly as you submitted or approved it, including any mistake in the text, details or dates you gave.", "The documents you supplied were forged.", "You change your mind after the newspaper has processed the booking."])
    + POL("If your ad misses its date", ["We work to print your ad on the date you chose. If that isn't possible, we move it to the next available date and tell you.", "If you don't want the new date, we refund what you paid for that ad.", "A refund of the amount paid is the only remedy; no compensation, damages or interest is payable for a missed date."])
    + POL("Mistakes in a printed ad", ["Tell us within 3 days of the publishing date, with your booking ID and a copy of the ad.", "If the mistake is ours or the newspaper's and it changes the meaning, we either reprint the ad free or refund that ad, at our choice.", "Small differences in font, spacing, colour or placement that don't change the meaning are not treated as mistakes.", "We can't take responsibility for errors in text you wrote or approved."])
-   + POL("How to ask for a refund", ["Email book@ad2release.com with your booking ID, the reason, your payment receipt and the booking confirmation.", "We check the request against this policy and reply by email, including whether the 15% charge applies."])
+   + POL("How to ask for a refund", ["Email a.massociates82@gmail.com with your booking ID, the reason, your payment receipt and the booking confirmation.", "We check the request against this policy and reply by email, including whether the 15% charge applies."])
    + POL("When the money reaches you", ["Approved refunds go back to the original payment method within 7 to 10 working days. Your bank may take a little longer to show it.", "Full refunds are paid without any deduction.", "For cancellations you ask for, payment-gateway fees that are not returned to us may be deducted.", "Failed or duplicate payments are reversed on the payment gateway's and your bank's timelines."])
-   + POL("Contact", "Email book@ad2release.com or call +91 90000 00000. Our desk is open Monday to Saturday, 10 am to 7 pm.")
+   + POL("Contact", "Email a.massociates82@gmail.com or call +91 98792 07132. Our desk is open Monday to Saturday, 10 am to 7 pm.")
    + `</div></section>`,
 });
 
@@ -238,7 +234,7 @@ for (const city of CITIES) {
       title: `${cat} Ads in ${city} Newspapers: Rates and Booking | ad2release`,
       desc: `Publish a ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 25 words` : ""}, then book and pay online.`,
       body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], `${esc(cat)} ads in ${esc(city)} newspapers`,
-        `Book a ${esc(lc)} ad in any of ${rows.length} papers with a ${esc(city)} edition. We write it, translate it and email you the published clipping.`,
+        `Book a ${esc(lc)} ad in any of ${rows.length} papers with a ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
         `<button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Book a ${esc(lc)} ad</button><a class="btn" href="#ccRates">Compare rates</a>`)
         + `<section style="padding:28px 0;border-bottom:1px solid var(--line)"><div class="wrap grid4" style="grid-template-columns:repeat(4,1fr)">
  <div><b style="font:700 18px Outfit">We write it</b><p class="muted sm" style="margin:2px 0 0">Free drafting for your ${esc(lc)} ad.</p></div>

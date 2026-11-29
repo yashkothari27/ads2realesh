@@ -1,22 +1,38 @@
-// Admin dashboard API, behind ADMIN_PASSWORD (username "admin", the browser asks for it). Use only over HTTPS when hosted.
+// Admin dashboard: sign-in page (user "admin", password ADMIN_PASSWORD), then a signed session cookie. Use only over HTTPS when hosted.
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const { gstSplit, waLink, link, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
+const { releaseOrder, gstSplit, waLink, link, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
 
 // which status the desk may move a booking to; money-related moves go through "pay" and "REFUNDED"
 const NEXT = { QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
 const METHODS = ["Cash", "Bank/NEFT/RTGS", "Cheque/DD", "UPI (offline)"];
 const fails = new Map(); // ponytail: in-memory lockout; resets on restart
 
+/* ---------- sign in ---------- */
+const COOKIE = "a2r_admin", HOURS = 8;
 const digest = s => crypto.createHash("sha256").update(String(s)).digest();
-function allowed(req, res, ip) {
-  const pass = process.env.ADMIN_PASSWORD || "", f = fails.get(ip);
-  const deny = (code, text, extra) => { res.writeHead(code, { "content-type": "text/plain", ...extra }); res.end(text); return false; };
-  if (pass.length < 10) return deny(503, "Admin is off. Set ADMIN_PASSWORD (10 characters or more) and restart.");
-  if (f && f.n >= 10 && Date.now() - f.at < 15 * 60e3) return deny(429, "Too many wrong passwords. Wait 15 minutes.");
-  const given = Buffer.from((req.headers.authorization || "").replace(/^Basic /, ""), "base64").toString();
-  if (crypto.timingSafeEqual(digest(given), digest("admin:" + pass))) { fails.delete(ip); return true; }
-  if (given) fails.set(ip, { n: (f && Date.now() - f.at < 15 * 60e3 ? f.n : 0) + 1, at: Date.now() });
-  return deny(401, "Password required.", { "www-authenticate": 'Basic realm="ad2release admin", charset="UTF-8"' });
+const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b));
+// "expiry.signature": nothing to store, and changing the password signs everyone out
+const sign = (expiry, secret, pass) => crypto.createHmac("sha256", secret + "\0" + pass).update("admin-session:" + expiry).digest("hex");
+const session = (secret, pass, now = Date.now()) => { const expiry = now + HOURS * 3600e3; return expiry + "." + sign(expiry, secret, pass); };
+function validSession(value, secret, pass, now = Date.now()) {
+  const [expiry, sig] = String(value || "").split(".");
+  return pass.length >= 10 && +expiry > now && !!sig && same(sig, sign(+expiry, secret, pass));
+}
+const readCookie = req => (req.headers.cookie || "").split(/;\s*/).find(c => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
+// Secure when the visitor arrived over HTTPS (the proxy says so); plain http only happens on your own computer
+const setCookie = (req, value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}`;
+
+async function login(req, res, ctx, safe) {
+  const reply = (code, body, headers) => { res.writeHead(code, { ...safe, "content-type": "application/json", ...headers }); res.end(JSON.stringify(body)); };
+  const pass = process.env.ADMIN_PASSWORD || "", ip = ctx.clientIp(req), f = fails.get(ip), recent = f && Date.now() - f.at < 15 * 60e3;
+  if (pass.length < 10) return reply(503, { error: "Admin sign-in is off. Set a password of 10 characters or more on the server." });
+  if (recent && f.n >= 10) return reply(429, { error: "Too many wrong passwords. Wait 15 minutes." });
+  const raw = await ctx.body(req, 2000); let given = {}; try { given = JSON.parse(raw || "{}") || {}; } catch {}
+  // both are always compared, so the reply doesn't reveal which one was wrong
+  const user = same(String(given.username || "").trim().toLowerCase(), "admin"), word = same(String(given.password || ""), pass);
+  if (!(user && word)) { fails.set(ip, { n: (recent ? f.n : 0) + 1, at: Date.now() }); return reply(401, { error: "Wrong user name or password." }); }
+  fails.delete(ip);
+  return reply(200, { ok: true }, { "set-cookie": setCookie(req, session(ctx.secret, pass), HOURS * 3600) });
 }
 
 // spreadsheet apps run cells that start with = + - @ as formulas
@@ -30,15 +46,18 @@ function csv(list) {
 }
 
 async function admin(req, res, url, ctx) {
-  if (!allowed(req, res, ctx.clientIp(req))) return;
   const { store, send, secret, deliver, paid, uploads, KEY_RE, remoteUrl } = ctx;
   const safe = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
   const list = async () => (await store.all()).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const p = url.pathname;
-  if (req.method === "GET" && p === "/admin") { res.writeHead(200, { ...safe, "content-type": "text/html; charset=utf-8" }); return res.end(fs.readFileSync(path.join(__dirname, "admin.html"))); }
+  const p = url.pathname, json = /^application\/json/.test(req.headers["content-type"] || "");
+  const signedIn = validSession(readCookie(req), secret, process.env.ADMIN_PASSWORD || "");
+  if (req.method === "GET" && p === "/admin") { res.writeHead(200, { ...safe, "content-type": "text/html; charset=utf-8" }); return res.end(fs.readFileSync(path.join(__dirname, signedIn ? "admin.html" : "admin-login.html"))); }
+  if (req.method === "POST" && p === "/api/admin/login" && json) return login(req, res, ctx, safe);
+  if (req.method === "POST" && p === "/api/admin/logout" && json) { res.writeHead(200, { ...safe, "content-type": "application/json", "set-cookie": setCookie(req, "", 0) }); return res.end('{"ok":true}'); }
+  if (!signedIn) return send(res, 401, { error: "Please sign in again." });
   if (req.method === "GET" && p === "/api/admin/bookings")
     return send(res, 200, { next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(),
-      bookings: (await list()).map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}),
+      bookings: (await list()).map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}), ...(["PAID", "APPROVED", "PUBLISHED"].includes(b.status) ? { release: releaseOrder(b) } : {}),
         clippings: (b.clippings || []).map((c, n) => ({ ...c, url: clipPath(b, n, secret), wa_url: waClip(b, n, secret) })) })) });
   if (req.method === "GET" && p === "/api/admin/export.csv") { res.writeHead(200, { ...safe, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="bookings.csv"' }); return res.end(csv(await list())); }
   if (req.method === "GET" && p === "/api/admin/file") {
@@ -48,7 +67,7 @@ async function admin(req, res, url, ctx) {
     res.writeHead(200, { ...safe, "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${path.basename(file)}"` }); return res.end(fs.readFileSync(file));
   }
   // a JSON content type can't be sent cross-site without permission, so other websites can't trigger changes
-  if (req.method !== "POST" || !/^application\/json/.test(req.headers["content-type"] || "")) return send(res, 404, { error: "Not found" });
+  if (req.method !== "POST" || !json) return send(res, 404, { error: "Not found" });
   const raw = await ctx.body(req, 1e4); if (raw === null) return send(res, 413, { error: "Too large" });
   const body = JSON.parse(raw || "{}"), b = await store.get(String(body.id));
   if (!b) return send(res, 404, { error: "Booking not found." });
@@ -85,4 +104,4 @@ async function admin(req, res, url, ctx) {
   return send(res, 200, { ok: true });
 }
 
-module.exports = { admin, csv, NEXT };
+module.exports = { admin, csv, NEXT, session, validSession };

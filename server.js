@@ -8,7 +8,7 @@
 //   INDICTRANS_URL=http://127.0.0.1:5005   (see indictrans_server.py)
 // Admin dashboard at /admin: ADMIN_PASSWORD=... (see admin.js). Invoices by email and WhatsApp: see notify.js.
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const notify = require("./notify.js"), { admin, csv } = require("./admin.js");
+const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
 const { P, CATS, TYPES, PAGES, CUTOFF_DAYS, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS } = require("./site/pricing.js");
 
@@ -111,17 +111,18 @@ const newId = () => "A2R-" + crypto.randomInt(10000, 100000);
 const tcache = new Map(); // ponytail: in-memory cache of word suggestions; fine for one process
 const TL_LANGS = ["gu", "hi", "mr"];
 const SPELL = { gu: { ahmedabad: "અમદાવાદ", male: "મેલ", female: "ફીમેલ" }, hi: { makan: "मकान" } }; // add words here when customers report them
+// our spelling goes first, on fresh and cached answers alike
+function corrected(lang, w, options) { const fix = SPELL[lang]?.[w.toLowerCase()]; return fix ? [fix, ...options.filter(o => o !== fix)].slice(0, 5) : options; }
 async function transliterate({ word, lang = "gu" }) {
   if (!TL_LANGS.includes(lang)) throw Object.assign(new Error("Unsupported language."), { status: 400 });
   const w = String(word || "").trim();
   if (!/^[A-Za-z]{1,40}$/.test(w)) throw Object.assign(new Error("Send one English-letter word."), { status: 400 });
-  const ck = lang + ":" + w; if (tcache.has(ck)) return { word: w, options: tcache.get(ck) };
+  const ck = lang + ":" + w; if (tcache.has(ck)) return { word: w, options: corrected(lang, w, tcache.get(ck)) };
   const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=${lang}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=ad2release`, { signal: AbortSignal.timeout(4000) });
   const j = await r.json();
   const options = j[0] === "SUCCESS" && j[1]?.[0]?.[1] ? j[1][0][1].slice(0, 5) : [];
   if (tcache.size > 5000) tcache.clear(); tcache.set(ck, options);
-  const fix = SPELL[lang]?.[w.toLowerCase()];
-  return { word: w, options: fix ? [fix, ...options.filter(o => o !== fix)].slice(0, 5) : options };
+  return { word: w, options: corrected(lang, w, options) };
 }
 // whole-ad translation by the self-hosted model
 const INDICTRANS_URL = process.env.INDICTRANS_URL || "";
@@ -244,6 +245,8 @@ const handle = async (req, res) => {
   // static files, confined to /site
   const file = path.normalize(path.join(SITE, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
   if (!file.startsWith(SITE + path.sep)) { res.writeHead(403); return res.end(); }
+  // dot files and temporary browser profiles (cdp-*) are never public
+  if (path.relative(SITE, file).split(path.sep).some(p => p.startsWith(".") || p.startsWith("cdp-"))) { res.writeHead(404); return res.end("Not found"); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
     res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream" }); res.end(buf);
@@ -278,6 +281,8 @@ if (process.argv[2] === "--check") {
   assert.ok(csv([{ ...b, id: "X", status: "PAID", created_at: "x", name: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`), "no spreadsheet formulas from customer text");
   { const later = { Y: { status: "PUBLISHED", paid_at: "x" } }; markPaid(later, "Y", "pay_9", "webhook"); assert.equal(later.Y.status, "PUBLISHED", "replay must not undo publishing"); }
   assert.ok(!notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString(), name: "<script>" }).includes("<script>"));
+  { const { html, text } = notify.releaseOrder({ id: "A2R-1", name: "<b>x</b>", type: "ct", cat: "To let", sub: "", child: "", dates: ["2026-11-29"], items: [{ paper: "Gujarat Samachar", city: "Ahmedabad" }], enh: [], text: "ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702" });
+    assert.ok(text.includes("14 words × ₹40 = ₹560.00") && text.includes("Sun, 29-Nov") && !html.includes("<b>x</b>"), "release order"); }
   { const { sampleAd, adRules } = require("./site/pricing.js");
     for (const c of ["Name change", "Property", "Matrimonial", "Recruitment", "Lost documents"]) {
       assert.ok(adRules(c, sampleAd(c, "For rent")).some(m => /brackets/.test(m)), c + ": unfilled sample must be rejected");
@@ -290,6 +295,10 @@ if (process.argv[2] === "--check") {
       assert.deepEqual(adRules(c, t.replace(/\[[^\]]+\]/g, m => fill[m] || "બોપલ")), [], c + " " + s + ": filled Gujarati sample must pass"); } }
   assert.notEqual(notify.clipPath({ id: "X" }, 0, "s").split("t=")[1], notify.token("X", "s"), "a clipping link must not reuse the invoice token");
   { let n = 0; while (!limited("t", 1e6)) n++; assert.equal(n, 300, "request limit"); assert.ok(!limited("t", 1e6 + 60e3), "limit resets"); }
+  assert.deepEqual(corrected("hi", "Makan", ["माकन", "मकान"]), ["मकान", "माकन"], "corrected spelling comes first");
+  { const pw = "a-long-password", s = session("k", pw, 1000), later = 1000 + 9 * 3600e3;
+    assert.ok(validSession(s, "k", pw, 2000), "a fresh session is accepted");
+    assert.ok(!validSession(s, "k", pw, later) && !validSession(s, "k", "another-password", 2000) && !validSession(s, "x", pw, 2000) && !validSession("9" + s, "k", pw, 2000) && !validSession(undefined, "k", pw), "expired, changed or forged sessions are refused"); }
   assert.ok(SPELL.gu.ahmedabad === "અમદાવાદ" && TL_LANGS.includes("hi"));
   const db = { X: { status: "CREATED" } }; markPaid(db, "X", "pay_1", "webhook"); markPaid(db, "X", "pay_2", "webhook");
   assert.equal(db.X.razorpay_payment_id, "pay_1", "replayed payment must not overwrite");

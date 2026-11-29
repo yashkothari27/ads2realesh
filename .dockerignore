@@ -2,6 +2,7 @@
 !server.js
 !admin.js
 !admin.html
+!admin-login.html
 !notify.js
 !store.js
 !indictrans_server.py

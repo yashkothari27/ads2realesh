@@ -130,8 +130,8 @@ const PAGES = {inside:"Inside page",third:"Third page",last:"Last page",front:"F
 const ENH = [["bold","Bold text",15],["tick","Star, tick, heart or arrow",10],["bg","Yellow background",25],["web","Website / email ID",0],["border","Border",20]];
 const CUTOFF_DAYS = 1, GST = 0.05;
 
-const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
-const wordCount = t => (t.trim().match(/\S+/g)||[]).length;
+const inr = n => { const v = Math.round(n * 100) / 100; return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+const wordCount = t => (t.match(/\S+/g)||[]).filter(w => /[\p{L}\p{N}]/u.test(w)).length; // a lone "/" or "-" isn't a word
 const edOf = (p, city) => p.ed[city] || null;
 
 /* how a classified text ad is charged for this paper, edition and category: {w,min} or {line} or null */
@@ -356,6 +356,8 @@ function adRules(cat, text){
  if (/\[[^\]]*\]/.test(t)) err.push("Replace the [brackets] with your details.");
  return err;
 }
+console.assert(wordCount("ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702")===14, "agency order: 14 words");
+console.assert(inr(393.75)==="₹393.75" && inr(262.5)==="₹262.50" && inr(14700)==="₹14,700", "money keeps its paise");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","bold"],dates:[1]}).per===400+175, "DB yellow ₹125 + bold ₹50");
 console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","web"],dates:[1]}).per===250+125+125, "Sandesh yellow 50% + web = 5 words");
 console.assert(quote({paper:"Indian Express",city:"Ahmedabad",cat:"Property",type:"ct",text:"w ".repeat(25),dates:[1]}).sub===155, "IE Gujarat 20 words ₹105 + 5 × ₹10");

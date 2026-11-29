@@ -10,3 +10,6 @@ data/
 
 # payment keys
 razorpay*.csv
+
+# temporary browser profiles from headless test runs
+cdp-*/

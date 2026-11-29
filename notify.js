@@ -1,10 +1,11 @@
 // Invoices, and sending them by email (Resend) and WhatsApp (Meta WhatsApp Cloud API). No dependencies.
 //   PUBLIC_URL=https://www.your-domain.com   (used in the links customers receive)
-//   SELLER_NAME, SELLER_ADDRESS, SELLER_GSTIN   (without a GSTIN the document is a payment receipt, not a tax invoice)
+//   SELLER_NAME, SELLER_ADDRESS, SELLER_PHONE, SELLER_EMAIL, SELLER_GSTIN   (without a GSTIN the document is a payment receipt, not a tax invoice)
 //   RESEND_API_KEY, MAIL_FROM="ad2release <billing@your-domain.com>"
 //   WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (approved template with 4 body values: name, booking ID, amount, invoice link)
 //   WHATSAPP_CLIPPING_TEMPLATE (approved template with 4 body values: name, booking ID, publish date, clipping link)
 const crypto = require("node:crypto");
+const { quote } = require("./site/pricing.js");
 const env = process.env;
 const RESEND_API = env.RESEND_API || "https://api.resend.com"; // overridable only so tests can stand in
 const WHATSAPP_API = env.WHATSAPP_API || "https://graph.facebook.com/v23.0";
@@ -30,9 +31,9 @@ function invoiceHTML(b) {
   const g = gstSplit(b.amount_paise, b.gstin), tax = !!env.SELLER_GSTIN;
   const row = (k, v) => `<tr><td style="padding:8px 0;border-bottom:1px solid #e7e5e4">${k}</td><td style="padding:8px 0;border-bottom:1px solid #e7e5e4;text-align:right">${v}</td></tr>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tax ? "Invoice" : "Receipt"} ${esc(b.invoice_no)}</title>
-<body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:640px;margin:32px auto;padding:0 16px">
+<body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:640px;margin:32px auto;padding:0 16px;overflow-wrap:anywhere">
 <h1 style="margin:0">${esc(env.SELLER_NAME || "ad2release")}</h1>
-<p style="margin:4px 0;color:#57534e">${esc(env.SELLER_ADDRESS || "")}${tax ? `<br>GSTIN: ${esc(env.SELLER_GSTIN)}` : ""}</p>
+<p style="margin:4px 0;color:#57534e">${esc(env.SELLER_ADDRESS || "")}${[env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).length ? "<br>" + esc([env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).join(" · ")) : ""}${tax ? `<br>GSTIN: ${esc(env.SELLER_GSTIN)}` : ""}</p>
 <h2 style="margin:24px 0 4px">${tax ? "Tax invoice" : "Payment receipt"} ${esc(b.invoice_no)}</h2>
 <p style="margin:0">Date: ${esc(new Date(b.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }))} · Booking ${esc(b.id)}${b.status === "REFUNDED" ? " · <b>REFUNDED</b>" : ""}</p>
 <p><b>Billed to</b><br>${esc(b.name)}<br>${esc(b.phone)} · ${esc(b.email)}${b.gstin ? `<br>GSTIN: ${esc(b.gstin)}` : ""}</p>
@@ -42,6 +43,28 @@ ${b.text ? `<p style="border:1px solid #e7e5e4;padding:12px;white-space:pre-wrap
 <table style="width:100%;border-collapse:collapse">${row("Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row("<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
 <p style="color:#57534e">Paid by ${esc(b.payment_method || "Razorpay")} · Reference ${esc(b.razorpay_payment_id)}</p>
 </body></html>`;
+}
+
+// the order the desk emails to a publisher: one table for each newspaper edition
+// ponytail: the rate shown is today's rate card; store it on the booking if cards start changing between booking and release
+const insertionDate = d => { const t = new Date(d + "T00:00:00Z"), f = o => t.toLocaleDateString("en-GB", { timeZone: "UTC", ...o }); return `${f({ weekday: "short" })}, ${f({ day: "2-digit" })}-${f({ month: "short" })}`; };
+function releaseOrder(b) {
+  const orders = b.items.map(({ paper, city }) => {
+    const q = quote({ ...b, paper, city, dates: [1] });
+    const size = b.type === "ct" ? "" : `${b.w} × ${b.h} cm${b.color ? ", colour" : ""}`;
+    const rows = [["Order No.", b.id], ["Client Name", b.name], ["Publication", paper], ["Edition", city], ["Category", [b.cat, b.sub, b.child].filter(Boolean).join(" › ")],
+      ["Date of Insertion", b.dates.map(insertionDate).join("; ")], ...(size ? [["Size", size]] : []), ...(b.enh?.length ? [["Extras", b.enh.join(", ")]] : []), ...(b.file ? [["Artwork", b.file + " (attach it)"]] : []), ["Classified Matter", "Mentioned Below"]];
+    const rate = !q ? "Rate: to be confirmed" : `${b.type === "ct" ? "Total words : " : "Rate : "}${q.unitLbl} = ${rupees(Math.round(q.per * 100))} per insertion, before GST`;
+    return { rows, rate };
+  });
+  const sign = [env.SELLER_NAME || "ad2release", env.SELLER_ADDRESS, [env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).join(" | "), env.SELLER_GSTIN ? "GST : " + env.SELLER_GSTIN : ""].filter(Boolean);
+  const cell = "border:1px solid #000;padding:6px 8px;vertical-align:top;text-align:left";
+  const html = `<div style="font:14px/1.5 Arial,sans-serif;color:#000;background:#fff">` + orders.map(o =>
+    `<table style="border-collapse:collapse;margin:0 0 12px">${o.rows.map(([k, v]) => `<tr><td style="${cell}">${k}</td><td style="${cell};font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>
+<p style="margin:0 0 8px">${esc(o.rate)}</p><p style="margin:0 0 8px;font-size:16px;white-space:pre-wrap">${esc(b.text)}</p><p style="margin:0 0 16px;border-top:1px dashed #000"></p>`).join("")
+    + `<p style="margin:0">Thanks &amp; Regards,<br>${sign.map(esc).join("<br>")}</p></div>`;
+  const text = orders.map(o => [...o.rows.map(([k, v]) => `${k}: ${v}`), "", o.rate, b.text, "-".repeat(40)].join("\n")).join("\n\n") + "\n\nThanks & Regards,\n" + sign.join("\n");
+  return { html, text };
 }
 
 async function post(url, headers, body) {
@@ -78,4 +101,4 @@ const waClip = (b, n, secret) => `https://wa.me/91${b.phone}?text=${encodeURICom
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { releaseOrder, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

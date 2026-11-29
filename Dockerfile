@@ -1,7 +1,7 @@
 # website, booking API and admin. No npm packages.
 FROM node:22-slim
 WORKDIR /app
-COPY server.js admin.js admin.html notify.js store.js ./
+COPY server.js admin.js admin.html admin-login.html notify.js store.js ./
 COPY site ./site
 RUN mkdir data && chown node:node data
 USER node

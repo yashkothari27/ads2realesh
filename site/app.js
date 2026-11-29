@@ -43,21 +43,23 @@ function renderPapers(){
 renderPapers();
 $("#langs").addEventListener("click",e=>{const b=e.target.closest("[data-lang]"); if(b){lang=b.dataset.lang; renderPapers();}});
 
+let finderPick = "";
 function runFinder(){
  const cat=$("#fCat").value, city=$("#fCity").value, t=$("#fType").value;
  const rows = P.filter(p=>p.cities.includes(city)).map(p=>({p, q:quote({paper:p.name,city,cat,type:t,text:"w ".repeat(25),enh:[],dates:[1],w:4,h:5,color:false})})).sort((a,b)=>(a.q?a.q.sub:1e12)-(b.q?b.q.sub:1e12));
- $("#fRes").innerHTML = rows.length ? rows.map(({p,q})=>`<tr><td>${esc(p.name)}</td><td>${p.lang}</td><td class="num">${q?q.unitLbl:"On request"}</td><td class="num"><b>${q?inr(q.sub):"On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="${t}">${q?"Book":"Get a quote"}</button></td></tr>`).join("")
+ rows.sort((x,y)=>(y.p.name===finderPick)-(x.p.name===finderPick)); // the paper asked about comes first
+ $("#fRes").innerHTML = rows.length ? rows.map(({p,q})=>`<tr${p.name===finderPick?' class="picked"':""}><td>${esc(p.name)}</td><td>${p.lang}</td><td class="num">${q?q.unitLbl:"On request"}</td><td class="num"><b>${q?inr(q.sub):"On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="${t}">${q?"Book":"Get a quote"}</button></td></tr>`).join("")
   : `<tr><td colspan="5" class="muted">No newspapers in our list publish in ${esc(city)} yet. Call us and we'll check regional papers.</td></tr>`;
 }
 $("#finder").addEventListener("submit",e=>{e.preventDefault();runFinder();});
-$("#finder").addEventListener("change",runFinder); runFinder();
+$("#finder").addEventListener("change",()=>{ $("#fNote").hidden=true; runFinder(); }); runFinder();
 
 /* FAQ */
 const FAQ = {
  "Basics":[["Why advertise in a newspaper?","Print reaches readers who trust the paper and keep it for the day. Local editions are especially good for property, jobs and notices, where readers search the classifieds on purpose."],["Which newspaper should I choose?","Use the rate finder above. As a rule, choose an English paper for city-wide professional reach and a regional-language paper for deeper local reach. We're happy to advise for free."],["Can I publish in many cities at once?","Yes. Add several editions or newspapers to one order and pay once."]],
  "Classified ads":[["How are classified text ads charged?","By word or by line, with a minimum length set by each paper. Enhancements like bold text or a background colour add a percentage on top."],["What is a classified display ad?","A boxed ad in the classifieds pages that can include a logo, photo or custom layout. It is charged per sq. cm."],["Can you write the ad for me?","Yes. Drafting and translation are free. Send us the details and approve the proof before you pay."]],
  "Display ads":[["What sizes are available?","From about 4 × 5 cm up to a full page. Size is column width × height in cm."],["Who designs the artwork?","Upload your own JPG or PDF, or our desk can design it for a small fee."],["Can I choose the page?","Page and position requests are possible on most papers and change the rate. Mention them at booking."]],
- "Booking and payment":[["How early must I book?","Text classifieds: usually by 5 pm the day before. Display ads: 2 to 3 working days. Sunday editions close earlier."],["How do I pay?","UPI, debit or credit card, and netbanking through a secure payment gateway. You receive a GST invoice."],["Can I cancel?","Yes, for a full refund before the newspaper's cutoff. After the cutoff, the ad has been sent to the paper and can't be withdrawn."],["Will I get proof of publication?","Yes. We email you the e-paper clipping on the day the ad appears."]],
+ "Booking and payment":[["How early must I book?","Text classifieds: usually by 5 pm the day before. Display ads: 2 to 3 working days. Sunday editions close earlier."],["How do I pay?","UPI, debit or credit card, and netbanking through a secure payment gateway. You receive a GST invoice."],["Can I cancel?","Yes, for a full refund before the newspaper's cutoff. After the cutoff, the ad has been sent to the paper and can't be withdrawn."],["Will I get proof of publication?","Yes. After your ad appears, our desk adds the clipping to your booking. See it on the Track booking page."]],
 };
 let ftab = Object.keys(FAQ)[0];
 function renderFaq(){
@@ -154,6 +156,16 @@ new MutationObserver(()=>{ const b=$("#selbar b:last-of-type"); if(!b) return; i
 const syncTheme=()=>$("#theme").setAttribute("aria-label",`Switch to ${document.documentElement.dataset.theme==="dark"?"light":"dark"} theme`);
 $("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark"; document.documentElement.dataset.theme=t; try{localStorage.setItem("a2r_theme",t)}catch{} syncTheme();};
 syncTheme();
+
+/* the floating WhatsApp button makes way for form controls (small screens only, see styles.css) */
+if ("IntersectionObserver" in window) { const near=new Set(), seen=new IntersectionObserver(es=>{ es.forEach(e=>e.isIntersecting?near.add(e.target):near.delete(e.target)); document.body.classList.toggle("wa-away",near.size>0); });
+ $$("main input,main select,main textarea,main form button").forEach(el=>seen.observe(el)); }
+
+/* newspaper strip: each paper's own logo (sources: logo/newspapers.md). Without a script the names stay as text. */
+const PAPER_LOGOS = {"Gujarat Samachar":["gujarat-samachar",655,96],"Sandesh":["sandesh",324,96],"Divya Bhaskar":["divya-bhaskar",519,96],"Times of India":["times-of-india",1195,85],"Indian Express":["indian-express",960,96],"Financial Express":["financial-express",819,96],"Navgujarat Samay":["navgujarat-samay",490,96],"Akila":["akila",158,96],"Phulchhab":["phulchhab",344,96],"Kutchmitra":["kutchmitra",329,96]}; // paper: [file, width, height]
+const LOGO_DIR = new URL("papers/", document.currentScript.src);
+$$(".tm-track > a[data-paper]").forEach(el => { const [file,w,h] = PAPER_LOGOS[el.dataset.paper] || []; if (!file) return;
+ const img = new Image(w, h); img.alt = el.dataset.paper; img.loading = "lazy"; img.src = new URL(file + ".png", LOGO_DIR); el.replaceChildren(img); el.classList.add("logo-chip"); });
 
 /* mobile menu */
 $("#burger").onclick = ()=>{const o=$("#menu").classList.toggle("open"); $("#burger").setAttribute("aria-expanded",o);};
@@ -262,6 +274,7 @@ function stepHTML(){
   if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
   ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words. Your papers charge a minimum of ${mn} words. Phone numbers count as one word. Need help writing it? Our desk drafts and translates for free.`)}
   ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
+  ${vkHTML()}
   ${tr}
   <label class="f">Enhancements</label><div class="checks">${ENH.map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
@@ -269,7 +282,7 @@ function stepHTML(){
   <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}">`,"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="2" max="52" step="1" value="${S.h}">`)}</div>
   <div class="row2">${S.type==="da"?F("page","Page",`<select id="page">${Object.entries(PAGES).map(([k,v])=>`<option value="${k}" ${S.page===k?"selected":""}>${v}</option>`).join("")}</select>`,"Front +100%, last +50%, third +25% on most papers"):"<div></div>"}<div class="checks" style="align-self:center"><label><input type="checkbox" id="color" ${S.color?"checked":""}> Colour ad</label></div></div>
   ${F("file","Artwork (JPG, PNG or PDF, up to 10 MB)",`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="fn">${S.file?esc(S.file):"Click to upload your artwork"}</span><input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="sr"></label>`)}
-  ${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${tr}`; }
+  ${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${vkHTML()}${tr}`; }
  case 3: { const m=viewMonth, md=minDate(); const days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(); const lead=(m.getDay()+6)%7;
   let cells=["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<span class="dh">${d}</span>`).join("")+"<span></span>".repeat(lead);
   for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); cells+=`<button data-date="${k}" ${dt<md?"disabled":""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}">${d}</button>`;}
@@ -287,12 +300,12 @@ function stepHTML(){
   <tr><th>Dates</th><td>${[...S.dates].sort().map(fmt).join(", ")}</td><td><button class="btn sm" data-go="3">Edit</button></td></tr>
   </tbody></table></div>
   <div class="row2">${F("name","Full name",`<input id="name" autocomplete="name" value="${esc(S.name)}">`)}${F("phone","Mobile",`<input id="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" value="${esc(S.phone)}" placeholder="10-digit mobile">`)}</div>
-  ${F("email","Email for invoice and proof",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
+  ${F("email","Email (for tracking your booking)",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="err" id="e-terms"></p>
   ${q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
  case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--soft),var(--accent-2),var(--soft));background-size:200% 100%"></div><span class="eyebrow">Hang on. Don't close this tab.</span><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p></div>`;
- case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. The e-paper clipping comes to you on each publishing date.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
+ case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. Published clippings appear on the Track booking page.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
  }
 }
 function sideHTML(){
@@ -301,7 +314,7 @@ function sideHTML(){
   ${L("Format",TYPES[S.type].n)}${L("Category",esc(S.cat)||"-")}
   ${S.items.length?`<hr style="border:none;border-top:1px solid var(--line)">`+(q.qs.map(x=>L(`${esc(x.paper)}<br><small>${esc(x.city)}</small>`,x.q?inr(x.q.per):"On request")).join("")):L("Editions","-")}
   ${q?`<hr style="border:none;border-top:1px solid var(--line)">${L("Total / insertion",inr(q.perGst))}${L("Dates",S.dates.length||"-")}${L("Subtotal",inr(q.sub))}${L("GST 5%",inr(q.gst))}<div class="ln tot"><span>Total</span><span>${inr(q.total)}</span></div>${step<1?`<p class="hint">Shown for a minimum-length ad. The final price is set once you write the ad.</p>`:""}`:`<p class="muted sm" style="margin-top:10px">Pick an edition to see the price.</p>`}
-  <div class="help"><a href="tel:+919000000000"><svg class="i"><use href="#i-phone"/></svg>Call us</a><a href="https://wa.me/919000000000"><svg class="i"><use href="#i-chat"/></svg>WhatsApp</a></div>`;
+  <div class="help"><a href="tel:+919879207132"><svg class="i"><use href="#i-phone"/></svg>Call us</a><a href="https://wa.me/919879207132"><svg class="i"><use href="#i-chat"/></svg>WhatsApp</a></div>`;
 }
 function render(){
  const fin = step>=5;
@@ -311,7 +324,7 @@ function render(){
  $("#selbar").innerHTML = fin||step===0?"":`<span>${S.items.length?`<b>${S.items.length}</b> edition${S.items.length>1?"s":""} selected`:"No edition selected yet"}</span><span>Total / insertion <b>${!q?"-":q.req&&!q.per?"On request":inr(q.perGst)+(q.req?" + quote":"")}</b></span>`;
  const box=$("#stepBox"), moved=box.dataset.step!==String(step); box.classList.toggle("enter", moved); box.dataset.step=step; box.innerHTML = stepHTML(); if(moved) $(".wz-body").scrollTop=0; $("#side").innerHTML = sideHTML();
  $("#side").style.display = fin||step===0?"none":"";
- { const sg=$("#sugg"), tx=$("#text"); if (sg && tx && tx.parentNode) tx.after(sg); } // word bar right under the text box
+ { const sg=$("#sugg"), tx=$("#text"); if (sg && tx && tx.parentNode) tx.after(sg); const vk=$(".vkb",$("#stepBox")); if (tx && vk.parentNode) { tx.after(vk); tx.inputMode = S.vk && KB_NAMES[S.kb] ? "none" : "text"; } } // word bar right under the text box
  $(".wz-body").classList.toggle("solo",fin||step===0);
  $("#back").style.visibility = step===0||fin?"hidden":"visible";
  $("#next").style.display = step===5?"none":"";
@@ -320,8 +333,8 @@ function render(){
  saveDraft();
 }
 function showErrors(e){ $$(".err",$("#stepBox")).forEach(x=>x.textContent=""); $$("[aria-invalid]",$("#stepBox")).forEach(x=>x.removeAttribute("aria-invalid"));
- for (const [k,m] of Object.entries(e)){ const el=$("#e-"+k); if(el) el.textContent=m; $("#"+k)?.setAttribute("aria-invalid","true"); }
- const f = Object.keys(e)[0]; if (f) ($("#"+f)||$("#e-"+f))?.focus?.(); }
+ for (const [k,m] of Object.entries(e)){ const el=$("#e-"+k); if(el){ el.textContent=m; el.setAttribute("role","alert"); } const field=$("#"+k); field?.setAttribute("aria-invalid","true"); if(el) field?.setAttribute("aria-describedby","e-"+k); }
+ const f = Object.keys(e)[0]; if (!f) return; ($("#"+f)||$("#e-"+f))?.focus?.({preventScroll:true}); ($("#e-"+f)||$("#"+f))?.scrollIntoView({block:"center"}); }
 const refreshSide = ()=>{ $("#side").innerHTML = sideHTML(); const q=quoteAll(S); if(step===4&&q) $("#next").textContent=q.req?"Request quote":`Pay ${inr(q.total)}`; };
 
 $("#stepBox").addEventListener("click",e=>{
@@ -343,6 +356,9 @@ $("#stepBox").addEventListener("click",e=>{
  if (e.target.closest("[data-clear-cat]")){ S.cat=""; S.sub=""; S.child=""; render(); return; }
  const sg = e.target.closest("[data-sg]"); if (sg){ swapWord(+sg.dataset.at, sg.dataset.cur, sg.dataset.sg, sg.dataset.latin==="1"); return; }
  const tr = e.target.closest("[data-translate]"); if (tr){ translateAd(tr.dataset.translate); return; }
+ const vk = e.target.closest("[data-vk]"); if (vk){ vkType(vk.dataset.vk); return; }
+ if (e.target.closest("[data-vk-del]")){ vkType(null); return; }
+ if (e.target.closest("[data-vk-toggle]")){ S.vk=!S.vk; render(); $("#text")?.focus(); return; }
  const kbb = e.target.closest("[data-kb]"); if (kbb){ S.kb=kbb.dataset.kb; render(); $("#text")?.focus(); return; }
  const tp = e.target.closest("[data-tpl]"); if (tp){ S.text = sampleAd(S.cat,S.sub,tp.dataset.tpl); if (tp.dataset.tpl==="gu") S.kb="gu"; render(); const t=$("#text"); t.focus(); t.setSelectionRange(t.value.indexOf("["), t.value.indexOf("]")+1); }
 });
@@ -394,7 +410,7 @@ async function go(dir){
   catch (err) { step=4; render(); $("#e-terms").textContent = err.message || "Payment didn't go through. You haven't been charged. Try again."; }
   return;
  }
- step = Math.max(0,Math.min(4,step+dir)); render(); $(".wz-body").scrollTop=0;
+ step = Math.max(0,Math.min(4,step+dir)); render(); $(".wz-body").scrollTop=0; $(".wz").scrollTop=0;
 }
 
 /* ---------- payment: server creates the Razorpay order and verifies the signature ---------- */
@@ -402,7 +418,10 @@ const api = async (url, body) => { const r = await fetch(url,{method:"POST",head
 const loadScript = src => new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("Couldn't load the payment page. Check your connection.")); document.head.append(s); });
 async function pay(){
  if (location.protocol==="file:"){ await new Promise(r=>setTimeout(r,1800)); return localDemo(); } // opened without server.js
- const o = await api("/api/order", {...S, _lang:undefined, _cityF:undefined, _open:undefined, _paperQ:undefined});
+ const body = {...S, _lang:undefined, _cityF:undefined, _open:undefined, _paperQ:undefined, _order:undefined, invoiceUrl:undefined};
+ const key = JSON.stringify(body), kept = S._order?.key===key && Date.now()-S._order.at < 30*60e3; // same ad, same details, within half an hour
+ const o = kept ? S._order.o : await api("/api/order", body);
+ if (o.order_id) { S._order = {key, o, at: kept ? S._order.at : Date.now()}; store.set("a2r_draft",{S:{...S,file:""},step:4}); }
  S.invoiceUrl = o.invoice_url || "";
  if (o.demo || o.quote) { S.quote = !!o.quote; return o.booking_id; }
  if (!window.Razorpay) await loadScript("https://checkout.razorpay.com/v1/checkout.js");
@@ -453,8 +472,40 @@ async function upload(input, field, labelId, emptyText){
 /* live word bar: suggestions for the word being typed, before the space */
 const GCACHE = new Map(); let sgTimer = 0, TR_ON = false;
 const KB_NAMES = { gu:["Gujarati","ગુજરાતી","makan → મકાન, lagna → લગ્ન, sampark → સંપર્ક"], hi:["Hindi","हिन्दी","makan → मकान, vivah → विवाह, sampark → संपर्क"] };
+// on-screen keyboard: one Gujarati layout; the Hindi one is the same letters shifted into Devanagari
+const VK_ROWS = [
+ "અ આ ઇ ઈ ઉ ઊ ઋ એ ઐ ઓ ઔ",
+ "ા િ ી ુ ૂ ૃ ે ૈ ો",
+ "ૌ ૅ ૉ ં ઃ ઁ ્ ઼",
+ "ક ખ ગ ઘ ઙ ચ છ જ ઝ ઞ",
+ "ટ ઠ ડ ઢ ણ ત થ દ ધ ન",
+ "પ ફ બ ભ મ ય ર લ વ ળ",
+ "શ ષ સ હ ક્ષ જ્ઞ શ્ર",
+ "૦ ૧ ૨ ૩ ૪ ૫ ૬ ૭ ૮ ૯",
+ "0 1 2 3 4 5 6 7 8 9",
+ ". , - / ( ) :"];
+const toDeva = s => s.replace(/[\u0A80-\u0AFF]/g, c=>String.fromCharCode(c.charCodeAt(0)-0x180));
+// a vowel sign is drawn on a dotted circle so its button isn't blank
+const vkKey = k => `<button type="button" data-vk="${k}" aria-label="${k}">${/^\p{M}$/u.test(k)?"◌":""}${k}</button>`;
+function vkHTML(){
+ const name = KB_NAMES[S.kb]; if (!name) return "";
+ const toggle = `<button type="button" class="btn sm" data-vk-toggle aria-expanded="${!!S.vk}">${S.vk?"Hide":"Show"} ${name[0]} keyboard</button>`;
+ if (!S.vk) return `<div class="vkb">${toggle}</div>`;
+ const rows = VK_ROWS.map(r=>(S.kb==="hi"?toDeva(r)+(r.startsWith(".")?" ।":""):r).split(" "));
+ return `<div class="vkb" role="group" aria-label="${name[0]} keyboard" lang="${S.kb}">${toggle}${rows.map(r=>`<div class="vk-row">${r.map(vkKey).join("")}</div>`).join("")}
+  <div class="vk-row"><button type="button" class="vk-wide" data-vk=" ">Space</button><button type="button" class="vk-wide" data-vk-del>Delete</button></div></div>`;
+}
+// types at the cursor, or deletes the character before it
+function vkType(text){
+ const t=$("#text"); if (!t) return; let a=t.selectionStart, b=t.selectionEnd;
+ if (text===null) { if (a===b) { if (!a) return; a -= Array.from(t.value.slice(0,a)).pop().length; } text=""; }
+ else if (t.value.length-(b-a)+text.length > t.maxLength) return;
+ t.setRangeText(text,a,b,"end"); t.focus(); t.dispatchEvent(new Event("input",{bubbles:true}));
+}
+// pressing a key must not move the cursor out of the text box
+$("#stepBox").addEventListener("mousedown",e=>{ if (e.target.closest(".vkb")) e.preventDefault(); });
 // offline fallback; Devanagari sits 0x180 below Gujarati in Unicode
-const localSpell = w => S.kb==="hi" ? toGujarati(w).replace(/[\u0A80-\u0AFF]/g, c=>String.fromCharCode(c.charCodeAt(0)-0x180)) : toGujarati(w);
+const localSpell = w => S.kb==="hi" ? toDeva(toGujarati(w)) : toGujarati(w);
 async function fetchSugg(word){
  const lang = S.kb, ck = lang+word;
  if (GCACHE.has(ck)) return GCACHE.get(ck);
@@ -564,9 +615,15 @@ document.addEventListener("click",e=>{
  if (pre.paper && !pre.city){ const p=P.find(x=>x.name===pre.paper); if(p.cities.length===1) pre.city=p.cities[0]; }
  openWizardAt(pre);
 });
-$("#heroSearch").addEventListener("submit",e=>{ e.preventDefault(); const pre={}; const pp=$("#hsPaper").value, cc=$("#hsCity").value;
- if (cc) pre._cityF=cc; if (pp){ pre.paper=pp; const p=P.find(x=>x.name===pp); if(cc&&p.cities.includes(cc)) pre.city=cc; else if(p.cities.length===1) pre.city=p.cities[0]; }
- openWizardAt(pre); });
+$("#heroSearch").addEventListener("submit",e=>{ e.preventDefault(); const paper=$("#hsPaper").value, city=$("#hsCity").value, p=P.find(x=>x.name===paper);
+ // show prices, not a form: the rate finder below, with the chosen paper first
+ const offered = $$("#fCity option").map(o=>o.value);
+ if (city) $("#fCity").value = city;
+ else if (p && !p.cities.includes($("#fCity").value)) $("#fCity").value = p.cities.find(c=>offered.includes(c)) || $("#fCity").value;
+ finderPick = paper; runFinder();
+ const missing = p && !p.cities.includes($("#fCity").value);
+ $("#fNote").hidden = !missing; $("#fNote").textContent = missing ? `${paper} has no ${$("#fCity").value} edition. These papers do.` : "";
+ $(".finder").scrollIntoView({block:"start"}); $("#fCat").focus({preventScroll:true}); });
 // resume a draft when the page is opened (or reloaded) at #book/step-N
 if (location.hash.startsWith("#book")){
  const d = store.get("a2r_draft",null);
@@ -578,11 +635,6 @@ if (location.hash.startsWith("#book")){
 }
 
 /* track + login */
-$("#trForm").addEventListener("submit",async e=>{ e.preventDefault(); const id=$("#trId").value.trim().toUpperCase(), em=$("#trEmail").value.trim();
- const b = await findBooking(id,em);
- $("#trErr").textContent = b?"":"We couldn't find a booking with that ID and email. Check both, or call +91 90000 00000.";
- $("#trOut").innerHTML = b?`<div class="box" style="margin-top:8px"><strong>${esc(id)}</strong><p class="muted sm" style="margin:6px 0 0">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")} · ${(b.dates||[]).map(fmt).join(", ")}<br>${inr(b.total)} · ${esc(STATUS[b.status]||b.status)}</p>${clipLinks(b)}</div>`:""; });
-
 /* ---------- display ad sizes (newspaper-display-booking.html) ---------- */
 const SIZES = [["Small strip","8 × 5 cm",8,5],["Quarter column","8 × 12 cm",8,12],["Eighth page","16 × 13 cm",16,13],["Quarter page","16 × 25 cm",16,25],["Half page","33 × 25 cm",33,25],["Full page","33 × 50 cm",33,50]];
 if (document.getElementById("dsPaper")){
@@ -604,48 +656,32 @@ async function findBooking(id,email){
  const b=store.get("a2r_bookings",{})[id]; // browser-only copy (demo mode / static hosting)
  return b && (!b.email || b.email.toLowerCase()===email.toLowerCase()) ? {id,...b} : null;
 }
-function invoiceWindow(b){
- if (b.invoice_url) return void window.open(b.invoice_url,"_blank","noopener");
- const w=window.open("","_blank"); if(!w) return alert("Allow pop-ups to download the invoice.");
- const sub=b.total/1.05, gst=b.total-sub;
- w.document.write(`<title>Invoice ${esc(b.id)}</title><body style="font:15px/1.5 system-ui;max-width:640px;margin:40px auto;color:#1c1917"><h1 style="margin:0">ad2release</h1><p>Tax invoice for booking <b>${esc(b.id)}</b></p><table style="width:100%;border-collapse:collapse"><tr><td style="padding:8px 0;border-bottom:1px solid #ddd">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("<br>")}<br><small>${b.dates.map(fmt).join(", ")}</small></td><td style="text-align:right;border-bottom:1px solid #ddd">${inr(sub)}</td></tr><tr><td style="padding:8px 0">GST 5%</td><td style="text-align:right">${inr(gst)}</td></tr><tr><td style="padding:8px 0"><b>Total</b></td><td style="text-align:right"><b>${inr(b.total)}</b></td></tr></table><p style="color:#666">Placeholder invoice. GSTIN and legal details are added before launch.</p><script>print()<\/script></body>`);
- w.document.close();
-}
+const TONE={PAID:"good",APPROVED:"good",PUBLISHED:"good",CREATED:"wait",QUOTE:"wait",REJECTED:"bad"};
+const waAbout = (what,id) => `https://wa.me/919879207132?text=${encodeURIComponent(what+" "+id)}`;
 function showBookings(list,who){
  $("#siWho").textContent=who; $("#siOut").hidden=false;
- $("#siList").innerHTML = list.length ? list.map(b=>`<div class="box" style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center">
-  <div><strong style="font:700 20px Outfit">${esc(b.id)}</strong> <span class="off" style="display:inline-block;margin-left:6px;padding:2px 10px;border-radius:99px;background:var(--accent-2);color:var(--accent);font:600 12px Outfit">${esc(STATUS[b.status]||b.status)}</span>
-   <p class="muted sm" style="margin:6px 0 0">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")}<br>${(b.dates||[]).map(fmt).join(", ")} · <b>${inr(b.total)}</b></p></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:end">
-   ${b.status==="CREATED"?`<button class="btn sm primary" data-act="pay" data-id="${esc(b.id)}">Pay now</button>`:""}
-   <button class="btn sm" data-act="inv" data-id="${esc(b.id)}">Invoice</button> ${clipLinks(b)}
-   <a class="btn sm" href="https://wa.me/919000000000?text=${encodeURIComponent("Change release date for "+b.id)}">Change date</a>
-   <a class="btn sm" href="https://wa.me/919000000000?text=${encodeURIComponent("Documents for booking "+b.id)}">Send documents</a></div></div>`).join("")
+ $("#siList").innerHTML = list.length ? list.map(b=>`<article class="box bk">
+  <div class="bk-head"><h3>${esc(b.id)}</h3><span class="st ${TONE[b.status]||""}">${esc(STATUS[b.status]||b.status)}</span></div>
+  <p class="muted sm">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")}<br>${(b.dates||[]).map(fmt).join(", ")}</p>
+  <p class="bk-total">${b.total?inr(b.total):"Price to be quoted"}</p>
+  ${b.status==="CREATED"?`<p class="sm">Payment not received yet. Message us to pay for this booking.</p>`:""}
+  <div class="bk-acts">${b.status==="CREATED"?`<a class="btn sm primary" href="${waAbout("Payment for booking",b.id)}">Help with payment</a>`:""}
+   ${b.invoice_url?`<a class="btn sm primary" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Invoice</a>`:""} ${clipLinks(b)}
+   <a class="btn sm" href="${waAbout("Change release date for",b.id)}">Change date</a>
+   <a class="btn sm" href="${waAbout("Documents for booking",b.id)}">Send documents</a></div></article>`).join("")
   : `<div class="box" style="text-align:center"><h3>No bookings yet</h3><p class="muted">Your newspaper ads appear here after you book.</p><button class="btn primary" data-book>Book an ad</button></div>`;
  $("#siOut").scrollIntoView({behavior:"smooth",block:"start"});
- window._bk=Object.fromEntries(list.map(b=>[b.id,b]));
 }
 if (document.getElementById("lookForm")){
  $("#lookForm").addEventListener("submit",async e=>{ e.preventDefault();
-  const id=$("#siId").value.trim().toUpperCase(), em=$("#siEmail").value.trim(), err=$("#lookErr");
+  const id=$("#siId").value.trim().toUpperCase(), em=$("#siEmail").value.trim(), err=$("#lookErr"), go=$("#lookForm button");
   if(!id){err.textContent="Enter the Ad ID from your confirmation.";return $("#siId").focus();}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){err.textContent="Enter the email you used while booking.";return $("#siEmail").focus();}
-  const b=await findBooking(id,em);
-  if(!b){err.textContent="We couldn't find a booking with that ID and email. Check both, or message us on WhatsApp."; return;}
-  err.textContent=""; showBookings([b],`Booking ${id}`);
+  err.textContent=""; go.disabled=true;
+  const b=await findBooking(id,em); go.disabled=false;
+  if(!b){$("#siOut").hidden=true; err.textContent="We couldn't find a booking with that ID and email. Check both, or message us on WhatsApp."; return;}
+  showBookings([b],`Booking ${id}`);
  });
- let sent=false;
- $("#codeForm").addEventListener("submit",e=>{ e.preventDefault();
-  const em=$("#cdEmail").value.trim(), err=$("#codeErr");
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){err.textContent="Enter a valid email address.";return $("#cdEmail").focus();}
-  if(!sent){ sent=true; err.textContent=""; $("#cdEmail").readOnly=true; $("#cdWrap").hidden=false; $("#cdCode").focus(); $("#cdBtn").textContent="Verify and sign in"; $("#codeNote").textContent=`We've emailed a 6-digit code to ${em}. It expires in 10 minutes.`; return; }
-  if(!/^\d{6}$/.test($("#cdCode").value)){err.textContent="Enter the 6-digit code from your email.";return $("#cdCode").focus();}
-  // ponytail: needs an email provider on server.js to send and verify codes; until then this lists bookings stored in this browser for that email
-  const all=store.get("a2r_bookings",{});
-  showBookings(Object.keys(all).filter(id=>!all[id].email||all[id].email.toLowerCase()===em.toLowerCase()).map(id=>({id,...all[id]})),em);
- });
- $("#siList").addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; const bk=window._bk[b.dataset.id];
-  if(b.dataset.act==="inv") invoiceWindow(bk); if(b.dataset.act==="pay") openWizardAt({}); });
 }
 
 /* ---------- inner-page widgets ---------- */

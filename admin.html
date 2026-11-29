@@ -2,89 +2,157 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>ad2release admin</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="description" content="Booking desk for ad2release: customers, payments, invoices and ad status.">
 <style>
 /* Hallmark · checked: 2026-11-28 · genre: modern-minimal · scope: app
  * floor: 0 FAIL · reflex: 0 open · polish: in place
  * built: the project · redesign: polish · v2.0.0 */
-:root{--bg:#f7f6f4;--card:#fff;--ink:#1c1917;--muted:#57534e;--line:#e7e5e4;--accent:#b91c1c;--scrim:#1c191799;--font:system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#171412;--card:#221e1b;--ink:#f5f5f4;--muted:#a8a29e;--line:#3a342f;--accent:#f87171;--scrim:#000000b3}}
+:root{color-scheme:light dark;--bg:#f7f6f4;--card:#fff;--raise:#f5f4f2;--ink:#1c1917;--muted:#57534e;--line:#e7e5e4;--edge:#8f8880;--accent:#b91c1c;--link:#1d4ed8;--scrim:#1c191799;--font:system-ui,sans-serif;
+ --amber:#92400e;--amber-bg:#fef3c7;--blue:#1e40af;--blue-bg:#dbeafe;--violet:#5b21b6;--violet-bg:#ede9fe;--teal:#115e59;--teal-bg:#ccfbf1;--green:#166534;--green-bg:#dcfce7;--red:#991b1b;--red-bg:#fee2e2;--grey:#44403c;--grey-bg:#e7e5e4}
+@media(prefers-color-scheme:dark){:root{--bg:#171412;--card:#221e1b;--raise:#2c2724;--ink:#f5f5f4;--muted:#b5afaa;--line:#3a342f;--edge:#7c736c;--accent:#f87171;--link:#93c5fd;--scrim:#000000b3;
+ --amber:#fcd34d;--amber-bg:#3d2f0b;--blue:#93c5fd;--blue-bg:#172a4a;--violet:#c4b5fd;--violet-bg:#2f2556;--teal:#5eead4;--teal-bg:#0f332f;--green:#86efac;--green-bg:#123222;--red:#fca5a5;--red-bg:#43191a;--grey:#d6d3d1;--grey-bg:#3a3531}}
 *{box-sizing:border-box}html,body{overflow-x:clip}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-body{margin:0;font:16px/1.5 var(--font);background:var(--bg);color:var(--ink);padding:16px}
-h1{font-size:24px;margin:0 auto 0 0;text-wrap:balance}h2{font-size:20px;text-wrap:balance}header,.bar,.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}.bar label{flex:1}.bar label input{width:100%}}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span,small{color:var(--muted)}
-input,select,button,textarea,a.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
-button:hover,a.btn:hover{border-color:var(--ink)}button:active,a.btn:active{transform:translateY(1px)}button:disabled{background:var(--bg);color:var(--muted);cursor:progress;transform:none}
-button,a.btn{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}button.main{background:var(--accent);border-color:var(--accent);color:var(--card)}
-#q{flex:1;min-width:200px}.wrap{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}td button{min-height:40px;padding:4px 12px}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(720px,calc(100% - 24px));padding:20px}dialog::backdrop{background:var(--scrim)}
-dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:12px 0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
-#msg{color:var(--accent);min-height:20px}textarea{width:100%}
+body{margin:0;font:16px/1.5 var(--font);background:var(--bg);color:var(--ink)}
+a{color:var(--link);overflow-wrap:anywhere}h1,h2,h3,p{margin:0}h1{font-size:24px}h2{font-size:20px;font-variant-numeric:tabular-nums}h3{font-size:16px;margin-bottom:8px}small{color:var(--muted);font-size:14px}
+.page{max-width:1280px;margin:0 auto;padding:0 16px 32px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:16px}
+.top>div{max-width:1280px;margin:0 auto;padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}.brand{margin-right:auto}.brand small{display:block}
+input,select,button,textarea,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:8px;padding:8px 12px;min-height:44px}
+button,.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;touch-action:manipulation;transition:background-color .15s,border-color .15s}
+.btn{text-decoration:none;color:var(--ink)}button:hover,.btn:hover{background:var(--raise);border-color:var(--ink)}button:active,.btn:active{transform:translateY(1px)}button:disabled{opacity:.5;cursor:progress;transform:none}
+button.main,button.main:hover{background:var(--accent);border-color:var(--accent);color:var(--card);font-weight:600}button.main:hover{filter:brightness(1.1)}
+button.danger{color:var(--red);border-color:var(--red)}button.danger:hover{background:var(--red-bg);border-color:var(--red)}
+.quiet{border-color:transparent;background:none}[hidden]{display:none!important}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.queue,.totals{display:grid;gap:8px;margin-bottom:8px}.queue{grid-template-columns:repeat(3,minmax(0,1fr))}.totals{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-width:0}.stat span{display:block;color:var(--muted);font-size:14px;line-height:1.35}.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+button.stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;border-color:var(--line)}button.stat b{font-size:28px;line-height:1.2;font-weight:700}
+button.stat span{display:flex;align-items:center;gap:8px;font-weight:500}button.stat span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
+button.stat[aria-pressed=true]{background:var(--tone-bg);border-color:var(--tone)}button.stat[aria-pressed=true] span{color:var(--ink)}
+.PAID{--tone:var(--blue);--tone-bg:var(--blue-bg)}.CREATED{--tone:var(--amber);--tone-bg:var(--amber-bg)}.QUOTE{--tone:var(--violet);--tone-bg:var(--violet-bg)}.APPROVED{--tone:var(--teal);--tone-bg:var(--teal-bg)}.PUBLISHED{--tone:var(--green);--tone-bg:var(--green-bg)}.REJECTED{--tone:var(--red);--tone-bg:var(--red-bg)}.REFUNDED{--tone:var(--grey);--tone-bg:var(--grey-bg)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;background:var(--tone-bg);color:var(--tone);font-size:14px;font-weight:600;white-space:nowrap}.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.bar label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px}.bar label input{color:var(--ink);font-size:16px}#q{flex:1;min-width:240px}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;font-weight:600;color:var(--muted);background:var(--raise);white-space:nowrap}tbody tr:last-child td{border-bottom:0}
+td{overflow-wrap:anywhere}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nw{white-space:nowrap}
+tbody tr[data-row]{cursor:pointer}tbody tr[data-row]:hover{background:var(--raise)}
+.id{background:none;border:0;padding:0;min-height:24px;color:var(--link);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.id:hover{background:none;text-decoration:underline}
+.empty{text-align:center;padding:48px 16px}.empty p{margin-bottom:12px;color:var(--muted)}
+dialog{background:var(--card);color:var(--ink);border:0;border-left:1px solid var(--line);padding:0;margin:0 0 0 auto;width:min(600px,100%);max-width:100%;height:100dvh;max-height:100dvh;overscroll-behavior:contain}
+dialog[open]{display:flex;flex-direction:column;animation:in .18s ease-out}@keyframes in{from{transform:translateX(24px);opacity:.4}}dialog::backdrop{background:var(--scrim)}
+.dhead{display:flex;gap:12px;align-items:flex-start;padding:16px 20px;border-bottom:1px solid var(--line)}#dtitle{margin-right:auto;min-width:0}#dtitle p{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin-top:4px}#dtitle strong{font-variant-numeric:tabular-nums}#close{width:44px;padding:0}
+#detail{flex:1;overflow:auto;padding:0 20px 24px}#detail section{padding:16px 0;border-bottom:1px solid var(--line)}#detail section:last-child{border-bottom:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.acts+.acts{margin-top:12px}.acts .end{margin-left:auto}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 140px;min-width:0;font-size:14px;font-weight:500}.field>*{font-size:16px;width:100%}
+dl{display:grid;grid-template-columns:128px minmax(0,1fr);gap:8px 12px;margin:0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.ad{background:var(--raise);border-radius:8px;padding:12px 16px;margin-bottom:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.money{font-variant-numeric:tabular-nums}.money div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.money span{color:var(--muted)}.money .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700}.money .tot span{color:var(--ink)}.money+dl{margin-top:12px}
+textarea{width:100%;display:block;margin-bottom:8px}
+summary.btn{list-style:none}summary.btn::-webkit-details-marker{display:none}.ro{margin:12px 0;padding:12px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:auto;overflow-wrap:anywhere}.ro table{max-width:100%}
+#msg{padding:12px 20px;border-top:1px solid var(--line);background:var(--green-bg);color:var(--green);font-weight:500}#msg.bad{background:var(--red-bg);color:var(--red)}#msg.busy{background:var(--raise);color:var(--ink)}#msg:empty{padding:0;border:0}
+@media(max-width:1000px){thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}table,tbody{display:block}
+tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id amt" "who st" "ad date";gap:4px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}tbody tr:last-child{border-bottom:0}
+td{display:block;padding:0;border:0}.c-id{grid-area:id}.c-amt{grid-area:amt;font-weight:700}.c-who{grid-area:who}.c-st{grid-area:st;text-align:right}.c-ad{grid-area:ad}.c-date{grid-area:date;text-align:right;align-self:end}.c-ed{display:none}td.empty{grid-column:1/-1}}
+@media(max-width:600px){.totals{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:8px 12px}button.stat span::before{display:none}.bar>*{flex:1 1 140px}.bar #q,.bar select{flex-basis:100%;min-width:0}.bar label input{width:100%;min-width:0}.top{position:static}.top .btn,.top button{flex:1 0 auto;white-space:nowrap}.top svg{display:none}.brand{flex-basis:100%}.bar label{flex-direction:column;align-items:stretch;gap:2px}dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}.acts>button,.acts>.btn{flex:1 1 auto}.acts .end{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<header><h1>Bookings</h1><small id="channels"></small><a class="btn" href="/api/admin/export.csv">Download CSV</a><button id="reload">Refresh</button></header>
-<div class="stats" id="stats"></div>
-<div class="bar"><input id="q" type="search" placeholder="Search name, mobile, email, booking ID, newspaper" aria-label="Search bookings">
-<select id="status" aria-label="Status"></select><label>From <input id="from" type="date"></label><label>To <input id="to" type="date"></label></div>
-<div class="wrap"><table><thead><tr><th>Booking</th><th>Customer</th><th>Category</th><th>Editions</th><th>First date</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
-<dialog id="dlg" aria-label="Booking details"><div id="detail"></div><p id="msg" role="status"></p><button id="close">Close</button></dialog>
+<header class="top"><div><div class="brand"><h1>Bookings</h1><small id="channels"></small></div>
+<a class="btn" href="/api/admin/export.csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Download CSV</a>
+<button id="reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg>Refresh</button>
+<button id="logout" class="quiet">Sign out</button></div></header>
+<main class="page">
+<section id="stats" aria-label="Summary"></section>
+<div class="bar" role="search"><input id="q" type="search" placeholder="Search name, mobile, email, booking ID, newspaper" aria-label="Search bookings">
+<select id="status" aria-label="Status"></select><label>From <input id="from" type="date"></label><label>To <input id="to" type="date"></label><button id="clear" class="quiet" hidden>Clear filters</button></div>
+<div class="wrap"><table><thead><tr><th>Booking</th><th>Customer</th><th>Category</th><th>Editions</th><th>First date</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody id="rows"><tr><td colspan="7" class="empty">Loading bookings...</td></tr></tbody></table></div>
+</main>
+<dialog id="dlg" aria-labelledby="dtitle"><div class="dhead"><div id="dtitle"></div><button id="close" class="quiet" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="detail"></div><p id="msg" role="status"></p></dialog>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const inr = p => "₹" + ((p||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2});
 const when = s => s ? new Date(s).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}) : "-";
+const nice = d => new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
 const day = s => new Date(s).toLocaleDateString("en-CA"); // yyyy-mm-dd, local time
 const LABEL = {QUOTE:"Quote requested",CREATED:"Payment pending",PAID:"Paid, to review",APPROVED:"Ready to publish",PUBLISHED:"Published",REJECTED:"Rejected",REFUNDED:"Refunded"};
-let data = {bookings:[]}, open = "";
+const ACT = {APPROVED:"Approve for publishing",PUBLISHED:"Mark published",REJECTED:"Reject",REFUNDED:"Mark refunded"};
+const EXTRA = {bold:"Bold",tick:"Tick mark",bg:"Colour background",web:"Web listing",border:"Border"};
+const badge = s => `<span class="badge ${esc(s)}">${esc(LABEL[s]||s)}</span>`;
+let data, open = "";
 async function api(url, body){
   const r = await fetch(url, body ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)} : undefined);
+  if(r.status===401){ location.replace("/admin"); throw new Error("Please sign in again."); }
   const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error || "Request failed ("+r.status+")"); return j;
 }
-function shown(){
-  const q = $("q").value.trim().toLowerCase(), s = $("status").value, a = $("from").value, z = $("to").value;
-  return data.bookings.filter(b => (!s || b.status===s) && (!a || day(b.created_at)>=a) && (!z || day(b.created_at)<=z) &&
+// everything the search and dates allow, whatever the status
+function found(){
+  const q = $("q").value.trim().toLowerCase(), a = $("from").value, z = $("to").value;
+  return data.bookings.filter(b => (!a || day(b.created_at)>=a) && (!z || day(b.created_at)<=z) &&
     (!q || [b.id,b.invoice_no,b.name,b.phone,b.email,b.cat,...b.items.map(i=>i.paper+" "+i.city)].join(" ").toLowerCase().includes(q)));
 }
 function draw(){
-  const list = shown(), got = list.filter(b=>b.paid_at && b.status!=="REFUNDED"), sum = f => got.reduce((n,b)=>n+f(b),0);
+  if(!data) return;
+  const all = found(), s = $("status").value, list = all.filter(b=>!s || b.status===s), got = list.filter(b=>b.paid_at && b.status!=="REFUNDED"), sum = f => got.reduce((n,b)=>n+f(b),0);
+  const queue = (k,st) => `<button type="button" class="stat ${st}" data-filter="${st}" aria-pressed="${s===st}"><span>${k}</span><b>${all.filter(b=>b.status===st).length}</b></button>`;
   const tile = (k,v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
-  $("stats").innerHTML = tile("Bookings",list.length) + tile("Customers",new Set(list.map(b=>b.phone)).size) + tile("Collected",inr(sum(b=>b.amount_paise))) +
-    tile("GST in it",inr(sum(b=>b.gst.cgst+b.gst.sgst+b.gst.igst))) + tile("To review",list.filter(b=>b.status==="PAID").length) + tile("Payment pending",list.filter(b=>b.status==="CREATED").length) + tile("Quotes",list.filter(b=>b.status==="QUOTE").length);
-  $("rows").innerHTML = list.map(b=>`<tr><td><button data-id="${esc(b.id)}">${esc(b.id)}</button><br><small>${when(b.created_at)}</small></td><td>${esc(b.name)}<br><small>${esc(b.phone)}</small></td><td>${esc(b.cat)}</td>
-    <td>${esc(b.items[0].paper)}, ${esc(b.items[0].city)}${b.items.length>1?` <small>+${b.items.length-1}</small>`:""}</td><td>${esc(b.dates[0])}</td><td class="n">${b.amount_paise?inr(b.amount_paise):"-"}</td><td>${LABEL[b.status]||esc(b.status)}</td></tr>`).join("")
-    || `<tr><td colspan="7">No bookings match.</td></tr>`;
+  const had = document.activeElement?.dataset?.filter;
+  $("stats").innerHTML = `<div class="queue">${queue("To review","PAID")}${queue("Payment pending","CREATED")}${queue("Quotes","QUOTE")}</div>
+    <div class="totals">${tile("Bookings",list.length)}${tile("Customers",new Set(list.map(b=>b.phone)).size)}${tile("Collected",inr(sum(b=>b.amount_paise)))}${tile("GST in it",inr(sum(b=>b.gst.cgst+b.gst.sgst+b.gst.igst)))}</div>`;
+  if(had) $("stats").querySelector(`[data-filter="${had}"]`).focus();
+  const filtered = ["q","status","from","to"].some(id=>$(id).value);
+  $("clear").hidden = !filtered;
+  $("rows").innerHTML = list.map(b=>`<tr data-row><td class="c-id"><button class="id" data-id="${esc(b.id)}">${esc(b.id)}</button><br><small>${when(b.created_at)}</small></td><td class="c-who">${esc(b.name)}<br><small>${esc(b.phone)}</small></td><td class="c-ad">${esc(b.cat)}${b.sub&&b.sub!==b.cat?`<br><small>${esc(b.sub)}</small>`:""}</td>
+    <td class="c-ed">${esc(b.items[0].paper)}, ${esc(b.items[0].city)}${b.items.length>1?`<br><small>+${b.items.length-1} more</small>`:""}</td><td class="c-date nw">${nice(b.dates[0])}${b.dates.length>1?`<br><small>+${b.dates.length-1} more</small>`:""}</td><td class="c-amt num">${b.amount_paise?inr(b.amount_paise):"<small>To quote</small>"}</td><td class="c-st">${badge(b.status)}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="empty">${data.bookings.length?`<p>No bookings match these filters.</p><button type="button" data-clear>Clear filters</button>`:`<p>No bookings yet. They appear here as soon as a customer submits one.</p>`}</td></tr>`;
 }
 function detail(){
   const b = data.bookings.find(x=>x.id===open); if(!b) return;
   const row = (k,v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+  const line = (k,v,c="") => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`;
   const file = (key,name) => key ? `<a href="/api/admin/file?key=${encodeURIComponent(key)}">${esc(name||"Download")}</a>` : "";
-  const sent = c => { const n = b.notify?.[c]; return n ? `${esc(n.status)} ${when(n.at)}${n.error?" · "+esc(n.error):""}` : ""; };
-  $("detail").innerHTML = `<h2>${esc(b.id)} · ${LABEL[b.status]||esc(b.status)}</h2><dl>
-   ${row("Name",esc(b.name))}${row("Mobile",`<a href="tel:+91${esc(b.phone)}">${esc(b.phone)}</a>`)}${row("Email",`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`)}${row("GSTIN",esc(b.gstin))}
-   ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"?row("Size",`${b.w} × ${b.h} cm${b.color?", colour":""}`):""}
-   ${row("Editions",b.items.map(i=>esc(i.paper+", "+i.city)).join("<br>"))}${row("Publish dates",esc(b.dates.join(", ")))}${row("Ad text",esc(b.text))}${row("Extras",esc((b.enh||[]).join(", ")))}
-   ${row("Artwork",file(b.fileKey,b.file))}${row("Document",file(b.docKey,b.doc))}
-   ${row("Amount",b.amount_paise?`${inr(b.amount_paise)} (before GST ${inr(b.gst.taxable)}, ${b.gst.igst?"IGST "+inr(b.gst.igst):"CGST "+inr(b.gst.cgst)+", SGST "+inr(b.gst.sgst)})`:"")}
-   ${row("Booked",when(b.created_at))}${row("Paid",b.paid_at?`${when(b.paid_at)} · ${esc(b.payment_method||"Razorpay")}`:"")}${row("Reference",esc(b.razorpay_payment_id))}${row("Invoice",esc(b.invoice_no))}${row("Email sent",sent("email"))}${row("WhatsApp sent",sent("whatsapp"))}</dl>
-   ${b.paid_at?`<div class="acts"><a class="btn" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Open invoice</a><a class="btn" href="${esc(b.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="resend">Send email and WhatsApp again</button></div>`:""}
-   <div class="acts">${(data.next[b.status]||[]).filter(s=>s!=="PAID"||b.paid_at).map(s=>`<button data-status="${s}" class="${s==="APPROVED"||s==="PUBLISHED"?"main":""}">Mark ${LABEL[s].toLowerCase()}</button>`).join("")}</div>
-   ${!b.paid_at&&["CREATED","QUOTE"].includes(b.status)?`<div class="acts"><input id="amt" type="number" min="1" step="0.01" placeholder="Amount incl. GST" aria-label="Amount including GST" value="${b.amount_paise?b.amount_paise/100:""}"><select id="method" aria-label="Payment method">${data.methods.map(m=>`<option>${esc(m)}</option>`).join("")}</select><input id="ref" placeholder="Receipt / UTR no." aria-label="Payment reference"><button class="main" data-do="pay">Record payment</button></div>`:""}
-   ${b.clippings.length||["APPROVED","PUBLISHED"].includes(b.status)?`<h3>Published clippings</h3>`:""}
-   ${b.clippings.map((c,n)=>`<div class="acts"><span>${esc(c.date)}</span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button><small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></div>`).join("")}
-   ${["APPROVED","PUBLISHED"].includes(b.status)?`<div class="acts"><select id="cdate" aria-label="Publish date">${b.dates.map(d=>`<option>${esc(d)}</option>`).join("")}</select><input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="Clipping file"><button class="main" data-do="clip">Upload and send clipping</button></div>`:""}
-   <label for="note">Desk note</label><textarea id="note" rows="2">${esc(b.note)}</textarea><div class="acts"><button data-do="note">Save note</button></div>`;
+  const sent = c => { const n = b.notify?.[c]; return n ? `${esc(n.status)} · ${when(n.at)}${n.error?" · "+esc(n.error):""}` : ""; };
+  const next = (data.next[b.status]||[]).filter(s=>s!=="PAID"||b.paid_at), publishing = ["APPROVED","PUBLISHED"].includes(b.status);
+  const button = s => `<button data-status="${s}" class="${s==="APPROVED"||s==="PAID"?"main":s==="REJECTED"||s==="REFUNDED"?"danger":""}${s==="REFUNDED"?" end":""}">${ACT[s]||"Mark "+LABEL[s].toLowerCase()}</button>`;
+  const pay = !b.paid_at&&["CREATED","QUOTE"].includes(b.status);
+  $("dtitle").innerHTML = `<h2>${esc(b.id)}</h2><p>${badge(b.status)}<strong>${b.amount_paise?inr(b.amount_paise):"Amount to quote"}</strong></p>`;
+  $("detail").innerHTML = `
+   ${pay?`<section><h3>Record an offline payment</h3><div class="acts"><label class="field">Amount incl. GST (₹)<input id="amt" type="number" min="1" step="0.01" inputmode="decimal" value="${b.amount_paise?b.amount_paise/100:""}"></label><label class="field">Method<select id="method">${data.methods.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label><label class="field">Receipt / UTR no.<input id="ref"></label></div><div class="acts"><button class="main" data-do="pay">Record payment</button>${next.map(button).join("")}</div></section>`
+     : next.length?`<section><h3>Next step</h3><div class="acts">${next.map(button).join("")}</div></section>`:""}
+   ${b.release?`<section><details id="ro"><summary class="btn">Release order</summary><div class="ro">${b.release.html}</div><div class="acts"><button class="main" data-do="copyrelease">Copy for email</button></div></details></section>`:""}
+   ${publishing||b.clippings.length?`<section><h3>Published clippings</h3>
+     ${b.clippings.map((c,n)=>`<div class="acts"><span class="field">${nice(c.date)}<small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button></div>`).join("")}
+     ${publishing?`<div class="acts"><label class="field">Publish date<select id="cdate">${b.dates.map(d=>`<option value="${esc(d)}">${nice(d)}</option>`).join("")}</select></label><label class="field">Clipping (PDF, JPG, PNG)<input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png"></label></div><div class="acts"><button class="${b.status==="APPROVED"?"main":""}" data-do="clip">Upload and send clipping</button></div>`:""}</section>`:""}
+   <section><h3>Advertisement</h3>${b.text?`<p class="ad">${esc(b.text)}</p>`:""}<dl>
+     ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"?row("Size",`${esc(b.w)} × ${esc(b.h)} cm${b.color?", colour":""}`):""}
+     ${row("Editions",b.items.map(i=>esc(i.paper+", "+i.city)).join("<br>"))}${row("Publish dates",b.dates.map(nice).join("<br>"))}${row("Extras",esc((b.enh||[]).map(x=>EXTRA[x]||x).join(", ")))}
+     ${row("Artwork",file(b.fileKey,b.file))}${row("Document",file(b.docKey,b.doc))}</dl></section>
+   <section><h3>Customer</h3><dl>${row("Name",esc(b.name))}${row("Mobile",`<a href="tel:+91${esc(b.phone)}">${esc(b.phone)}</a>`)}${row("Email",`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`)}${row("GSTIN",esc(b.gstin))}</dl></section>
+   <section><h3>Payment</h3>
+     ${b.amount_paise?`<div class="money">${line("Before GST",inr(b.gst.taxable))}${b.gst.igst?line("IGST",inr(b.gst.igst)):line("CGST",inr(b.gst.cgst))+line("SGST",inr(b.gst.sgst))}${line("Total",inr(b.amount_paise),"tot")}</div>`:""}
+     <dl>${row("Booked",when(b.created_at))}${row("Paid",b.paid_at?`${when(b.paid_at)} · ${esc(b.payment_method||"Razorpay")}`:"Not yet")}${row("Reference",esc(b.razorpay_payment_id))}${row("Invoice",esc(b.invoice_no))}${row("Email",sent("email"))}${row("WhatsApp",sent("whatsapp"))}</dl>
+     ${b.paid_at?`<div class="acts" style="margin-top:12px"><a class="btn" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Open invoice</a><a class="btn" href="${esc(b.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="resend">Send email and WhatsApp again</button></div>`:""}</section>
+   <section><h3><label for="note">Desk note</label></h3><textarea id="note" rows="3">${esc(b.note)}</textarea><button data-do="note">Save note</button></section>`;
 }
+const say = (text, kind="") => { $("msg").className = kind; $("msg").textContent = text; };
 async function refresh(){
+  $("reload").disabled = true;
   try { data = await api("/api/admin/bookings"); $("channels").textContent = `Email ${data.email?"on":"not set up"} · WhatsApp ${data.whatsapp?"automatic":"manual"}`;
     const s = $("status").value; $("status").innerHTML = `<option value="">All statuses</option>` + Object.entries(LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join(""); $("status").value = s; draw(); }
-  catch(e){ $("rows").innerHTML = `<tr><td colspan="7">${esc(e.message)}</td></tr>`; }
+  catch(e){ $("rows").innerHTML = `<tr><td colspan="7" class="empty" role="alert"><p>Couldn't load bookings. ${esc(e.message)}</p><button type="button" data-retry>Try again</button></td></tr>`; }
+  finally { $("reload").disabled = false; }
 }
+const clearFilters = () => { ["q","status","from","to"].forEach(id=>$(id).value=""); draw(); $("q").focus(); };
 ["q","status","from","to"].forEach(id=>$(id).addEventListener("input",draw));
+$("clear").onclick = clearFilters;
+$("stats").addEventListener("click",e=>{ const t = e.target.closest("[data-filter]"); if(!t) return; $("status").value = $("status").value===t.dataset.filter ? "" : t.dataset.filter; draw(); });
+$("logout").onclick = async () => { try { await api("/api/admin/logout",{}); } catch {} location.replace("/admin"); };
 $("reload").onclick = refresh; $("close").onclick = () => $("dlg").close();
-$("rows").addEventListener("click",e=>{ const tr = e.target.closest("tr"); const btn = tr?.querySelector("[data-id]"); if(!btn) return; open = btn.dataset.id; $("msg").textContent=""; detail(); $("dlg").showModal(); });
+$("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) { const n=$("note"), b=data.bookings.find(x=>x.id===open); if(!n || n.value===(b?.note||"")) $("dlg").close(); } }); // a click outside closes, unless a note is unsaved
+$("rows").addEventListener("click",e=>{
+  if(e.target.closest("[data-clear]")) return clearFilters(); if(e.target.closest("[data-retry]")) return refresh();
+  const btn = e.target.closest("tr")?.querySelector("[data-id]"); if(!btn) return; open = btn.dataset.id; say(""); detail(); $("dlg").showModal(); $("detail").scrollTop = 0; });
 $("detail").addEventListener("click",async e=>{
   const t = e.target.closest("button"); if(!t) return; const act = t.dataset.do, status = t.dataset.status; let url, body = {id:open};
   if (status){ if(["REJECTED","REFUNDED"].includes(status) && !confirm(`Mark ${open} as ${status.toLowerCase()}?${status==="REFUNDED"?" This only records it. Send the money back in Razorpay.":""}`)) return; url="/api/admin/status"; body.status=status; }
@@ -93,14 +161,18 @@ $("detail").addEventListener("click",async e=>{
   else if (act==="resend") url="/api/admin/resend";
   else if (act==="reclip"){ url="/api/admin/clipping/resend"; body.n=+t.dataset.n; }
   else if (act==="clip"){ const file=$("cfile").files[0], date=$("cdate").value;
-    if (!file) { $("msg").textContent="Choose the clipping file first."; return; }
-    if (!confirm(`Upload ${file.name} for ${date}, mark ${open} published and send it to the customer?`)) return;
-    t.disabled = true; $("msg").textContent = "Uploading...";
+    if (!file) { say("Choose the clipping file first.","bad"); $("cfile").focus(); return; }
+    if (!confirm(`Upload ${file.name} for ${nice(date)}, mark ${open} published and send it to the customer?`)) return;
+    t.disabled = true; say("Uploading...","busy");
     try { const slot = await api("/api/upload-url", {type:file.type, size:file.size}); const r = await fetch(slot.url,{method:"PUT",headers:slot.headers,body:file}); if(!r.ok) throw new Error("Upload didn't go through. Try again."); body = {...body, key:slot.key, date}; url="/api/admin/clipping"; }
-    catch(x){ t.disabled=false; $("msg").textContent=x.message; return; } }
+    catch(x){ t.disabled=false; say(x.message,"bad"); return; } }
+  else if (act==="copyrelease"){ const r = data.bookings.find(x=>x.id===open).release;
+    try { await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([r.html],{type:"text/html"}),"text/plain":new Blob([r.text],{type:"text/plain"})})]); say("Release order copied. Paste it into your email."); }
+    catch { say("Couldn't copy. Select the order above and copy it.","bad"); }
+    return; }
   else return;
-  t.disabled = true; $("msg").textContent = "Saving...";
-  try { const out = await api(url,body); await refresh(); detail(); $("msg").textContent = out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."; } catch(x){ t.disabled=false; $("msg").textContent = x.message; }
+  t.disabled = true; say("Saving...","busy");
+  try { const out = await api(url,body); await refresh(); detail(); $("close").focus(); say(out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."); } catch(x){ t.disabled=false; say(x.message,"bad"); }
 });
 refresh();
 </script>

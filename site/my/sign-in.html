@@ -6,7 +6,7 @@
 <script>document.documentElement.classList.add("js");try{document.documentElement.dataset.theme=localStorage.getItem("a2r_theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light")}catch{document.documentElement.dataset.theme="light"}</script>
 <title>Manage Your Booking | ad2release</title>
 <meta name="keywords" content="newspaper ad booking Gujarat, ad2release, release ads, change of name advertisement, passport name change ad, matrimonial ad, lagna vishayak jaherat, property ad, recruitment ad, appointment ad, situation vacant, tour and travels ad, public notice, court notice, title clear notice, obituary besnu shraddhanjali ad, Gujarat Samachar ad booking, Sandesh ad booking, Divya Bhaskar ad booking, Times of India classified">
-<meta name="description" content="Find your newspaper ad booking with its ID, or get a sign-in code by email. Check status, download invoices and manage dates.">
+<meta name="description" content="Find your newspaper ad booking with its ID and email. Check status, download invoices and manage dates.">
 <link rel="canonical" href="https://www.ad2release.com/my/sign-in.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Noto+Sans+Devanagari:wght@400;600;800&family=Noto+Sans+Gujarati:wght@400;600;800&family=Noto+Sans+Bengali:wght@800&family=Noto+Sans+Telugu:wght@800&family=Noto+Sans+Malayalam:wght@800&family=DM+Serif+Display&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
@@ -74,10 +74,9 @@
 <div class="top"><div class="wrap">
  <span class="l">Gujarat's newspaper ad booking desk. Classified, display and legal notices.</span>
  <span class="r">
-  <a href="tel:+919000000000"><svg aria-hidden="true" class="i"><use href="#i-phone"/></svg>+91 90000 00000</a>
-  <a href="mailto:book@ad2release.com"><svg aria-hidden="true" class="i"><use href="#i-mail"/></svg>book@ad2release.com</a>
-  <a href="#" data-open="track">Track booking</a>
-  <a href="../my/sign-in.html">Sign in</a>
+  <a href="tel:+919879207132"><svg aria-hidden="true" class="i"><use href="#i-phone"/></svg>+91 98792 07132</a>
+  <a href="mailto:a.massociates82@gmail.com"><svg aria-hidden="true" class="i"><use href="#i-mail"/></svg>a.massociates82@gmail.com</a>
+  <a href="../my/sign-in.html">Track booking</a>
   <label class="sr" for="langSel">Language</label><select id="langSel"><option value="en">English</option><option value="hi">हिन्दी</option><option value="gu">ગુજરાતી</option></select>
  </span>
 </div></div>
@@ -86,7 +85,7 @@
  <a class="logo" href="../index.html"><img src="../logo-header.svg" alt="ad2release" width="573" height="120"></a>
  <ul id="menu">
   <li><a href="../newspaper-classified/ad-booking.html">Classified</a></li><li><a href="../newspaper-classified/rates-offer.html">Rates &amp; offers</a></li><li><a href="../newspaper-display-booking.html">Display ads</a></li>
-  <li><a href="../index.html#rates">Newspaper decider</a></li><li><a href="../index.html#faq">FAQ</a></li>
+  <li><a href="../index.html#rates">Compare rates</a></li><li><a href="../index.html#faq">FAQ</a></li>
  </ul>
  <button class="btn ghost sm" id="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" class="i sun"><use href="#i-moon"/></svg><svg aria-hidden="true" class="i moon"><use href="#i-sun"/></svg></button>
  <button class="btn primary sm" data-book>Book ad</button>
@@ -95,22 +94,18 @@
 
 <main id="main">
 <section class="phero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><a href="../index.html">Home</a> / <span aria-current="page">My bookings</span></nav>
- <h1>Manage your booking</h1><p class="lead muted">No password needed. Find a single booking with its ID, or get a code by email to see all your orders.</p></div></section>
+ <h1>Manage your booking</h1><p class="lead muted">No password needed. Find your booking with its ID and the email you used.</p></div></section>
 <section><div class="wrap split" style="align-items:start">
- <div class="grid2" style="grid-template-columns:1fr 1fr;align-items:start">
-  <form class="box" id="lookForm" novalidate><h2 style="font:700 22px Outfit;margin:0 0 4px">Find my booking</h2><p class="muted sm">Use the Ad ID from your confirmation SMS, WhatsApp or email.</p>
+ <div>
+  <form class="box" id="lookForm" novalidate><h2 style="font:700 22px Outfit;margin:0 0 4px">Find my booking</h2><p class="muted sm">Use the Ad ID shown on screen after you booked.</p>
    <label class="f" for="siId">Ad ID</label><input id="siId" placeholder="e.g. A2R-48213" autocomplete="off" style="text-transform:uppercase">
    <label class="f" for="siEmail">Email used while booking</label><input id="siEmail" type="email" autocomplete="email">
    <p class="err" id="lookErr" role="alert"></p><button class="btn primary" style="width:100%">Find my booking</button></form>
-  <form class="box" id="codeForm" novalidate><h2 style="font:700 22px Outfit;margin:0 0 4px">Email me a code</h2><p class="muted sm" id="codeNote">See every booking on your email. The code expires in 10 minutes.</p>
-   <label class="f" for="cdEmail">Email address</label><input id="cdEmail" type="email" autocomplete="email">
-   <div id="cdWrap" hidden><label class="f" for="cdCode">6-digit code</label><input id="cdCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
-   <p class="err" id="codeErr" role="alert"></p><button class="btn primary" id="cdBtn" style="width:100%">Send me a code</button></form>
  </div>
  <div class="fl">
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div><strong>No password</strong><p>A one-time code or your Ad ID is all you need.</p></div></div>
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><div><strong>All bookings in one place</strong><p>Status, invoices and proof of publication for every order.</p></div></div>
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div><strong>Help on WhatsApp</strong><p>Message us from 10 am to 7 pm. <a href="https://wa.me/919000000000"><b>Open WhatsApp</b></a></p></div></div>
+  <div class="fi"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div><strong>No password</strong><p>Your Ad ID and email are all you need.</p></div></div>
+  <div class="fi"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><div><strong>Status and proof</strong><p>Status, invoice and published clipping for your booking.</p></div></div>
+  <div class="fi"><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div><strong>Help on WhatsApp</strong><p>Message us from 10 am to 7 pm. <a href="https://wa.me/919879207132"><b>Open WhatsApp</b></a></p></div></div>
  </div>
 </div></section>
 <section id="siOut" hidden style="background:var(--soft)"><div class="wrap"><div class="head"><div><h2>Your bookings</h2><p class="muted" id="siWho" style="margin:0"></p></div><a class="btn" href="../index.html" data-book>Book another ad</a></div><div id="siList" class="fl"></div></div></section>
@@ -118,17 +113,17 @@
 
 <footer><div class="wrap">
  <div class="cols">
-  <div><a class="logo" href="../index.html"><img src="../logo-footer.svg" alt="ad2release" width="573" height="120"></a><p style="margin-top:12px">Newspaper ad booking for classified, display and legal notices across India.</p><a href="tel:+919000000000">+91 90000 00000</a><a href="mailto:book@ad2release.com">book@ad2release.com</a></div>
+  <div><a class="logo" href="../index.html"><img src="../logo-footer.svg" alt="ad2release" width="573" height="120"></a><p style="margin-top:12px">Newspaper ad booking for classified, display and legal notices across India.</p><a href="tel:+919879207132">+91 98792 07132</a><a href="mailto:a.massociates82@gmail.com">a.massociates82@gmail.com</a><address>E/146, 1st floor, SUMEL -11, Above Torrent Power Office. Near Namste Circle, Shahibaug, Ahmedabad-380 004</address></div>
   <div><h2 class="fh">Categories</h2><div id="fCats"></div></div>
   <div><h2 class="fh">Newspapers</h2><div id="fPapers"></div></div>
   <div><h2 class="fh">Cities</h2><div id="fCities"></div></div>
   <div><h2 class="fh">Company</h2><a href="#">About us</a><a href="../index.html#how">How to book</a><a href="../index.html#faq">FAQ</a><a href="#">Contact</a><a href="#">Agency program</a><a href="../sitemap.xml">Sitemap</a><a href="#">Privacy policy</a><a href="../refund-policy.html">Refund policy</a><a href="#">Terms and conditions</a></div>
  </div>
- <div class="base"><span>© <span id="yr"></span> ad2release. GSTIN: to be added</span><span>Payments secured by Razorpay</span><a href="#main">Back to top</a></div>
+ <div class="base"><span>© <span id="yr"></span> ad2release · A &amp; M Associates (Mahesh Vijayvargiya) · GSTIN 24AEOPV8911M1ZP</span><span>Payments secured by Razorpay</span><a href="#main">Back to top</a></div>
 </div>
 <div class="tear" aria-hidden="true"><img class="rip" src="../tear.svg" alt="" width="1600" height="576" loading="lazy"><img class="pin" src="../pin.svg" alt="" width="190" height="200" loading="lazy"><img src="../logo-paper.svg" alt="" width="573" height="120" class="word" loading="lazy"></div></footer>
 
-<a class="wa" href="https://wa.me/919000000000" aria-label="Chat on WhatsApp"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.1.3.7 1.1 1.4 1.8 1 .9 1.8 1.1 2 1.3.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.4z"/></svg></a>
+<a class="wa" href="https://wa.me/919879207132" aria-label="Chat on WhatsApp"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.2-.3.3-.1.6.1.3.7 1.1 1.4 1.8 1 .9 1.8 1.1 2 1.3.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.4z"/></svg></a>
 
 <!-- Booking wizard -->
 <dialog id="wiz" aria-labelledby="wzTitle">
@@ -141,13 +136,6 @@
   </div>
   <div class="wz-foot"><button class="btn" id="back"><svg aria-hidden="true" class="i"><use href="#i-chevl"/></svg>Back</button><button class="btn primary" id="next">Continue<svg aria-hidden="true" class="i"><use href="#i-chev"/></svg></button></div>
  </div>
-</dialog>
-
-<dialog id="track" class="small-dlg" aria-labelledby="trT">
- <h3 id="trT">Track your booking</h3>
- <form id="trForm"><label class="f" for="trId">Ad ID</label><input id="trId" placeholder="e.g. A2R-48213" required autocomplete="off"><label class="f" for="trEmail">Email used while booking</label><input id="trEmail" type="email" required autocomplete="email"><p class="err" id="trErr"></p>
- <div id="trOut"></div>
- <div style="display:flex;gap:8px;justify-content:end;margin-top:12px"><button type="button" class="btn" data-close>Close</button><button class="btn primary">Track</button></div></form>
 </dialog>
 
 

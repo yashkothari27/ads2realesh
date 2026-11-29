@@ -106,7 +106,7 @@ window.A2R_T = {
 "What is the difference between text and boxed classifieds?":["टेक्स्ट और बॉक्स क्लासिफ़ाइड में क्या फ़र्क़ है?","ટેક્સ્ટ અને બોક્સ ક્લાસિફાઇડમાં શો ફરક છે?"],
 "A text classified is plain words, charged by line or word. A boxed (classified display) ad adds a border, logo or photo and is charged per sq. cm.":["टेक्स्ट क्लासिफ़ाइड सादे शब्द हैं, जिनका शुल्क लाइन या शब्द से लगता है। बॉक्स (क्लासिफ़ाइड डिस्प्ले) विज्ञापन में बॉर्डर, लोगो या फ़ोटो जुड़ता है और शुल्क वर्ग सेमी से लगता है।","ટેક્સ્ટ ક્લાસિફાઇડ સાદા શબ્દો છે, જેનો ચાર્જ લાઇન કે શબ્દથી લાગે છે. બોક્સ (ક્લાસિફાઇડ ડિસ્પ્લે) જાહેરાતમાં બોર્ડર, લોગો કે ફોટો ઉમેરાય છે અને ચાર્જ ચો. સેમીથી લાગે છે."],
 "How do I know my ad was published?":["मुझे कैसे पता चलेगा कि मेरा विज्ञापन छप गया?","મને કેવી રીતે ખબર પડશે કે મારી જાહેરાત છપાઈ ગઈ?"],
-"We email you the e-paper clipping on every publishing date, along with your GST invoice.":["हर प्रकाशन तारीख़ पर हम आपको ई-पेपर कटिंग और GST बिल ईमेल करते हैं।","દરેક પ્રકાશન તારીખે અમે તમને ઈ-પેપર કટિંગ અને GST બિલ ઈમેલ કરીએ છીએ."],
+
 "By category":["श्रेणी के अनुसार","કેટેગરી પ્રમાણે"],"By city":["शहर के अनुसार","શહેર પ્રમાણે"],"Guides":["गाइड","માર્ગદર્શિકા"],
 "Classified rates and offers":["क्लासिफ़ाइड दरें और ऑफ़र","ક્લાસિફાઇડ દરો અને ઑફર"],"Display ad sizes and cost":["डिस्प्ले विज्ञापन के आकार और खर्च","ડિસ્પ્લે જાહેરાતનાં કદ અને ખર્ચ"],"Legal and public notices":["कानूनी और सार्वजनिक सूचनाएँ","કાનૂની અને જાહેર નોટિસ"],"How booking works":["बुकिंग कैसे होती है","બુકિંગ કેવી રીતે થાય છે"],
 // ---- rates page
@@ -154,7 +154,10 @@ window.A2R_T = {
 // ---- sign in
 "My bookings":["मेरी बुकिंग","મારાં બુકિંગ"],
 "No password needed. Find a single booking with its ID, or get a code by email to see all your orders.":["पासवर्ड की ज़रूरत नहीं। ID से एक बुकिंग खोजें, या सभी ऑर्डर देखने के लिए ईमेल पर कोड पाएँ।","પાસવર્ડની જરૂર નથી. ID થી એક બુકિંગ શોધો, અથવા બધા ઑર્ડર જોવા ઈમેલ પર કોડ મેળવો."],
-"Use the Ad ID from your confirmation SMS, WhatsApp or email.":["अपने पुष्टि SMS, WhatsApp या ईमेल वाली विज्ञापन ID डालें।","તમારા કન્ફર્મેશન SMS, WhatsApp કે ઈમેલમાંનું જાહેરાત ID વાપરો."],
+"Use the Ad ID shown on screen after you booked.":["बुकिंग के बाद स्क्रीन पर दिखी विज्ञापन ID डालें।","બુકિંગ પછી સ્ક્રીન પર દેખાયેલું જાહેરાત ID વાપરો."],
+"Price to be quoted":["कीमत बताई जाएगी","કિંમત જણાવવામાં આવશે"],
+"Payment not received yet. Message us to pay for this booking.":["भुगतान अभी नहीं मिला। इस बुकिंग का भुगतान करने के लिए हमें संदेश भेजें।","ચુકવણી હજી મળી નથી. આ બુકિંગની ચુકવણી માટે અમને સંદેશ મોકલો."],
+"Help with payment":["भुगतान में मदद","ચુકવણીમાં મદદ"],
 "See every booking on your email. The code expires in 10 minutes.":["अपने ईमेल की हर बुकिंग देखें। कोड 10 मिनट में ख़त्म हो जाता है।","તમારા ઈમેલ પરનું દરેક બુકિંગ જુઓ. કોડ 10 મિનિટમાં સમાપ્ત થાય છે."],
 "6-digit code":["6 अंकों का कोड","6 અંકનો કોડ"],"No password":["पासवर्ड नहीं","પાસવર્ડ નહીં"],"A one-time code or your Ad ID is all you need.":["बस एक बार का कोड या आपकी विज्ञापन ID चाहिए।","ફક્ત એક વખતનો કોડ કે તમારું જાહેરાત ID જોઈએ."],
 "All bookings in one place":["सारी बुकिंग एक जगह","બધાં બુકિંગ એક જગ્યાએ"],"Status, invoices and proof of publication for every order.":["हर ऑर्डर की स्थिति, बिल और प्रकाशन प्रमाण।","દરેક ઑર્ડરની સ્થિતિ, બિલ અને પ્રકાશન પુરાવો."],
@@ -163,7 +166,7 @@ window.A2R_T = {
 "No bookings yet":["अभी कोई बुकिंग नहीं","હજી કોઈ બુકિંગ નથી"],"Your newspaper ads appear here after you book.":["बुक करने के बाद आपके अख़बार विज्ञापन यहाँ दिखेंगे।","બુક કર્યા પછી તમારી અખબાર જાહેરાત અહીં દેખાશે."],"Book an ad":["विज्ञापन बुक करें","જાહેરાત બુક કરો"],
 "Enter the Ad ID from your confirmation.":["पुष्टि संदेश वाली विज्ञापन ID डालें।","કન્ફર્મેશનમાંનું જાહેરાત ID લખો."],"Enter the email you used while booking.":["बुकिंग के समय वाला ईमेल डालें।","બુકિંગ વખતે વાપરેલો ઈમેલ લખો."],
 "We couldn't find a booking with that ID and email. Check both, or message us on WhatsApp.":["इस ID और ईमेल से कोई बुकिंग नहीं मिली। दोनों जाँचें, या हमें WhatsApp पर मैसेज करें।","આ ID અને ઈમેલથી કોઈ બુકિંગ મળ્યું નથી. બંને ચકાસો, અથવા અમને WhatsApp પર મેસેજ કરો."],
-"We couldn't find a booking with that ID and email. Check both, or call +91 90000 00000.":["इस ID और ईमेल से कोई बुकिंग नहीं मिली। दोनों जाँचें, या +91 90000 00000 पर कॉल करें।","આ ID અને ઈમેલથી કોઈ બુકિંગ મળ્યું નથી. બંને ચકાસો, અથવા +91 90000 00000 પર કૉલ કરો."],
+"We couldn't find a booking with that ID and email. Check both, or call +91 98792 07132.":["इस ID और ईमेल से कोई बुकिंग नहीं मिली। दोनों जाँचें, या +91 98792 07132 पर कॉल करें।","આ ID અને ઈમેલથી કોઈ બુકિંગ મળ્યું નથી. બંને ચકાસો, અથવા +91 98792 07132 પર કૉલ કરો."],
 "Verify and sign in":["जाँचें और साइन इन करें","ચકાસો અને સાઇન ઇન કરો"],"Enter the 6-digit code from your email.":["ईमेल वाला 6 अंकों का कोड डालें।","ઈમેલમાંનો 6 અંકનો કોડ લખો."],"Enter a valid email address.":["सही ईमेल पता डालें।","સાચું ઈમેલ સરનામું લખો."],
 // ---- city and category pages
 "Cities":["शहर","શહેરો"],"Choose a category":["श्रेणी चुनें","કેટેગરી પસંદ કરો"],
@@ -247,7 +250,7 @@ window.A2R_T = {
 "Can I cancel?":["क्या मैं रद्द कर सकता हूँ?","શું હું રદ કરી શકું?"],
 "Yes, for a full refund before the newspaper's cutoff. After the cutoff, the ad has been sent to the paper and can't be withdrawn.":["हाँ, अख़बार की समय-सीमा से पहले पूरे रिफ़ंड के साथ। समय-सीमा के बाद विज्ञापन अख़बार को भेजा जा चुका होता है और वापस नहीं लिया जा सकता।","હા, અખબારની સમય-મર્યાદા પહેલાં પૂરા રિફંડ સાથે. સમય-મર્યાદા પછી જાહેરાત અખબારને મોકલાઈ ગઈ હોય છે અને પાછી ખેંચી શકાતી નથી."],
 "Will I get proof of publication?":["क्या मुझे प्रकाशन का प्रमाण मिलेगा?","શું મને પ્રકાશનનો પુરાવો મળશે?"],
-"Yes. We email you the e-paper clipping on the day the ad appears.":["हाँ। विज्ञापन छपने के दिन हम आपको ई-पेपर कटिंग ईमेल करते हैं।","હા. જાહેરાત છપાય તે દિવસે અમે તમને ઈ-પેપર કટિંગ ઈમેલ કરીએ છીએ."],
+
 // ---- booking pop-up (rendered by app.js)
 "No newspapers match these filters. Clear a filter to see more.":["इन फ़िल्टर से कोई अख़बार नहीं मिला। और देखने के लिए फ़िल्टर हटाएँ।","આ ફિલ્ટરથી કોઈ અખબાર મળ્યું નથી. વધુ જોવા ફિલ્ટર દૂર કરો."],
 "All editions":["सभी संस्करण","બધી આવૃત્તિ"],"Clear":["हटाएँ","દૂર કરો"],"Colour ad":["रंगीन विज्ञापन","રંગીન જાહેરાત"],"Selected:":["चुनी गईं:","પસંદ કરેલી:"],"Special rate applies":["विशेष दर लागू","ખાસ દર લાગુ"],
@@ -462,4 +465,13 @@ window.A2R_T = {
 "Paper, edition and ad format":["अख़बार, संस्करण और विज्ञापन फ़ॉर्मेट","અખબાર, આવૃત્તિ અને જાહેરાત ફોર્મેટ"],
 "Details and pay":["विवरण और भुगतान","વિગતો અને ચુકવણી"],
 "Review, then UPI, card or netbanking":["जाँचें, फिर UPI, कार्ड या नेटबैंकिंग","ચકાસો, પછી UPI, કાર્ડ અથવા નેટબેંકિંગ"],
+"No password needed. Find your booking with its ID and the email you used.":["पासवर्ड की ज़रूरत नहीं। बुकिंग ID और इस्तेमाल किए गए ईमेल से अपनी बुकिंग खोजें।","પાસવર્ડની જરૂર નથી. બુકિંગ ID અને વાપરેલા ઈમેલથી તમારું બુકિંગ શોધો."],
+"Your Ad ID and email are all you need.":["आपका विज्ञापन ID और ईमेल काफ़ी हैं।","તમારો જાહેરાત ID અને ઈમેલ પૂરતા છે."],
+"Status and proof":["स्थिति और प्रमाण","સ્થિતિ અને પુરાવો"],
+"Status, invoice and published clipping for your booking.":["आपकी बुकिंग की स्थिति, बिल और छपी हुई कटिंग।","તમારા બુકિંગની સ્થિતિ, બિલ અને છપાયેલું કટિંગ."],
+"Your invoice and published clippings are on the Track booking page.":["बुकिंग ट्रैक पेज पर आपको बिल और छपी हुई कटिंग मिलेगी।","બુકિંગ ટ્રેક પેજ પર તમને બિલ અને છપાયેલું કટિંગ મળશે."],
+"Yes. After your ad appears, our desk adds the clipping to your booking. See it on the Track booking page.":["हाँ। विज्ञापन छपने के बाद हमारा डेस्क कटिंग आपकी बुकिंग में जोड़ता है। इसे बुकिंग ट्रैक पेज पर देखें।","હા. જાહેરાત છપાયા પછી અમારું ડેસ્ક કટિંગ તમારા બુકિંગમાં ઉમેરે છે. તે બુકિંગ ટ્રેક પેજ પર જુઓ."],
+"Email (for tracking your booking)":["बुकिंग ट्रैक करने के लिए ईमेल","બુકિંગ ટ્રેક કરવા માટે ઈમેલ"],
+"One or several papers in one order":["एक ऑर्डर में एक या कई अख़बार","એક ઑર્ડરમાં એક કે વધુ અખબાર"],
+"Write it, upload it, or our desk drafts it free":["खुद लिखें, अपलोड करें, या हमारा डेस्क इसे मुफ़्त में लिख देगा","જાતે લખો, અપલોડ કરો, અથવા અમારું ડેસ્ક તે મફત લખી આપશે"],
 };

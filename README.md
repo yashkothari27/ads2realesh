@@ -39,13 +39,14 @@ Booking desk: each booking in `data/bookings.json` has `docKey` / `fileKey` = th
   `INDICTRANS_URL=http://127.0.0.1:5005`.
 
 ## Admin dashboard
-Open `/admin`, user name `admin`, password = `ADMIN_PASSWORD` (10+ characters). It lists every booking with customer
+Open `/admin` and sign in as `admin` with the password set in `ADMIN_PASSWORD` (10+ characters). A session lasts
+8 hours; "Sign out" ends it on that device, and changing the password ends all sessions. It lists every booking with customer
 details, files and GST split; changes status (to review → ready to publish → published), records cash or bank payments
 and downloads CSV. Serve it over HTTPS only.
 
 ## Invoices by email and WhatsApp
 Each paid booking gets a numbered invoice at a private link. Set these to send it automatically:
-- `PUBLIC_URL`, `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_GSTIN` (without a GSTIN it is a payment receipt)
+- `PUBLIC_URL`, `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_PHONE`, `SELLER_EMAIL`, `SELLER_GSTIN` (without a GSTIN it is a payment receipt)
 - Email: `RESEND_API_KEY`, `MAIL_FROM` (a sender on a domain verified in Resend)
 - WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` (Meta-approved template with four body
   values: name, booking ID, amount, invoice link)
