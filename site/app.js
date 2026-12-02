@@ -306,7 +306,7 @@ function stepHTML(){
   ${F("email","Email (for tracking your booking)",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="err" id="e-terms"></p>
-  ${q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
+  ${NO_SERVER?`<p class="muted sm">Online payment isn't available yet. Send your booking on WhatsApp and our desk will confirm the price and payment.</p>`:q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
  case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--soft),var(--accent-2),var(--soft));background-size:200% 100%"></div><span class="eyebrow">Hang on. Don't close this tab.</span><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p></div>`;
  case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. Published clippings appear on the Track booking page.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
  }
@@ -331,14 +331,14 @@ function render(){
  $(".wz-body").classList.toggle("solo",fin||step===0);
  $("#back").style.visibility = step===0||fin?"hidden":"visible";
  $("#next").style.display = step===5?"none":"";
- $("#next").innerHTML = step===4?(q.req?"Request quote":`Pay ${inr(q.total)}`):step===6?"Done":`Continue<svg class="i"><use href="#i-chev"/></svg>`;
+ $("#next").innerHTML = step===4&&NO_SERVER?"Send on WhatsApp":step===4?(q.req?"Request quote":`Pay ${inr(q.total)}`):step===6?"Done":`Continue<svg class="i"><use href="#i-chev"/></svg>`;
  if (step<5) history.replaceState(null,"",`#book/step-${step+1}`);
  saveDraft();
 }
 function showErrors(e){ $$(".err",$("#stepBox")).forEach(x=>x.textContent=""); $$("[aria-invalid]",$("#stepBox")).forEach(x=>x.removeAttribute("aria-invalid"));
  for (const [k,m] of Object.entries(e)){ const el=$("#e-"+k); if(el){ el.textContent=m; el.setAttribute("role","alert"); } const field=$("#"+k); field?.setAttribute("aria-invalid","true"); if(el) field?.setAttribute("aria-describedby","e-"+k); }
  const f = Object.keys(e)[0]; if (!f) return; ($("#"+f)||$("#e-"+f))?.focus?.({preventScroll:true}); ($("#e-"+f)||$("#"+f))?.scrollIntoView({block:"center"}); }
-const refreshSide = ()=>{ $("#side").innerHTML = sideHTML(); const q=quoteAll(S); if(step===4&&q) $("#next").textContent=q.req?"Request quote":`Pay ${inr(q.total)}`; };
+const refreshSide = ()=>{ $("#side").innerHTML = sideHTML(); const q=quoteAll(S); if(step===4&&q&&!NO_SERVER) $("#next").textContent=q.req?"Request quote":`Pay ${inr(q.total)}`; };
 
 $("#stepBox").addEventListener("click",e=>{
  const t = e.target.closest("[data-set]"); if (t){ S[t.dataset.set]=t.dataset.v; if(t.dataset.set==="type") S.enh=[]; render(); return; }
@@ -407,6 +407,7 @@ $("#stepBox").addEventListener("input",e=>{
 async function go(dir){
  if (dir>0){ const e=validate(); if(Object.keys(e).length) return showErrors(e); }
  if (step===6){ closeWizard(); return; }
+ if (step===4 && dir>0 && NO_SERVER){ window.open(waBooking(), "_blank", "noopener"); return; }
  if (step===4 && dir>0){
   step=5; render(); history.replaceState(null,"","#book/processing");
   try { const id = await pay(); finishBooking(id); }
@@ -473,7 +474,7 @@ async function upload(input, field, labelId, emptyText){
  if (!UP_OK.includes(f.type)) { err.textContent = "Upload a PDF, JPG or PNG file."; input.value=""; lbl.textContent = emptyText; return; }
  if (!f.size) { err.textContent = "This file is empty. Choose the document again."; input.value=""; lbl.textContent = emptyText; return; }
  if (f.size > 10*1024*1024) { err.textContent = "File must be 10 MB or smaller."; input.value=""; lbl.textContent = emptyText; return; }
- if (location.protocol === "file:") { S[field] = f.name; S[field+"Key"] = "local"; lbl.textContent = "Attached: " + f.name; return; } // opened without server.js
+ if (location.protocol === "file:" || NO_SERVER) { S[field] = f.name; S[field+"Key"] = "local"; lbl.textContent = NO_SERVER ? "Send this file on WhatsApp: " + f.name : "Attached: " + f.name; return; } // opened without server.js
  S._uploading = (S._uploading||0) + 1; lbl.textContent = "Uploading " + f.name + "...";
  try {
   const slot = await api("/api/upload-url", { type: f.type, size: f.size });
@@ -605,7 +606,7 @@ function toGujarati(word){
  return out;
 }
 function closeWizard(){ $("#wiz").close(); }
-if (location.protocol!=="file:") fetch("/api/features",{method:"POST"}).then(r=>r.json()).then(f=>{ TR_ON=!!f.translate; }).catch(()=>{});
+if (location.protocol!=="file:") fetch("/api/features",{method:"POST"}).then(r=>{ if(r.status===404){ NO_SERVER=true; if($("#wiz").open) render(); } return r.json(); }).then(f=>{ TR_ON=!!f.translate; }).catch(()=>{});
 $("#wiz").addEventListener("close",()=>history.replaceState(null,"",location.pathname+location.search));
 $("#wiz").addEventListener("cancel",e=>{ if(step===5) e.preventDefault(); });
 $("#next").onclick=()=>go(1); $("#back").onclick=()=>go(-1); $("#wzClose").onclick=()=>{ if(step!==5) closeWizard(); };
@@ -675,6 +676,20 @@ async function findBooking(id,email){
  return b && (!b.email || b.email.toLowerCase()===email.toLowerCase()) ? {id,...b} : null;
 }
 const TONE={PAID:"good",APPROVED:"good",PUBLISHED:"good",CREATED:"wait",QUOTE:"wait",REJECTED:"bad"};
+var NO_SERVER = false; // var: render() may read it before this line runs
+function waBooking(){
+ const q = quoteAll(S);
+ return "https://wa.me/919879207132?text=" + encodeURIComponent(["New ad booking",
+  [TYPES[S.type].n, S.cat, S.sub, S.child].filter(Boolean).join(" / "),
+  "Editions: " + S.items.map(i=>i.paper+", "+i.city).join("; "),
+  "Dates: " + [...S.dates].sort().join(", "),
+  S.type==="ct" ? "" : `Size: ${S.w} x ${S.h} cm${S.color?", colour":""}`,
+  S.enh.length ? "Extras: " + S.enh.map(k=>(ENH.find(x=>x[0]===k)||[k,k])[1]).join(", ") : "",
+  S.text ? "Ad text: " + S.text : "",
+  q.req ? "Rate: please quote" : "Estimate: " + inr(q.total) + " incl. GST",
+  [S.name, S.phone, S.email, S.gstin].filter(Boolean).join(" | "),
+  S.file || S.doc ? "I will attach: " + [S.file, S.doc].filter(Boolean).join(", ") : ""].filter(Boolean).join("\n"));
+}
 const waAbout = (what,id) => `https://wa.me/919879207132?text=${encodeURIComponent(what+" "+id)}`;
 function showBookings(list,who){
  $("#siWho").textContent=who; $("#siOut").hidden=false;

@@ -377,6 +377,8 @@ window.A2R_T = {
 "Prices are per edition, before GST.":["कीमतें प्रति संस्करण, GST से पहले की हैं।","કિંમત દરેક આવૃત્તિ દીઠ, GST પહેલાંની છે."],
 "Choose a format, category, newspaper and edition to see the rate. Book several editions in one order.":["दर देखने के लिए फ़ॉर्मेट, श्रेणी, अख़बार और संस्करण चुनें। कई संस्करण एक ही ऑर्डर में बुक करें।","દર જોવા ફોર્મેટ, શ્રેણી, અખબાર અને આવૃત્તિ પસંદ કરો. એક જ ઓર્ડરમાં અનેક આવૃત્તિ બુક કરો."],
 "You pay the newspaper's rate.":["आप अख़बार की दर देते हैं।","તમે અખબારનો દર ચૂકવો છો."],
+"Send on WhatsApp":["WhatsApp पर भेजें","WhatsApp પર મોકલો"],
+"Online payment isn't available yet. Send your booking on WhatsApp and our desk will confirm the price and payment.":["ऑनलाइन भुगतान अभी उपलब्ध नहीं है। अपनी बुकिंग WhatsApp पर भेजें, हमारा डेस्क कीमत और भुगतान की पुष्टि करेगा।","ઓનલાઇન ચુકવણી હજી ઉપલબ્ધ નથી. તમારું બુકિંગ WhatsApp પર મોકલો, અમારું ડેસ્ક કિંમત અને ચુકવણીની પુષ્ટિ કરશે."],
 "Tour packages":["टूर पैकेज", "ટૂર પેકેજ"],
 "Taxi and car rental":["टैक्सी और कार किराया", "ટેક્સી અને કાર ભાડે"],
 "Hotels and resorts":["होटल और रिसॉर्ट", "હોટેલ અને રિસોર્ટ"],
