@@ -12,10 +12,13 @@ const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch
 $("#yr").textContent = new Date().getFullYear();
 const opt = (v,t=v)=>new Option(t,v);
 $("#strip").innerHTML = P.slice(0,14).map(p=>`<a href="#" data-paper="${esc(p.name)}">${esc(p.name)}</a>`).join("");
+// colour per category (hue 0-360): icon and its soft tile background
+const CAT_HUE = {"Matrimonial":330,"Name change":262,"Property":28,"Recruitment":212,"Obituary":220,"Remembrance":275,"Public notice":45,"Court notice":200,"Title clear notice":168,"Lost and found":190,"Lost documents":15,"Lost share certificate":235,"Business":145,"Personal and greetings":315,"Vehicles":8,"Education":250,"Travel":180,"To let":38,"Tenders":95,"Astrology":285,"Retail":350,"Services":160,"Marriage bureau":340,"Situation wanted":205,"Announcement":52,"Computers":225,"Wedding services":300,"Finance and loans":130,"Medical":0};
+const hueOf = c => CAT_HUE[c] ?? 210;
 // 12 most-booked Gujarat categories first; the rest open with "All categories"
 const POPULAR = ["Matrimonial","Name change","Property","Recruitment","Obituary","Public notice","Lost documents","To let","Business","Education","Vehicles","Announcement"];
 const CAT_SORTED = [...POPULAR, ...CATS.filter(c=>!POPULAR.includes(c))];
-$("#cats").innerHTML = CAT_SORTED.map((c,i)=>`<button class="cat" data-cat="${esc(c)}" ${i>=12?"data-extra hidden":""}><span class="cico"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("");
+$("#cats").innerHTML = CAT_SORTED.map((c,i)=>`<button class="cat" data-cat="${esc(c)}" ${i>=12?"data-extra hidden":""}><span class="cico" style="--h:${hueOf(c)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("");
 $("#catMore").textContent=`All ${CATS.length} categories`;
 $("#catMore").addEventListener("click",e=>{ const open=e.currentTarget.getAttribute("aria-expanded")!=="true"; $$("#cats [data-extra]").forEach(b=>b.hidden=!open); e.currentTarget.setAttribute("aria-expanded",open); e.currentTarget.textContent=open?"Show fewer":`All ${CATS.length} categories`; });
 $("#fCats").innerHTML = CATS.slice(0,7).map(c=>`<a href="#" data-cat="${esc(c)}">${esc(c)}</a>`).join("");
@@ -187,7 +190,7 @@ function validate(){
  if (step===0){ if(!S.cat) e.cat="Choose a category."; else if(SUBCATS[S.cat] && !S.sub) e.cat="Choose a sub-category."; else if(CHILDCATS[S.cat+"|"+S.sub] && !S.child) e.cat="Choose a sub-child category."; }
  if (step===1 && !S.items.length) e.items="Pick a newspaper, then tick at least one edition.";
  if (step===2){
-  if (S.type==="ct"){ if(wordCount(S.text)<3) e.text="Write your ad. It needs at least a few words."; else { const r=adRules(S.cat,S.text); if(r.length) e.text=r.join(" "); } }
+  if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
   else { if(!(S.w>=2&&S.w<=33)) e.w="Width must be 2 to 33 cm."; if(!(S.h>=2&&S.h<=52)) e.h="Height must be 2 to 52 cm."; if(!S.file&&wordCount(S.text)<3) e.file="Upload your artwork, or describe the ad so our desk can design it."; }
  }
  if (step===2 && S._uploading) e.doc = e.file = "Please wait for the upload to finish.";
@@ -196,7 +199,7 @@ function validate(){
  if (step===4){
   if (S.name.trim().length<2) e.name="Enter your full name.";
   if (!/^[6-9]\d{9}$/.test(S.phone)) e.phone="Enter a 10-digit Indian mobile number.";
-  if (!/^[^\s]+[^\s]+\.[^\s]+$/.test(S.email)) e.email="Enter a valid email address.";
+  if (!/^\S+@\S+\.\S+$/.test(S.email)) e.email="Enter a valid email address.";
   if (S.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(S.gstin)) e.gstin="This GSTIN format looks wrong (15 characters).";
   if (!S.terms) e.terms="Please accept the terms to continue.";
  }
@@ -243,7 +246,7 @@ function stepHTML(){
   return `<h3>What do you want to announce?</h3>
   <p class="err" id="e-cat" role="alert"></p>
   <div class="catstep">
-   <div class="ctiles" role="group" aria-label="Categories">${CAT_SORTED.map(c=>`<button class="ctile" data-pickcat="${esc(c)}" aria-pressed="${S.cat===c}"><span class="cico"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("")}</div>
+   <div class="ctiles" role="group" aria-label="Categories">${CAT_SORTED.map(c=>`<button class="ctile" data-pickcat="${esc(c)}" aria-pressed="${S.cat===c}"><span class="cico" style="--h:${hueOf(c)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("")}</div>
    <div class="cpanel${S.cat||q?" active":""}">
     <label class="sr" for="catQ">Search sub-categories</label>
     <div class="csearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="catQ" type="search" placeholder="Search categories" aria-label="Search categories" value="${esc(S._q||"")}" autocomplete="off"></div>
@@ -255,9 +258,9 @@ function stepHTML(){
   return `<h3>Choose newspapers and editions</h3>
   <div class="seg" role="group" aria-label="Ad format">${Object.entries(TYPES).map(([k,t])=>`<button class="segb" aria-pressed="${S.type===k}" data-set="type" data-v="${k}"><svg class="i"><use href="#${t.ico}"/></svg>${t.n}</button>`).join("")}</div>
   <div class="r3" style="margin-top:4px">
-   <div class="catpath" style="grid-column:1/-1"><span class="cico"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[S.cat]||"i-tag"}"/></svg></span><span><b>${esc(S.cat)}</b>${S.sub?` › ${esc(S.sub)}`:""}${S.child?` › ${esc(S.child)}`:""}</span><button class="btn sm ghost" data-go="0">Change</button></div>
-   <div>${F("wLang","Language",`<select id="wLang"><option value="">All languages</option>${LANGS.map(l=>`<option ${S._lang===l?"selected":""}>${l}</option>`).join("")}</select>`)}</div>
-   <div>${F("wCityF","City",`<select id="wCityF"><option value="">All cities</option>${CITIES.map(c=>`<option ${S._cityF===c?"selected":""}>${c}</option>`).join("")}</select>`)}</div>
+   <div class="catpath" style="grid-column:1/-1"><span class="cico" style="--h:${hueOf(S.cat)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[S.cat]||"i-tag"}"/></svg></span><span><b>${esc(S.cat)}</b>${S.sub?` › ${esc(S.sub)}`:""}${S.child?` › ${esc(S.child)}`:""}</span><button class="btn sm ghost" data-go="0">Change</button></div>
+   <details data-keep="_filtOpen" ${S._filtOpen||S._lang||S._cityF?"open":""} style="grid-column:1/-1"><summary>Filter by language or city</summary><div class="r3"><div>${F("wLang","Language",`<select id="wLang"><option value="">All languages</option>${LANGS.map(l=>`<option ${S._lang===l?"selected":""}>${l}</option>`).join("")}</select>`)}</div>
+   <div>${F("wCityF","City",`<select id="wCityF"><option value="">All cities</option>${CITIES.map(c=>`<option ${S._cityF===c?"selected":""}>${c}</option>`).join("")}</select>`)}</div></div></details>
   </div>
   ${F("wPaperQ","Search newspapers",`<input id="wPaperQ" type="search" value="${esc(S._paperQ||"")}" placeholder="Sandesh, Bhuj..." autocomplete="off">`)}
   ${S.items.length?`<div class="selchips">${S.items.map(it=>`<span class="selchip">${esc(it.paper)} · ${esc(it.city)}<button data-rm="${esc(key(it))}" aria-label="Remove ${esc(it.paper)} ${esc(it.city)}"><svg class="i"><use href="#i-x"/></svg></button></span>`).join("")}</div>`:""}
@@ -267,18 +270,18 @@ function stepHTML(){
    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" data-all="1">All editions</button><button class="btn sm ghost" data-all="0">Clear</button></div></div>`:""}`; }
  case 2: { const mn = Math.max(0,...S.items.map(it=>minWords(P.find(x=>x.name===it.paper),it.city,S.cat)));
   const guide = AD_GUIDE[S.cat==="To let"?"Property":S.cat];
-  const help = guide ? `<div class="rules"><strong>${esc(S.cat)} ads must follow the newspaper's format</strong><ul>${guide.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>${sampleAd(S.cat,S.sub)?`<button class="btn sm" data-tpl>${S.cat==="Name change"?"Use name-change format":"Use a sample ad"}</button>`:""}${sampleAd(S.cat,S.sub,"gu")?` <button class="btn sm" data-tpl="gu" lang="gu">ગુજરાતી નમૂનો</button>`:""}</div>` : "";
+  const help = guide ? `<details class="rules" data-keep="_rulesOpen" ${S._rulesOpen?"open":""}><summary><strong>${esc(S.cat)} ads must follow the newspaper's format</strong> (tap to read)</summary><ul>${guide.map(g=>`<li>${esc(g)}</li>`).join("")}</ul></details><div class="rules-btns">${sampleAd(S.cat,S.sub)?`<button class="btn sm" data-tpl>${S.cat==="Name change"?"Use name-change format":"Use a sample ad"}</button>`:""}${sampleAd(S.cat,S.sub,"gu")?` <button class="btn sm" data-tpl="gu" lang="gu">ગુજરાતી નમૂનો</button>`:""}</div>` : "";
   const docF = REQUIRED_DOCS[S.cat] ? F("doc",`Required document: ${esc(REQUIRED_DOCS[S.cat])}`,`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="dn">${S.doc?esc(S.doc):"Upload PDF or photo (up to 10 MB)"}</span><input id="doc" type="file" accept=".pdf,.jpg,.jpeg,.png" class="sr"></label>`,"Our desk checks it before sending the notice to the newspaper.") : "";
   const ln = KB_NAMES[S.kb];
   const kb = `<div class="seg kbsw" role="group" aria-label="Typing language"><button class="segb" data-kb="en" aria-pressed="${!ln}">English</button>${Object.entries(KB_NAMES).map(([k,[,own]])=>`<button class="segb" data-kb="${k}" aria-pressed="${S.kb===k}" lang="${k}">${own}</button>`).join("")}</div>
   ${ln?`<p class="hint">Type in English letters: ${ln[2]}.</p>`:""}`;
   const tr = TR_ON ? `<div class="trrow"><span class="hint">Wrote it in English? Translate to</span>${Object.entries(KB_NAMES).map(([k,[en]])=>`<button class="btn sm" data-translate="${k}" type="button">${en}</button>`).join("")}<span class="hint" id="trMsg" role="status"></span></div>` : "";
   if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
-  ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words. Your papers charge a minimum of ${mn} words. Phone numbers count as one word. Need help writing it? Our desk drafts and translates for free.`)}
+  ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written. You pay for at least ${mn} words. A phone number counts as one word. Our desk can write it for you free.`)}
   ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
   ${vkHTML()}
   ${tr}
-  <label class="f">Enhancements</label><div class="checks">${ENH.filter(([k])=>S.items.some(i=>offers(i.paper,k))).map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div>
+  <details data-keep="_enhOpen" ${S._enhOpen||S.enh.length?"open":""}><summary class="f">Add extras (optional)</summary><div class="checks">${ENH.filter(([k])=>S.items.some(i=>offers(i.paper,k))).map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div></details>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
   return `<h3>Size and artwork</h3>
   <div class="mockwrap"><p class="sm"><b>Rough preview</b> <span class="beta">Beta</span> <span class="muted">The newspaper's fonts and layout will differ.</span></p><div id="mock"></div></div>
@@ -340,6 +343,7 @@ function showErrors(e){ $$(".err",$("#stepBox")).forEach(x=>x.textContent=""); $
  const f = Object.keys(e)[0]; if (!f) return; ($("#"+f)||$("#e-"+f))?.focus?.({preventScroll:true}); ($("#e-"+f)||$("#"+f))?.scrollIntoView({block:"center"}); }
 const refreshSide = ()=>{ $("#side").innerHTML = sideHTML(); const q=quoteAll(S); if(step===4&&q&&!NO_SERVER) $("#next").textContent=q.req?"Request quote":`Pay ${inr(q.total)}`; };
 
+$("#stepBox").addEventListener("toggle",e=>{ const d=e.target; if(d.dataset&&d.dataset.keep) S[d.dataset.keep]=d.open; },true);
 $("#stepBox").addEventListener("click",e=>{
  const t = e.target.closest("[data-set]"); if (t){ S[t.dataset.set]=t.dataset.v; if(t.dataset.set==="type") S.enh=[]; render(); return; }
  const op = e.target.closest("[data-open-paper]"); if (op){ const n=op.dataset.openPaper; S._open = S._open===n?"":n;

@@ -156,7 +156,8 @@ function rateName(path){
 }
 
 const inr = n => { const v = Math.round(n * 100) / 100; return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
-const wordCount = t => (t.match(/\S+/g)||[]).filter(w => /[\p{L}\p{N}]/u.test(w)).length; // a lone "/" or "-" isn't a word
+// a mobile written "98250 12345" or "+91 98250 12345" is one word, as the form promises
+const wordCount = t => (String(t).replace(/(\+?91[\s-]?)?([6-9\u0AEC-\u0AEF\u096C-\u096F][\d\u0AE6-\u0AEF\u0966-\u096F]{4})[\s-]([\d\u0AE6-\u0AEF\u0966-\u096F]{5})(?![\d\u0AE6-\u0AEF\u0966-\u096F])/g,"$2$3").match(/\S+/g)||[]).filter(w => /[\p{L}\p{N}]/u.test(w)).length; // a lone "/" or "-" isn't a word
 const edOf = (p, city) => p.ed[city] || null;
 
 /* how a classified text ad is charged for this paper, edition and category: {w,min} or {line} or null */
@@ -382,6 +383,7 @@ function adRules(cat, text){
  return err;
 }
 console.assert(wordCount("ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702")===14, "agency order: 14 words");
+console.assert(wordCount("Call 98250 12345")===2 && wordCount("Call +91 98250 12345")===2 && wordCount("Hello matrimonial")===2, "a spaced mobile is one word");
 console.assert(inr(393.75)==="₹393.75" && inr(262.5)==="₹262.50" && inr(14700)==="₹14,700", "money keeps its paise");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","bold"],dates:[1]}).per===400+175, "DB yellow ₹125 + bold ₹50");
 console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","web"],dates:[1]}).per===250+125+125, "Sandesh yellow 50% + web = 5 words");

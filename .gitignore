@@ -19,3 +19,7 @@ cdp-*/
 .impeccable/
 founder/
 qa/
+
+# Vercel settings file with keys
+env.vercel
+*.vercel.env

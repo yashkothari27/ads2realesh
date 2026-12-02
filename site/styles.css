@@ -735,3 +735,18 @@ footer address{flex-basis:100%;order:3;font-style:normal;max-width:65ch}
 .adbox{display:grid;place-items:center;max-width:100%;overflow:hidden;border:2px solid var(--news-ink);background:var(--news);color:var(--news-ink)}.adbox.bw{filter:grayscale(1)}
 .adbox img{width:100%;height:100%;object-fit:contain}.adbox p{margin:0;padding:var(--space-2xs);font-family:var(--font-news);line-height:1.25;text-align:center;overflow-wrap:anywhere;white-space:pre-wrap}
 .gu-page ol,.gu-page ul{padding-left:var(--space-lg)}.gu-page li{margin-bottom:var(--space-2xs)}
+
+#stepBox details>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center;color:var(--accent)}
+#stepBox details.rules>summary{color:inherit}
+#stepBox details[open]>summary{margin-bottom:4px}
+.rules-btns{margin:0 0 var(--space-xs)}
+/* ---------- colourful category icons (one hue each); red is kept for actions ---------- */
+.cico{background:hsl(var(--h,210) 90% 94%)!important;color:hsl(var(--h,210) 62% 38%)!important}
+.cat:hover .cico,.ctile:hover .cico{background:hsl(var(--h,210) 85% 88%)!important;transform:rotate(-6deg) scale(1.06)}
+.ctile[aria-pressed=true] .cico{background:hsl(var(--h,210) 62% 42%)!important;color:#fff!important}
+.ctile[aria-pressed=true]{background:hsl(var(--h,210) 90% 97%);border-color:hsl(var(--h,210) 62% 42%)}
+.cat:hover{background:var(--card)!important;border-color:hsl(var(--h,210) 50% 60%)}
+:root[data-theme=dark] .cico{background:hsl(var(--h,210) 35% 20%)!important;color:hsl(var(--h,210) 80% 72%)!important}
+:root[data-theme=dark] .ctile[aria-pressed=true]{background:hsl(var(--h,210) 30% 14%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cico{background:hsl(var(--h,210) 35% 20%)!important;color:hsl(var(--h,210) 80% 72%)!important}}
+.cat .cico svg,.ctile .cico svg{stroke-width:2}
