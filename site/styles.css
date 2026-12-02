@@ -750,3 +750,8 @@ footer address{flex-basis:100%;order:3;font-style:normal;max-width:65ch}
 :root[data-theme=dark] .ctile[aria-pressed=true]{background:hsl(var(--h,210) 30% 14%)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cico{background:hsl(var(--h,210) 35% 20%)!important;color:hsl(var(--h,210) 80% 72%)!important}}
 .cat .cico svg,.ctile .cico svg{stroke-width:2}
+
+/* easy tapping on phones */
+.help a,.cal button,a[data-open="track"],.topbar a{min-height:40px;display:inline-flex;align-items:center}
+.cal button{justify-content:center}
+.top a,footer a{min-height:40px;display:inline-flex;align-items:center}

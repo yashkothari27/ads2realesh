@@ -277,7 +277,7 @@ function stepHTML(){
   ${ln?`<p class="hint">Type in English letters: ${ln[2]}.</p>`:""}`;
   const tr = TR_ON ? `<div class="trrow"><span class="hint">Wrote it in English? Translate to</span>${Object.entries(KB_NAMES).map(([k,[en]])=>`<button class="btn sm" data-translate="${k}" type="button">${en}</button>`).join("")}<span class="hint" id="trMsg" role="status"></span></div>` : "";
   if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
-  ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written. You pay for at least ${mn} words. A phone number counts as one word. Our desk can write it for you free.`)}
+  ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written.${mn?` You pay for at least ${mn} words.`:""} A phone number counts as one word. Our desk can write it for you free.`)}
   ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
   ${vkHTML()}
   ${tr}
