@@ -218,8 +218,9 @@ for (const [en, [hi, gu]] of Object.entries(LANG_NAMES)) { T[en] = [hi, gu]; T[e
 const CITY = window.A2R_CITY || {};
 Object.assign(T, CITY, window.A2R_T || {});
 
-let lang = new URLSearchParams(location.search).get("lang"); // ?lang=hi links open in that language
-try { if (lang) localStorage.setItem("a2r_lang", lang); else lang = localStorage.getItem("a2r_lang") || "en"; } catch { lang = lang || "en"; }
+const fixed = document.documentElement.dataset.pageLang; // a page written in one language stays in it
+let lang = fixed || new URLSearchParams(location.search).get("lang"); // ?lang=hi links open in that language
+if (!fixed) try { if (lang) localStorage.setItem("a2r_lang", lang); else lang = localStorage.getItem("a2r_lang") || "en"; } catch { lang = lang || "en"; }
 if (!["en", "hi", "gu"].includes(lang)) lang = "en";
 const col = { hi: 0, gu: 1 }[lang];
 document.documentElement.lang = lang;
@@ -230,14 +231,14 @@ const C = x => (CITY[x] || [x, x])[col];                       // city
 const K = x => (CATL[x.toLowerCase()] || [x, x])[col];         // category, any case
 const L = x => (LANG_NAMES[x] || [x, x])[col];                 // language
 const P = [
- [/^(from )?(₹[\d,]+)\/word$/, m => [`${m[2]}/शब्द${m[1] ? " से" : ""}`, `${m[2]}/શબ્દ${m[1] ? "થી" : ""}`]],
- [/^(from )?(₹[\d,]+)\/sq\. cm$/, m => [`${m[2]}/वर्ग सेमी${m[1] ? " से" : ""}`, `${m[2]}/ચો. સેમી${m[1] ? "થી" : ""}`]],
- [/^(from )?(₹[\d,]+) for (\d+) lines$/, m => [`${m[3]} लाइनों के ${m[2]}${m[1] ? " से" : ""}`, `${m[3]} લાઇનના ${m[2]}${m[1] ? "થી" : ""}`]],
+ [/^(from )?(₹[\d,.]+)\/word$/, m => [`${m[2]}/शब्द${m[1] ? " से" : ""}`, `${m[2]}/શબ્દ${m[1] ? "થી" : ""}`]],
+ [/^(from )?(₹[\d,.]+)\/sq\. cm$/, m => [`${m[2]}/वर्ग सेमी${m[1] ? " से" : ""}`, `${m[2]}/ચો. સેમી${m[1] ? "થી" : ""}`]],
+ [/^(from )?(₹[\d,.]+) for (\d+) lines$/, m => [`${m[3]} लाइनों के ${m[2]}${m[1] ? " से" : ""}`, `${m[3]} લાઇનના ${m[2]}${m[1] ? "થી" : ""}`]],
  [/^(\d+) lines$/, m => [`${m[1]} लाइनें`, `${m[1]} લાઇન`]],
  [/^(\w+) · (\d+) editions? · (.+)$/, m => [`${L(m[1])} · ${m[2]} संस्करण · ${tr(m[3]) || m[3]}`, `${L(m[1])} · ${m[2]} આવૃત્તિ · ${tr(m[3]) || m[3]}`]],
  [/^(Gujarati|English) · (.+)$/, m => [`${L(m[1])} · ${tr(m[2]) || m[2]}`, `${L(m[1])} · ${tr(m[2]) || m[2]}`]],
  [/^(\d+) Gujarat newspapers in Gujarati and English$/, m => [`गुजराती और अंग्रेज़ी में गुजरात के ${m[1]} अख़बार`, `ગુજરાતી અને અંગ્રેજીમાં ગુજરાતનાં ${m[1]} અખબાર`]],
- [/^(\d+) lines minimum, (₹[\d,]+) per extra line · \+ 5% GST · Rate card (.+)$/, m => [`कम से कम ${m[1]} लाइनें, हर अतिरिक्त लाइन ${m[2]} · + 5% GST · रेट कार्ड ${m[3]}`, `ઓછામાં ઓછી ${m[1]} લાઇન, દરેક વધારાની લાઇન ${m[2]} · + 5% GST · રેટ કાર્ડ ${m[3]}`]],
+ [/^(\d+) lines minimum, (₹[\d,.]+) per extra line · \+ 5% GST · Rate card (.+)$/, m => [`कम से कम ${m[1]} लाइनें, हर अतिरिक्त लाइन ${m[2]} · + 5% GST · रेट कार्ड ${m[3]}`, `ઓછામાં ઓછી ${m[1]} લાઇન, દરેક વધારાની લાઇન ${m[2]} · + 5% GST · રેટ કાર્ડ ${m[3]}`]],
  [/^Minimum (\d+) words · \+ 5% GST · Rate card (.+)$/, m => [`कम से कम ${m[1]} शब्द · + 5% GST · रेट कार्ड ${m[2]}`, `ઓછામાં ઓછા ${m[1]} શબ્દ · + 5% GST · રેટ કાર્ડ ${m[2]}`]],
  [/^Minimum about 4 × 5 cm · \+ 5% GST · Rate card (.+)$/, m => [`कम से कम लगभग 4 × 5 सेमी · + 5% GST · रेट कार्ड ${m[1]}`, `ઓછામાં ઓછું આશરે 4 × 5 સેમી · + 5% GST · રેટ કાર્ડ ${m[1]}`]],
  [/^Our desk confirms this rate · \+ 5% GST · Rate card (.+)$/, m => [`यह दर हमारा डेस्क पक्की करता है · + 5% GST · रेट कार्ड ${m[1]}`, `આ દર અમારું ડેસ્ક નક્કી કરે છે · + 5% GST · રેટ કાર્ડ ${m[1]}`]],
@@ -246,6 +247,16 @@ const P = [
  [/^(.+) ads in (.+) newspapers$/, m => [`${C(m[2])} के अख़बारों में ${K(m[1])} विज्ञापन`, `${C(m[2])}નાં અખબારોમાં ${K(m[1])} જાહેરાત`]],
  [/^Book a (.+) ad in any of (\d+) papers with a (.+) edition\. We write it, translate it and add the published clipping to your booking\.$/, m => [`${C(m[3])} संस्करण वाले ${m[2]} अख़बारों में से किसी में भी ${K(m[1])} विज्ञापन बुक करें। हम इसे लिखते हैं, अनुवाद करते हैं और छपी कटिंग आपकी बुकिंग में जोड़ते हैं।`, `${C(m[3])} આવૃત્તિ ધરાવતાં ${m[2]} અખબારોમાંથી કોઈપણમાં ${K(m[1])} જાહેરાત બુક કરો. અમે તે લખીએ છીએ, અનુવાદ કરીએ છીએ અને છપાયેલું કટિંગ તમારા બુકિંગમાં ઉમેરીએ છીએ.`]],
  [/^(.+) has no (.+) edition\. These papers do\.$/, m => [`${m[1]} का ${C(m[2])} संस्करण नहीं है। इन अख़बारों का ${C(m[2])} संस्करण है।`, `${m[1]}ની ${C(m[2])} આવૃત્તિ નથી. આ અખબારોની ${C(m[2])} આવૃત્તિ છે.`]],
+ [/^Booking (A2R-\d+)$/, m => [`बुकिंग ${m[1]}`, `બુકિંગ ${m[1]}`]],
+ [/^Clipping (.+)$/, m => [`कटिंग ${m[1]}`, `કટિંગ ${m[1]}`]],
+ [/^All (\d+) categories$/, m => [`सभी ${m[1]} श्रेणियाँ`, `બધી ${m[1]} શ્રેણી`]],
+ [/^(.+) sub-categories$/, m => [`${K(m[1])} की उप-श्रेणियाँ`, `${K(m[1])}ની પેટા શ્રેણી`]],
+ [/^(\d+) words \+ (\d+) extra$/, m => [`${m[1]} शब्द + ${m[2]} अतिरिक्त`, `${m[1]} શબ્દ + ${m[2]} વધારાના`]],
+ [/^from (₹[\d,.]+) for (\d+) (words|lines)$/, m => [`${m[2]} ${m[3] === "words" ? "शब्दों" : "लाइनों"} के ${m[1]} से`, `${m[2]} ${m[3] === "words" ? "શબ્દ" : "લાઇન"}ના ${m[1]}થી`]],
+ [/^from (₹[\d,.]+)\/(word|sq\. cm)$/, m => [`${m[1]}/${m[2] === "word" ? "शब्द" : "वर्ग सेमी"} से`, `${m[1]}/${m[2] === "word" ? "શબ્દ" : "ચો. સેમી"}થી`]],
+ [/^\+(\d+) words$/, m => [`+${m[1]} शब्द`, `+${m[1]} શબ્દ`]],
+ [/^(.+) ads must follow the newspaper's format$/, m => [`${K(m[1])} विज्ञापन अख़बार के तय प्रारूप में होने चाहिए`, `${K(m[1])} જાહેરાત અખબારના નિયત ફોર્મેટમાં હોવી જોઈએ`]],
+ [/^Book by 5 pm to run in tomorrow's paper\. Earliest date now: (.+)\. Every date you pick runs in all (\d+) selected editions?\.$/, m => [`कल के अख़बार के लिए शाम 5 बजे तक बुक करें। अभी सबसे पहली तारीख़: ${m[1]}। चुनी हर तारीख़ सभी ${m[2]} संस्करणों में छपेगी।`, `આવતીકાલના અખબાર માટે સાંજે 5 વાગ્યા સુધીમાં બુક કરો. હાલ સૌથી વહેલી તારીખ: ${m[1]}. પસંદ કરેલી દરેક તારીખ બધી ${m[2]} આવૃત્તિમાં છપાશે.`]],
  [/^Free drafting for your (.+) ad\.$/, m => [`आपके ${K(m[1])} विज्ञापन की मुफ़्त ड्राफ़्टिंग।`, `તમારી ${K(m[1])} જાહેરાતનું મફત ડ્રાફ્ટિંગ.`]],
  [/^Before you book a (.+) ad$/, m => [`${K(m[1])} विज्ञापन बुक करने से पहले`, `${K(m[1])} જાહેરાત બુક કરતાં પહેલાં`]],
  [/^Book an ad in (.+)$/, m => [`${C(m[1])} में विज्ञापन बुक करें`, `${C(m[1])}માં જાહેરાત બુક કરો`]],
@@ -256,18 +267,18 @@ const P = [
  [/^Pick several (.+) newspapers in the booking form and they share one payment, one invoice and one set of dates\. Not sure which to choose\? Call us and we'll suggest the best mix for your budget\.$/, m => [`बुकिंग फ़ॉर्म में ${C(m[1])} के कई अख़बार चुनें, सबका एक भुगतान, एक बिल और एक जैसी तारीख़ें होंगी। तय नहीं कर पा रहे? हमें कॉल करें, हम आपके बजट के हिसाब से सही अख़बार सुझाएँगे।`, `બુકિંગ ફોર્મમાં ${C(m[1])}નાં અનેક અખબાર પસંદ કરો, બધાંની એક ચુકવણી, એક બિલ અને એક જ તારીખો રહેશે. નક્કી નથી કરી શકતા? અમને કૉલ કરો, અમે તમારા બજેટ પ્રમાણે યોગ્ય અખબાર સૂચવીશું.`]],
  [/^(.+) ads in (.+): questions$/, m => [`${C(m[2])} में ${K(m[1])} विज्ञापन: सवाल`, `${C(m[2])}માં ${K(m[1])} જાહેરાત: પ્રશ્નો`]],
  [/^How much does a (.+) ad cost in (.+)\?$/, m => [`${C(m[2])} में ${K(m[1])} विज्ञापन का खर्च कितना है?`, `${C(m[2])}માં ${K(m[1])} જાહેરાતનો ખર્ચ કેટલો છે?`]],
- [/^A 25-word ad costs between (₹[\d,]+) and (₹[\d,]+) per insertion before GST, depending on the newspaper\.$/, m => [`25 शब्दों का विज्ञापन अख़बार के हिसाब से प्रति प्रकाशन ${m[1]} से ${m[2]} तक (GST से पहले) पड़ता है।`, `25 શબ્દની જાહેરાત અખબાર પ્રમાણે પ્રતિ પ્રકાશન ${m[1]} થી ${m[2]} સુધી (GST પહેલાં) થાય છે.`]],
+ [/^A 25-word ad costs between (₹[\d,.]+) and (₹[\d,.]+) per insertion before GST, depending on the newspaper\.$/, m => [`25 शब्दों का विज्ञापन अख़बार के हिसाब से प्रति प्रकाशन ${m[1]} से ${m[2]} तक (GST से पहले) पड़ता है।`, `25 શબ્દની જાહેરાત અખબાર પ્રમાણે પ્રતિ પ્રકાશન ${m[1]} થી ${m[2]} સુધી (GST પહેલાં) થાય છે.`]],
  [/^Other ads in (.+)$/, m => [`${C(m[1])} में अन्य विज्ञापन`, `${C(m[1])}માં અન્ય જાહેરાત`]],
  [/^(.+) ads in other cities$/, m => [`अन्य शहरों में ${K(m[1])} विज्ञापन`, `અન્ય શહેરોમાં ${K(m[1])} જાહેરાત`]],
  [/^Newspaper ads in (.+)$/, m => [`${C(m[1])} में अख़बार विज्ञापन`, `${C(m[1])}માં અખબાર જાહેરાત`]],
  [/^(.+) ads in (.+)$/, m => [`${C(m[2])} में ${K(m[1])} विज्ञापन`, `${C(m[2])}માં ${K(m[1])} જાહેરાત`]],
  [/^(\d+) newspapers publish a (.+) edition\. Pick what you want to announce to compare rates\.$/, m => [`${m[1]} अख़बारों का ${C(m[2])} संस्करण छपता है। दरों की तुलना के लिए चुनें कि आप क्या घोषित करना चाहते हैं।`, `${m[1]} અખબારોની ${C(m[2])} આવૃત્તિ છપાય છે. દરોની તુલના માટે પસંદ કરો કે તમે શું જાહેર કરવા માંગો છો.`]],
  [/^Newspapers in (.+)$/, m => [`${C(m[1])} के अख़बार`, `${C(m[1])}નાં અખબાર`]],
- [/^(\w+) · (\d+) editions · from (₹[\d,]+)\/(word|sq\. cm)$/, m => [`${L(m[1])} · ${m[2]} संस्करण · ${m[3]}/${m[4] === "word" ? "शब्द" : "वर्ग सेमी"} से`, `${L(m[1])} · ${m[2]} આવૃત્તિ · ${m[3]}/${m[4] === "word" ? "શબ્દ" : "ચો. સેમી"}થી`]],
- [/^(\w+) · from (₹[\d,]+)\/word$/, m => [`${L(m[1])} · ${m[2]}/शब्द से`, `${L(m[1])} · ${m[2]}/શબ્દથી`]],
- [/^(₹[\d,]+)\/word$/, m => [`${m[1]}/शब्द`, `${m[1]}/શબ્દ`]],
- [/^(\d+) words × (₹[\d,]+)$/, m => [`${m[1]} शब्द × ${m[2]}`, `${m[1]} શબ્દ × ${m[2]}`]],
- [/^(\d+) sq\. cm × (₹[\d,]+)$/, m => [`${m[1]} वर्ग सेमी × ${m[2]}`, `${m[1]} ચો. સેમી × ${m[2]}`]],
+ [/^(\w+) · (\d+) editions · from (₹[\d,.]+)\/(word|sq\. cm)$/, m => [`${L(m[1])} · ${m[2]} संस्करण · ${m[3]}/${m[4] === "word" ? "शब्द" : "वर्ग सेमी"} से`, `${L(m[1])} · ${m[2]} આવૃત્તિ · ${m[3]}/${m[4] === "word" ? "શબ્દ" : "ચો. સેમી"}થી`]],
+ [/^(\w+) · from (₹[\d,.]+)\/word$/, m => [`${L(m[1])} · ${m[2]}/शब्द से`, `${L(m[1])} · ${m[2]}/શબ્દથી`]],
+ [/^(₹[\d,.]+)\/word$/, m => [`${m[1]}/शब्द`, `${m[1]}/શબ્દ`]],
+ [/^(\d+) words × (₹[\d,.]+)$/, m => [`${m[1]} शब्द × ${m[2]}`, `${m[1]} શબ્દ × ${m[2]}`]],
+ [/^(\d+) sq\. cm × (₹[\d,.]+)$/, m => [`${m[1]} वर्ग सेमी × ${m[2]}`, `${m[1]} ચો. સેમી × ${m[2]}`]],
  [/^Minimum (\d+) words · \+ 5% GST$/, m => [`कम से कम ${m[1]} शब्द · + 5% GST`, `ઓછામાં ઓછા ${m[1]} શબ્દ · + 5% GST`]],
  [/^(\d+) words, (.+) only$/, m => [`${m[1]} शब्द, केवल ${C(m[2])}`, `${m[1]} શબ્દ, ફક્ત ${C(m[2])}`]],
  [/^4 × 5 cm, (.+) only$/, m => [`4 × 5 सेमी, केवल ${C(m[1])}`, `4 × 5 સેમી, ફક્ત ${C(m[1])}`]],
@@ -276,14 +287,17 @@ const P = [
  [/^No newspapers in our list publish in (.+) yet\. Call us and we'll check regional papers\.$/, m => [`हमारी सूची का कोई अख़बार अभी ${C(m[1])} में नहीं छपता। हमें कॉल करें, हम क्षेत्रीय अख़बार देखेंगे।`, `અમારી યાદીનું કોઈ અખબાર હજી ${C(m[1])}માં છપાતું નથી. અમને કૉલ કરો, અમે પ્રાદેશિક અખબાર જોઈશું.`]],
  [/^(\d+) selected$/, m => [`${m[1]} चुने गए`, `${m[1]} પસંદ`]],
  [/^(.+): tick the editions to publish in$/, m => [`${m[1]}: जिन संस्करणों में छपवाना है, उन्हें चुनें`, `${m[1]}: જે આવૃત્તિમાં છપાવવું છે તે પસંદ કરો`]],
- [/^Pay (₹[\d,]+)$/, m => [`${m[1]} का भुगतान करें`, `${m[1]} ચૂકવો`]],
+ [/^Pay (₹[\d,.]+)$/, m => [`${m[1]} का भुगतान करें`, `${m[1]} ચૂકવો`]],
  [/^Earliest date: (.+)\. Every date you pick runs in all (\d+) selected editions?\.$/, m => [`सबसे पहली तारीख़: ${m[1]}। आप जो भी तारीख़ चुनेंगे, वह सभी ${m[2]} चुने गए संस्करणों में छपेगी।`, `સૌથી વહેલી તારીખ: ${m[1]}. તમે પસંદ કરો તે દરેક તારીખ બધી ${m[2]} પસંદ કરેલી આવૃત્તિમાં છપાશે.`]],
  [/^words\. Your papers charge a minimum of (\d+) words\. Phone numbers count as one word\. Need help writing it\? Our desk drafts and translates for free\.$/, m => [`शब्द। आपके अख़बार कम से कम ${m[1]} शब्दों का शुल्क लेते हैं। फ़ोन नंबर एक शब्द गिना जाता है। लिखने में मदद चाहिए? हमारा डेस्क मुफ़्त में लिखता और अनुवाद करता है।`, `શબ્દ. તમારાં અખબાર ઓછામાં ઓછા ${m[1]} શબ્દનો ચાર્જ લે છે. ફોન નંબર એક શબ્દ ગણાય છે. લખવામાં મદદ જોઈએ છે? અમારું ડેસ્ક મફતમાં લખે છે અને અનુવાદ કરે છે.`]],
- [/^Total (₹[\d,]+) for (\d+) dates? × (\d+) editions?\. You'll pay on the secure Razorpay page with UPI, card or netbanking\.$/, m => [`कुल ${m[1]}: ${m[2]} तारीख़ × ${m[3]} संस्करण। आप UPI, कार्ड या नेटबैंकिंग से सुरक्षित Razorpay पेज पर भुगतान करेंगे।`, `કુલ ${m[1]}: ${m[2]} તારીખ × ${m[3]} આવૃત્તિ. તમે UPI, કાર્ડ કે નેટબેંકિંગથી સુરક્ષિત Razorpay પેજ પર ચુકવણી કરશો.`]],
+ [/^Total (₹[\d,.]+) for (\d+) dates? × (\d+) editions?\. You'll pay on the secure Razorpay page with UPI, card or netbanking\.$/, m => [`कुल ${m[1]}: ${m[2]} तारीख़ × ${m[3]} संस्करण। आप UPI, कार्ड या नेटबैंकिंग से सुरक्षित Razorpay पेज पर भुगतान करेंगे।`, `કુલ ${m[1]}: ${m[2]} તારીખ × ${m[3]} આવૃત્તિ. તમે UPI, કાર્ડ કે નેટબેંકિંગથી સુરક્ષિત Razorpay પેજ પર ચુકવણી કરશો.`]],
  [/^We've sent the details to (\S+)\. Our desk verifies the ad and releases it to (.+)\. The e-paper clipping comes to you on each publishing date\.$/, m => [`हमने विवरण ${m[1]} पर भेज दिया है। हमारा डेस्क विज्ञापन जाँचकर ${m[2]} को भेजेगा। हर प्रकाशन तारीख़ पर ई-पेपर कटिंग आपको मिलेगी।`, `અમે વિગતો ${m[1]} પર મોકલી છે. અમારું ડેસ્ક જાહેરાત ચકાસીને ${m[2]}ને મોકલશે. દરેક પ્રકાશન તારીખે ઈ-પેપર કટિંગ તમને મળશે.`]],
  [/^We've emailed a 6-digit code to (\S+)\. It expires in 10 minutes\.$/, m => [`हमने ${m[1]} पर 6 अंकों का कोड भेजा है। यह 10 मिनट में ख़त्म हो जाएगा।`, `અમે ${m[1]} પર 6 અંકનો કોડ મોકલ્યો છે. તે 10 મિનિટમાં સમાપ્ત થશે.`]],
 ];
-const tr = key => { const t = T[key]; if (t) return t[col]; for (const [re, f] of P) { const m = key.match(re); if (m) return f(m)[col]; } return null; };
+const tr = key => { const t = T[key]; if (t) return t[col]; for (const [re, f] of P) { const m = key.match(re); if (m) return f(m)[col]; }
+ // "Classified text · Property › For rent": translate the parts that are known
+ if (/(^| )[·›] /.test(key)) { let hit = false; const out = key.split(/((?:^| )[·›] )/).map((x, i) => { if (i % 2 || !x) return x; const y = tr(x.trim()); if (y == null) return x; hit = true; return y; }); if (hit) return out.join(""); }
+ return null; };
 
 function trNode(n) {
   const key = n.nodeValue.trim().replace(/\s+/g, " ");
@@ -305,7 +319,7 @@ function walk(root) {
 }
 
 const sel = document.getElementById("langSel");
-if (sel) { sel.value = lang; sel.addEventListener("change", () => { try { localStorage.setItem("a2r_lang", sel.value); } catch {} location.reload(); }); }
+if (sel) { sel.value = lang; sel.addEventListener("change", () => { try { localStorage.setItem("a2r_lang", sel.value); } catch {} if (fixed) location.href = "../index.html?lang=" + sel.value; else location.reload(); }); }
 if (col === undefined) return;
 const [head, brand] = document.title.split(" | "); const th = tr(head); if (th) document.title = th + (brand ? " | " + brand : "");
 walk(document.body);

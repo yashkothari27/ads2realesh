@@ -3,7 +3,7 @@
 const fs = require("node:fs"), path = require("node:path");
 const URL_ = (process.env.SUPABASE_URL || "").replace(/\/$/, ""), KEY = process.env.SUPABASE_SECRET_KEY || "";
 const SUPABASE = !!(URL_ && KEY);
-const DB = path.join(__dirname, "data", "bookings.json"), BUCKET = "uploads";
+const DB = path.join(__dirname, "data", "bookings.json"), SETTINGS = path.join(__dirname, "data", "settings.json"), BUCKET = "uploads";
 
 // invoice numbers run in sequence within each April-to-March financial year
 function financialYear(at = new Date()) {
@@ -26,7 +26,10 @@ function markPaid(db, id, paymentId, via) {
 const load = () => { try { return JSON.parse(fs.readFileSync(DB, "utf8")); } catch (e) { if (e.code === "ENOENT") return {}; throw e; } };
 const save = db => { fs.mkdirSync(path.dirname(DB), { recursive: true }); fs.writeFileSync(DB + ".tmp", JSON.stringify(db, null, 1)); fs.renameSync(DB + ".tmp", DB); };
 const own = (db, id) => Object.hasOwn(db, id) ? db[id] : null;
+const settings = () => { try { return JSON.parse(fs.readFileSync(SETTINGS, "utf8")); } catch (e) { if (e.code === "ENOENT") return {}; throw e; } };
 const file = {
+  async getSetting(key) { return own(settings(), key); },
+  async putSetting(key, data) { const all = { ...settings(), [key]: data }; fs.mkdirSync(path.dirname(SETTINGS), { recursive: true }); fs.writeFileSync(SETTINGS + ".tmp", JSON.stringify(all, null, 1), { mode: 0o600 }); fs.renameSync(SETTINGS + ".tmp", SETTINGS); },
   async get(id) { return own(load(), id); },
   async all() { return Object.values(load()); },
   async findByOrder(order) { return Object.values(load()).find(b => b.razorpay_order_id === order) || null; },
@@ -50,6 +53,8 @@ async function sb(pathname, { method = "GET", body, headers = {}, allow = [] } =
 const eq = v => "eq." + encodeURIComponent(v);
 const row = async query => (await sb(`/rest/v1/bookings?select=data,version&${query}&limit=1`)).data[0] || null;
 const supabase = {
+  async getSetting(key) { return (await sb(`/rest/v1/settings?select=data&key=${eq(key)}&limit=1`)).data[0]?.data ?? null; },
+  async putSetting(key, data) { await sb("/rest/v1/settings?on_conflict=key", { method: "POST", body: { key, data }, headers: { prefer: "resolution=merge-duplicates,return=minimal" } }); },
   async get(id) { return (await row("id=" + eq(id)))?.data || null; },
   async findByOrder(order) { return order ? (await row("data->>razorpay_order_id=" + eq(order)))?.data || null : null; },
   async all() {

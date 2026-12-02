@@ -8,9 +8,10 @@
 //   INDICTRANS_URL=http://127.0.0.1:5005   (see indictrans_server.py)
 // Admin dashboard at /admin: ADMIN_PASSWORD=... (see admin.js). Invoices by email and WhatsApp: see notify.js.
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js");
+const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, CATS, TYPES, PAGES, CUTOFF_DAYS, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS } = require("./site/pricing.js");
+const { P, CATS, TYPES, PAGES, CUTOFF_DAYS, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
+const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
 const PORT = +process.env.PORT || 3000;
 const KEY_ID = process.env.RAZORPAY_KEY_ID || "", KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "", HOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || "";
@@ -207,7 +208,7 @@ const handle = async (req, res) => {
   const url = new URL(req.url, "http://x");
   // Razorpay's webhook is exempt: it is signature-checked and must never be dropped
   if (url.pathname.startsWith("/api/") && url.pathname !== "/api/razorpay/webhook" && limited(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a minute and try again." });
-  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { store, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, remoteUrl, body: rawBody });
+  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { store, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, remoteUrl, body: rawBody, rates: RATES });
   if (req.method === "GET" && url.pathname.startsWith("/invoice/")) {
     const b = await store.get(url.pathname.slice(9));
     if (!b?.paid_at || !safeEq(notify.token(b.id, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
@@ -224,7 +225,7 @@ const handle = async (req, res) => {
     const b = await store.get(decodeURIComponent(url.pathname.slice(13)).toUpperCase());
     const em = (url.searchParams.get("email") || "").toLowerCase();
     // booking IDs are short, so the booker's email must match or it looks like the booking doesn't exist
-    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, invoice_url: b.paid_at ? invoiceUrl(b) : "", clippings: (b.clippings || []).map((c, n) => ({ date: c.date, url: notify.clipPath(b, n, SECRET) })) }) : send(res, 404, { error: "Not found" });
+    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, ad: { type: b.type, cat: b.cat, sub: b.sub, child: b.child, text: b.text, enh: b.enh, w: b.w, h: b.h, color: b.color, page: b.page }, invoice_url: b.paid_at ? invoiceUrl(b) : "", clippings: (b.clippings || []).map((c, n) => ({ date: c.date, url: notify.clipPath(b, n, SECRET) })) }) : send(res, 404, { error: "Not found" });
   }
   if (req.method === "PUT" && url.pathname.startsWith("/api/upload/")) {
     const key = url.pathname.slice(12);
@@ -249,6 +250,7 @@ const handle = async (req, res) => {
   if (path.relative(SITE, file).split(path.sep).some(p => p.startsWith(".") || p.startsWith("cdp-"))) { res.writeHead(404); return res.end("Not found"); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
+    if (file === path.join(SITE, "pricing.js")) buf = Buffer.concat([buf, Buffer.from(`\napplyRates(${JSON.stringify(RATES.changes)});\n`)]);
     res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream" }); res.end(buf);
   });
 };
@@ -296,13 +298,34 @@ if (process.argv[2] === "--check") {
   assert.notEqual(notify.clipPath({ id: "X" }, 0, "s").split("t=")[1], notify.token("X", "s"), "a clipping link must not reuse the invoice token");
   { let n = 0; while (!limited("t", 1e6)) n++; assert.equal(n, 300, "request limit"); assert.ok(!limited("t", 1e6 + 60e3), "limit resets"); }
   assert.deepEqual(corrected("hi", "Makan", ["माकन", "मकान"]), ["मकान", "माकन"], "corrected spelling comes first");
-  { const pw = "a-long-password", s = session("k", pw, 1000), later = 1000 + 9 * 3600e3;
+  { const pw = "a-long-password", s = session("k", "admin", pw, 1000), later = 1000 + 9 * 3600e3;
     assert.ok(validSession(s, "k", pw, 2000), "a fresh session is accepted");
-    assert.ok(!validSession(s, "k", pw, later) && !validSession(s, "k", "another-password", 2000) && !validSession(s, "x", pw, 2000) && !validSession("9" + s, "k", pw, 2000) && !validSession(undefined, "k", pw), "expired, changed or forged sessions are refused"); }
+    assert.ok(!validSession(s, "k", pw, later) && !validSession(s, "k", "another-password", 2000) && !validSession(s, "x", pw, 2000) && !validSession("9" + s, "k", pw, 2000) && !validSession(s.replace("~admin~", "~other~"), "k", pw, 2000) && !validSession(undefined, "k", pw), "expired, changed or forged sessions are refused"); }
+  { const now = Date.parse("2026-12-03T12:00:00+05:30"), one = { id: "X", name: "n", status: "APPROVED", dates: ["2026-12-04"], items: [{ paper: "Sandesh", city: "Ahmedabad" }] };
+    assert.equal(ops.alerts([one], {}, now).release[0].late, false, "due today at 5 pm");
+    assert.equal(ops.alerts([one], { Sandesh: { cutoff: "11:00", daysBefore: 1 } }, now).release[0].late, true, "a paper's own cutoff");
+    assert.equal(ops.alerts([{ ...one, releases: [{ paper: "Sandesh", city: "Ahmedabad", dates: ["2026-12-04"] }] }], {}, now).release.length, 0, "sent orders drop off");
+    assert.equal(ops.alerts([one], {}, Date.parse("2026-12-05T09:00:00+05:30")).clipping.length, 1, "published date without a clipping");
+    const paidOne = { ...b, status: "PAID", paid_at: "x" };
+    assert.throws(() => ops.editBooking(paidOne, { name: "Someone Else" }), /invoice/);
+    assert.throws(() => ops.editBooking(paidOne, { dates: ["2020-01-01"] }, now), /past/);
+    assert.deepEqual(ops.editBooking(paidOne, { phone: "9000000001" }), { phone: "9000000001" });
+    const throwaway = crypto.randomBytes(9).toString("hex");
+    const staff = ops.changeStaff([], { action: "add", username: "Ravi", password: throwaway });
+    assert.ok(ops.passwordMatches(throwaway, staff[0]) && !ops.passwordMatches(throwaway + "x", staff[0]) && !JSON.stringify(staff).includes(throwaway));
+    assert.throws(() => ops.changeStaff(staff, { action: "add", username: "admin", password: throwaway }), /admin/);
+    const ag = ops.changeAgency([], { name: "Shah Ads", phone: "9825000000", discount: 10, limit: 1000 })[0], owed = [{ agency: ag.id, paid_at: "2026-12-01T10:00:00Z", payment_method: ops.CREDIT, status: "PAID", amount_paise: 50000 }];
+    assert.equal(ops.outstanding(owed, { ...ag, payments: [{ paise: 20000, at: "x" }] }), 30000);
+    const rep = ops.gstReport([{ id: "1", invoice_no: "A", paid_at: "2026-11-30T20:00:00Z", status: "PAID", amount_paise: 31500 }, { id: "2", invoice_no: "B", paid_at: "2026-12-02T08:00:00Z", status: "REFUNDED", amount_paise: 10500 }], "2026-12");
+    assert.deepEqual([rep.rows.length, rep.totals.total, rep.totals.taxable, rep.refunded.count], [2, 31500, 30000, 1], "month follows Indian time; refunds are kept apart");
+    applyRates({ "Sandesh|ed.Ahmedabad.w": 30 }); assert.equal(checkBooking(b).amount_paise, 37800, "a changed rate prices the order"); applyRates({}); assert.equal(checkBooking(b).amount_paise, 31500); }
   assert.ok(SPELL.gu.ahmedabad === "અમદાવાદ" && TL_LANGS.includes("hi"));
   const db = { X: { status: "CREATED" } }; markPaid(db, "X", "pay_1", "webhook"); markPaid(db, "X", "pay_2", "webhook");
   assert.equal(db.X.razorpay_payment_id, "pay_1", "replayed payment must not overwrite");
   console.log("checks ok");
 } else {
-  server.listen(PORT, () => console.log(`ad2release on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`));
+  // orders must not be priced from the printed card while saved changes are still unread
+  store.getSetting("rates").then(c => { RATES.changes = c || {}; applyRates(RATES.changes); })
+    .catch(e => console.error("rates: using the printed card.", e.message))
+    .finally(() => server.listen(PORT, () => console.log(`ad2release on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
 }

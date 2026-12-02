@@ -7,6 +7,11 @@ create table if not exists public.bookings (
 );
 create index if not exists bookings_order on public.bookings ((data->>'razorpay_order_id'));
 create table if not exists public.invoice_counters (fy text primary key, last integer not null);
+-- rate changes, publisher emails and cutoffs, staff accounts (passwords are stored only as hashes)
+create table if not exists public.settings (key text primary key, data jsonb not null);
+alter table public.settings enable row level security;
+revoke all on public.settings from anon, authenticated;
+grant select, insert, update on public.settings to service_role;
 -- row level security with no policies: the public (anon) key can read and write nothing
 alter table public.bookings enable row level security;
 alter table public.invoice_counters enable row level security;

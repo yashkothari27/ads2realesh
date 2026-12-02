@@ -1,7 +1,7 @@
 // Generates the inner pages from site/index.html (shared header, footer, dialogs, scripts).
 // Run after editing index.html, pricing.js or the copy below:  node build.js
 const fs = require("node:fs"), path = require("node:path");
-const { P, CATS, CITIES_ORDER, GUJARAT, quote, inr, rateLabel, fromLabel, minWords } = require("./site/pricing.js");
+const { P, CATS, CITIES_ORDER, GUJARAT, quote, inr, rateLabel, fromLabel, minWords, sampleAd } = require("./site/pricing.js");
 
 const SITE = path.join(__dirname, "site");
 const SITE_URL = "https://www.ad2release.com"; // ponytail: set to the real domain before launch
@@ -222,7 +222,7 @@ for (const city of CITIES) {
       `${papers.length} newspapers publish a ${esc(city)} edition. Pick what you want to announce to compare rates.`,
       `<button class="btn primary" data-city="${esc(city)}">Book an ad in ${esc(city)}</button>`)
       + `<section><div class="wrap"><h2>Choose a category</h2><div class="cats">${CATS.map(c => `<a class="cat" href="newspaper/city/${cs}/${slug(c)}.html"><span class="cico"><svg class="i"><use href="#i-tag"/></svg></span>${esc(c)}</a>`).join("")}</div></div></section>`
-      + `<section style="background:var(--soft)"><div class="wrap"><h2>Newspapers in ${esc(city)}</h2><div class="plist">${papers.map(p => `<div class="pitem"><div><strong>${esc(p.name)}</strong><small>${p.lang} · ${rateLabel(p, city)}</small></div><button class="btn sm" data-paper="${esc(p.name)}" data-city="${esc(city)}">Book</button></div>`).join("")}</div></div></section>`
+      + `<section style="background:var(--soft)"><div class="wrap"><h2>Newspapers in ${esc(city)}</h2><div class="plist">${papers.map(p => `<div class="pitem"><div><strong>${esc(p.name)}</strong><small>${p.lang} · <span data-rate-label="${esc(p.name)}|${esc(city)}">${rateLabel(p, city)}</span></small></div><button class="btn sm" data-paper="${esc(p.name)}" data-city="${esc(city)}">Book</button></div>`).join("")}</div></div></section>`
       + sec("how"),
   });
   for (const cat of CATS) {
@@ -244,7 +244,7 @@ for (const city of CITIES) {
         + `<section id="ccRates"><div class="wrap">
  <div class="head"><div><h2>${esc(cat)} ad rates in ${esc(city)}</h2><p class="muted" style="margin:0">Prices for a 25-word text ad per insertion, before GST.${["Astrology","Business","Retail","Services","Education","Computers"].includes(cat) ? " Commercial rates apply to this category where the paper has them." : ""}</p></div>
   <div class="seg" role="group" aria-label="Sort newspapers"><button class="segb" aria-pressed="true" data-sort="price">Lowest price</button><button class="segb" aria-pressed="false" data-sort="reach">English first</button></div></div>
- <div class="tbl"><table><thead><tr><th>Newspaper</th><th>Language</th><th>Rate</th><th>Min. words</th><th>25-word ad</th><th></th></tr></thead><tbody id="ccTable">${rows.map(({ p, q }) => `<tr data-price="${q ? Math.round(q.sub) : 1e12}" data-lang="${p.lang}"><td><b>${esc(p.name)}</b></td><td>${p.lang}</td><td class="num">${rateLabel(p, city, "ct", cat)}</td><td class="num">${minWords(p, city, cat) || "-"}</td><td class="num"><b>${q ? inr(q.sub) : "On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="ct">${q ? "Book" : "Get a quote"}</button></td></tr>`).join("")}</tbody></table></div>
+ <div class="tbl"><table><thead><tr><th>Newspaper</th><th>Language</th><th>Rate</th><th>Min. words</th><th>25-word ad</th><th></th></tr></thead><tbody id="ccTable">${rows.map(({ p, q }) => `<tr data-price="${q ? Math.round(q.sub) : 1e12}" data-lang="${p.lang}"><td><b>${esc(p.name)}</b></td><td>${p.lang}</td><td class="num" data-rate-label="${esc(p.name)}|${esc(city)}|${esc(cat)}">${rateLabel(p, city, "ct", cat)}</td><td class="num">${minWords(p, city, cat) || "-"}</td><td class="num"><b data-quote="${esc(p.name)}|${esc(city)}|${esc(cat)}">${q ? inr(q.sub) : "On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="ct">${q ? "Book" : "Get a quote"}</button></td></tr>`).join("")}</tbody></table></div>
  <p class="muted sm" style="margin-top:12px">Indicative rates. You see the exact price for your ad before you pay.</p>
 </div></section>`
         + `<section style="background:var(--soft)"><div class="wrap split">
@@ -272,6 +272,62 @@ for (const city of CITIES) {
 <div><h2>${esc(cat)} ads in other cities</h2><div class="links" style="columns:2 140px">${CITIES.filter(c => c !== city).map(c => `<a href="newspaper/city/${slug(c)}/${slug(cat)}.html">${esc(c)}</a>`).join("")}</div></div></div></section>`,
     });
   }
+}
+
+/* ---- Gujarati pages for what people search, Ahmedabad first. Written by hand, one by one: no mass-produced copies. ---- */
+const GU = [
+  { file: "name-change", cat: "Name change", sub: "", english: "name-change",
+    title: "અમદાવાદમાં નામ બદલવાની જાહેરાત: ભાવ અને રીત", h1: "નામ બદલવાની જાહેરાત (Name change ad), અમદાવાદ",
+    lead: "ગુજરાતી કે અંગ્રેજી અખબારમાં નામ બદલવાની જાહેરાત ઑનલાઇન બુક કરો. છાપવાના ભાવ પહેલાંથી જુઓ.",
+    need: ["એફિડેવિટ અથવા ગેઝેટ નોટિફિકેશન. તેના વિના અખબાર આ જાહેરાત છાપતું નથી.", "જૂનું નામ, નવું નામ અને પૂરું સરનામું.", "તમારો મોબાઇલ નંબર અને ઈમેલ."],
+    faq: [["જાહેરાતમાં શું લખવું?", "\"મેં મારું નામ ... થી બદલીને ... રાખેલ છે\" અને સરનામું. \"all purposes\" કે એફિડેવિટની તારીખ લખવાની જરૂર નથી."], ["પાસપોર્ટ માટે કેટલાં અખબારમાં છપાવવું?", "સામાન્ય રીતે એક અંગ્રેજી અને એક સ્થાનિક ભાષાના અખબારમાં છપાવવાનું કહેવાય છે. તમારી પાસપોર્ટ ઑફિસ પાસે પહેલાં ખાતરી કરો."]] },
+  { file: "property", cat: "Property", sub: "For rent", english: "property",
+    title: "અમદાવાદમાં મકાન ભાડે કે વેચવાની જાહેરાત: અખબાર ભાવ", h1: "મકાન, દુકાન કે ઑફિસ ભાડે આપવાની કે વેચવાની જાહેરાત",
+    lead: "અમદાવાદનાં અખબારોમાં પ્રોપર્ટીની ટૂંકી જાહેરાત ઑનલાઇન બુક કરો. શબ્દ પ્રમાણે ભાવ સરખાવો.",
+    need: ["ભાડે કે વેચાણ, અને પ્રોપર્ટીનો પ્રકાર: ફ્લેટ, બંગલો, દુકાન, ઑફિસ કે પ્લોટ.", "વિસ્તારનું નામ, જેમ કે બોપલ, સેટેલાઇટ કે નવરંગપુરા.", "સંપર્ક માટે મોબાઇલ નંબર."],
+    faq: [["એક જાહેરાતમાં કેટલી પ્રોપર્ટી?", "એક જાહેરાતમાં એક પ્રોપર્ટી. કિંમત લખવાની પરવાનગી ક્લાસિફાઇડમાં નથી."], ["ક્યારે છપાય?", "સામાન્ય રીતે આગલા દિવસે સાંજે 5 વાગ્યા સુધીમાં બુક કરેલી જાહેરાત બીજા દિવસે છપાય છે. રવિવાર માટે વહેલું બુક કરો."]] },
+  { file: "besnu", cat: "Obituary", sub: "Besnu (prayer meeting)", english: "obituary",
+    title: "બેસણાની જાહેરાત અમદાવાદ: ગુજરાત સમાચાર, સંદેશ, દિવ્ય ભાસ્કર", h1: "બેસણું અને શ્રદ્ધાંજલિની જાહેરાત",
+    lead: "બેસણાની વિગત ગુજરાતીમાં લખો અને અમદાવાદના અખબારમાં બુક કરો. ઉતાવળ હોય તો અમને ફોન કરો: +91 98792 07132.",
+    need: ["સ્વર્ગસ્થનું પૂરું નામ.", "બેસણાની તારીખ, સમય અને સ્થળ.", "ફોટો સાથેની જાહેરાત માટે સ્પષ્ટ ફોટો."],
+    faq: [["ફોટો સાથે છપાય?", "હા. ફોટો સાથે બોક્સ જાહેરાત (Classified display) પસંદ કરો. તેનો ભાવ માપ પ્રમાણે હોય છે."], ["ક્યાં સુધીમાં બુક કરવું?", "બીજા દિવસના અખબાર માટે સાંજે 5 વાગ્યા પહેલાં બુક કરો. મોડું થયું હોય તો ફોન કરો, અમે તપાસીને કહીશું."]] },
+  { file: "lost-documents", cat: "Lost documents", sub: "", english: "lost-documents",
+    title: "દસ્તાવેજ ખોવાયાની જાહેરાત અમદાવાદ: અખબાર ભાવ", h1: "દસ્તાવેજ ખોવાયાની જાહેરાત",
+    lead: "અસલ દસ્તાવેજ, માર્કશીટ કે પ્રમાણપત્ર ખોવાયું હોય તો અખબારમાં નોટિસ બુક કરો.",
+    need: ["દસ્તાવેજનો પ્રકાર અને નંબર, જો ખબર હોય.", "ક્યાં અને આશરે ક્યારે ખોવાયું.", "જરૂર હોય તો પોલીસ ફરિયાદની નકલ. કઈ ભાષા અને કેટલાં અખબાર જોઈએ તે માંગનાર સંસ્થા પાસે પૂછો."],
+    faq: [["બેંક કયા અખબારમાં છપાવવાનું કહે છે?", "ઘણી સંસ્થાઓ એક અંગ્રેજી અને એક ગુજરાતી અખબાર માંગે છે. તમારી સંસ્થા પાસે લેખિત સૂચના લો."], ["છપાયાનો પુરાવો મળશે?", "છપાયા પછી અમારું ડેસ્ક કટિંગ તમારા બુકિંગમાં ઉમેરે છે. બુકિંગ ટ્રેક પેજ પર જુઓ."]] },
+  { file: "recruitment", cat: "Recruitment", sub: "", english: "recruitment",
+    title: "અમદાવાદમાં નોકરીની જાહેરાત: અખબાર ક્લાસિફાઇડ ભાવ", h1: "સ્ટાફ જોઈએ છે: નોકરીની જાહેરાત",
+    lead: "દુકાન, ઑફિસ કે ફેક્ટરી માટે માણસ જોઈતો હોય તો અખબારમાં ક્લાસિફાઇડ બુક કરો.",
+    need: ["કઈ જગ્યા માટે માણસ જોઈએ છે.", "લાયકાત અને અનુભવ, ટૂંકમાં.", "કામનું સ્થળ અને સંપર્ક નંબર."],
+    faq: [["કયા દિવસે વધુ વંચાય?", "ઘણાં અખબારોનાં નોકરીનાં પાનાં ચોક્કસ દિવસે આવે છે. તારીખ નક્કી કરતાં પહેલાં અમારા ડેસ્કને પૂછો."], ["બોક્સમાં છપાવી શકાય?", "હા. લોગો કે મોટા અક્ષર માટે બોક્સ જાહેરાત પસંદ કરો."]] },
+  { file: "matrimonial", cat: "Matrimonial", sub: "", english: "matrimonial",
+    title: "લગ્ન વિષયક જાહેરાત અમદાવાદ: ભાવ અને નમૂનો", h1: "લગ્ન વિષયક જાહેરાત (Matrimonial)",
+    lead: "દીકરા કે દીકરી માટે લગ્ન વિષયક જાહેરાત ગુજરાતીમાં લખો અને ઑનલાઇન બુક કરો.",
+    need: ["ઉંમર, જ્ઞાતિ, અભ્યાસ અને વ્યવસાય.", "તમને કેવું પાત્ર જોઈએ છે, ટૂંકમાં.", "સંપર્ક નંબર અથવા ઈમેલ."],
+    faq: [["સંદેશમાં ક્યારે છપાય?", "સંદેશની લગ્ન વિષયક જાહેરાત રવિવારે ગુજરાતની બધી આવૃત્તિમાં છપાય છે. બે દિવસ વહેલું બુક કરો."], ["મારે અંગ્રેજીમાં લખવું હોય તો?", "લખી શકો. ગુજરાતી અખબાર માટે અમારું ડેસ્ક અનુવાદ કરી આપશે."]] },
+];
+for (const g of GU) {
+  const rel = `gu/${g.file}.html`, english = `newspaper/city/ahmedabad/${g.english}.html`, subs = g.sub;
+  const rows = P.filter(p => p.cities.includes("Ahmedabad")).map(p => ({ p, q: quote({ paper: p.name, city: "Ahmedabad", cat: g.cat, type: "ct", text: "w ".repeat(25), enh: [], dates: [1] }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
+  const sample = sampleAd(g.cat, subs, "gu");
+  const book = `<button class="btn primary" data-cat="${esc(g.cat)}" data-city="Ahmedabad">જાહેરાત બુક કરો</button><a class="btn" href="#bhav">ભાવ જુઓ</a>`;
+  page(rel, {
+    title: g.title + " | ad2release", desc: g.lead.replace(/\s*ઉતાવળ.*$/, ""),
+    body: hero([["મુખ્ય પાનું", "index.html"], [g.h1]], esc(g.h1), esc(g.lead), book)
+      + `<section id="bhav"><div class="wrap gu-page"><div class="head"><div><h2>અમદાવાદ આવૃત્તિના ભાવ</h2><p class="muted" style="margin:0">25 શબ્દની ટેક્સ્ટ જાહેરાત, એક વાર છાપવાનો ભાવ, GST (5%) વગર.</p></div></div>
+ <div class="tbl"><table><thead><tr><th>અખબાર</th><th>25 શબ્દનો ભાવ</th></tr></thead><tbody>${rows.map(({ p, q }) => `<tr><td><b>${esc(p.gu || p.name)}</b></td><td class="num"><b ${q ? `data-quote="${esc(p.name)}|Ahmedabad|${esc(g.cat)}"` : ""}>${q ? inr(q.sub) : "ફોન પર પૂછો"}</b></td></tr>`).join("")}</tbody></table></div>
+ <p class="muted sm" style="margin-top:12px">ચૂકવતા પહેલાં તમારી જાહેરાતનો ચોક્કસ ભાવ દેખાશે.</p></div></section>`
+      + `<section style="background:var(--soft)"><div class="wrap split gu-page"><div><h2>શું તૈયાર રાખવું</h2><ul>${g.need.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+ <div class="box"><h3>બુક કરવાની રીત</h3><ol><li>શ્રેણી અને અખબાર પસંદ કરો.</li><li>જાહેરાત ગુજરાતી કે અંગ્રેજીમાં લખો.</li><li>છાપવાની તારીખ પસંદ કરો.</li><li>UPI, કાર્ડ કે નેટબેંકિંગથી ચૂકવો.</li></ol>${book.split("<a ")[0]}</div></div></section>`
+      + (sample ? `<section><div class="wrap gu-page" style="max-width:820px"><h2>નમૂનાની જાહેરાત</h2><p class="box" style="white-space:pre-wrap">${esc(sample)}</p><p class="muted sm">[ ] માં લખેલી વિગત તમારી વિગતથી બદલો.</p></div></section>` : "")
+      + `<section><div class="wrap gu-page" style="max-width:820px"><h2>વારંવાર પુછાતા સવાલ</h2>${g.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}<p style="margin-top:24px"><a href="${english}" lang="en">This page in English</a></p></div></section>`,
+  });
+  // say which pages are the same thing in two languages
+  const links = `<link rel="alternate" hreflang="gu" href="${SITE_URL}/${rel}">\n<link rel="alternate" hreflang="en" href="${SITE_URL}/${english}">`;
+  const out = path.join(SITE, rel), other = path.join(SITE, english);
+  fs.writeFileSync(out, fs.readFileSync(out, "utf8").replace(/<html lang="en">/, '<html lang="gu" data-page-lang="gu">').replace(/(<link rel="canonical"[^>]*>)/, (m) => m + "\n" + links));
+  if (fs.existsSync(other)) fs.writeFileSync(other, fs.readFileSync(other, "utf8").replace(/(<link rel="canonical"[^>]*>)/, (m) => m + "\n" + links).replace(/(<h2>Other ads in Ahmedabad<\/h2>)/, `<p><a href="../../../gu/${g.file}.html" lang="gu">આ પાનું ગુજરાતીમાં</a></p>$1`));
 }
 
 fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["index.html", ...written].map(r => `<url><loc>${SITE_URL}/${r}</loc></url>`).join("\n")}\n</urlset>\n`);

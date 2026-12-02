@@ -118,7 +118,7 @@ const P = [
    prem:{third:25},
    ed:{ "Bhuj":{line:{base:700,lines:3,extra:100,wpl:4},cd:400,da:[400,600],pg:{front:[800,1000],last:[600,850]},appt:360,
                 ov:{"Public notice":{cd:220},"Court notice":{cd:220}}} } },
-].map(p => ({ ...p, cities: CITIES_ORDER.filter(c => p.ed[c]) }));
+].map(p => JSON.parse(JSON.stringify({ ...p, cities: CITIES_ORDER.filter(c => p.ed[c]) }))); // the copy leaves no two entries sharing an object
 
 const CATS = ["Name change","Matrimonial","Property","Recruitment","Obituary","Remembrance","Public notice","Court notice","Title clear notice","Finance and loans","Medical","Lost and found","Lost documents","Lost share certificate","Business","Personal and greetings","Vehicles","Education","Travel","To let","Tenders","Astrology","Retail","Services","Marriage bureau","Situation wanted","Announcement","Computers","Wedding services"];
 // categories the papers bill at their "commercial" word rate where one exists
@@ -129,6 +129,29 @@ const PAGES = {inside:"Inside page",third:"Third page",last:"Last page",front:"F
 // extras: [id, label, default % on the ad] — papers with their own card override this in p.enh
 const ENH = [["bold","Bold text",15],["tick","Star, tick, heart or arrow",10],["bg","Yellow background",25],["web","Website / email ID",0],["border","Border",20]];
 const CUTOFF_DAYS = 1, GST = 0.05;
+
+/* rates changed in the admin panel, as {"Sandesh|ed.Ahmedabad.w": 28}. Only numbers already on the card can change. */
+const SIZES_AND_COUNTS = new Set(["wpl","cpl","lines","words","stepCc","stepSq","maxCc","h","colW"]);
+function rateFields(p){
+ const out = [];
+ const walk = (o, path) => { for (const [k, v] of Object.entries(o)) {
+  if (SIZES_AND_COUNTS.has(k) || (k === "w" && "price" in o)) continue; // sizes, not money
+  if (typeof v === "number") out.push([[...path, k].join("."), v]); else if (v && typeof v === "object") walk(v, [...path, k]); } };
+ for (const top of ["ed","enh","prem","mat","disc"]) if (p[top]) walk(p[top], [top]);
+ return out;
+}
+const CARD = P.map(p => rateFields(p)); // the printed card, to go back to
+function applyRates(changes = {}){
+ P.forEach((p, i) => { const set = (path, v) => { const keys = path.split("."), last = keys.pop(); keys.reduce((o, k) => o[k], p)[last] = v; };
+  for (const [path, v] of CARD[i]) { const c = changes[p.name + "|" + path]; set(path, Number.isFinite(c) && c >= 0 && c <= 1e6 ? c : v); } });
+}
+const RATE_WORDS = { ed:"", ov:"", w:"per word", c:"per word, business categories", min:"minimum words", cd:"boxed ad rate", cdClr:"boxed ad rate, colour", appt:"recruitment display rate", cc:"per column-cm",
+ base:"starting price", extra:"each extra", price:"package price", pct:"% extra", flat:"flat charge", da:"display", pg:"page", prem:"page premium %", enh:"extras", mat:"matrimonial", disc:"discount", line:"line rate", wp:"word package", pkg:"package", cdPkg:"minimum size",
+ bg:"yellow background", web:"website / email", bold:"bold text", tick:"tick mark", front:"front page", last:"last page", third:"third page" };
+function rateName(path){
+ const k = path.split(".");
+ return k.map((x, i) => /^\d+$/.test(x) ? (k[i-1] === "da" || k[i-2] === "pg" ? ["black and white","colour"][+x] : "") : RATE_WORDS[x] ?? x).filter(Boolean).join(" · ");
+}
 
 const inr = n => { const v = Math.round(n * 100) / 100; return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 const wordCount = t => (t.match(/\S+/g)||[]).filter(w => /[\p{L}\p{N}]/u.test(w)).length; // a lone "/" or "-" isn't a word
@@ -381,4 +404,4 @@ console.assert(quote({paper:"Times of India",city:"Mumbai",cat:"Property",type:"
 console.assert(Math.round(quote({paper:"Gujarat Samachar",city:"Ahmedabad",cat:"Business",type:"da",w:3.9,h:10,dates:[1]}).sub)===27600, "GS 10 col-cm × ₹2760");
 console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",dates:[1]})===null, "no card = on request");
 
-if (typeof module!=="undefined") module.exports = {sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+if (typeof module!=="undefined") module.exports = {rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

@@ -1,22 +1,34 @@
 // Admin dashboard: sign-in page (user "admin", password ADMIN_PASSWORD), then a signed session cookie. Use only over HTTPS when hosted.
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const { releaseOrder, gstSplit, waLink, link, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
+const { releaseOrder, sendRelease, gstSplit, waLink, link, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
+const ops = require("./ops.js");
+const { P, rateFields, rateName, applyRates } = require("./site/pricing.js");
 
 // which status the desk may move a booking to; money-related moves go through "pay" and "REFUNDED"
 const NEXT = { QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
-const METHODS = ["Cash", "Bank/NEFT/RTGS", "Cheque/DD", "UPI (offline)"];
+const METHODS = ["Cash", "Bank/NEFT/RTGS", "Cheque/DD", "UPI (offline)", ops.CREDIT];
+const SENDABLE = ["APPROVED", "PUBLISHED"];
 const fails = new Map(); // ponytail: in-memory lockout; resets on restart
 
 /* ---------- sign in ---------- */
 const COOKIE = "a2r_admin", HOURS = 8;
 const digest = s => crypto.createHash("sha256").update(String(s)).digest();
 const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b));
-// "expiry.signature": nothing to store, and changing the password signs everyone out
-const sign = (expiry, secret, pass) => crypto.createHmac("sha256", secret + "\0" + pass).update("admin-session:" + expiry).digest("hex");
-const session = (secret, pass, now = Date.now()) => { const expiry = now + HOURS * 3600e3; return expiry + "." + sign(expiry, secret, pass); };
-function validSession(value, secret, pass, now = Date.now()) {
-  const [expiry, sig] = String(value || "").split(".");
-  return pass.length >= 10 && +expiry > now && !!sig && same(sig, sign(+expiry, secret, pass));
+// "expiry~user~signature": nothing to store, and changing that person's password signs them out
+const sign = (expiry, user, secret, credential) => crypto.createHmac("sha256", secret + "\0" + credential).update("admin-session:" + expiry + ":" + user).digest("hex");
+const session = (secret, user, credential, now = Date.now()) => { const expiry = now + HOURS * 3600e3; return [expiry, user, sign(expiry, user, secret, credential)].join("~"); };
+const sessionUser = value => String(value || "").split("~")[1] || "";
+function validSession(value, secret, credential, now = Date.now()) {
+  const [expiry, user, sig] = String(value || "").split("~");
+  return !!credential && credential.length >= 10 && +expiry > now && !!sig && same(sig, sign(+expiry, user, secret, credential));
+}
+const staffList = async store => (await store.getSetting("staff")) || [];
+// who is signed in: the owner ("admin", password in the server settings) or an active staff account
+async function whoIs(req, ctx) {
+  const value = readCookie(req), user = sessionUser(value); if (!user) return null;
+  if (user === "admin") return validSession(value, ctx.secret, process.env.ADMIN_PASSWORD || "") ? { user, name: "Owner", owner: true } : null;
+  const u = (await staffList(ctx.store)).find(x => x.user === user && x.active);
+  return u && validSession(value, ctx.secret, u.hash) ? { user, name: u.name, owner: false } : null;
 }
 const readCookie = req => (req.headers.cookie || "").split(/;\s*/).find(c => c.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
 // Secure when the visitor arrived over HTTPS (the proxy says so); plain http only happens on your own computer
@@ -28,38 +40,73 @@ async function login(req, res, ctx, safe) {
   if (pass.length < 10) return reply(503, { error: "Admin sign-in is off. Set a password of 10 characters or more on the server." });
   if (recent && f.n >= 10) return reply(429, { error: "Too many wrong passwords. Wait 15 minutes." });
   const raw = await ctx.body(req, 2000); let given = {}; try { given = JSON.parse(raw || "{}") || {}; } catch {}
-  // both are always compared, so the reply doesn't reveal which one was wrong
-  const user = same(String(given.username || "").trim().toLowerCase(), "admin"), word = same(String(given.password || ""), pass);
-  if (!(user && word)) { fails.set(ip, { n: (recent ? f.n : 0) + 1, at: Date.now() }); return reply(401, { error: "Wrong user name or password." }); }
+  // the same reply for a wrong name and a wrong password, so neither is revealed
+  const name = String(given.username || "").trim().toLowerCase(), word = String(given.password || "").slice(0, 200);
+  let credential = null;
+  if (name === "admin") { if (same(word, pass)) credential = pass; }
+  else { const u = (await staffList(ctx.store)).find(x => x.user === name);
+    // an unknown name costs the same time as a wrong password
+    const match = ops.passwordMatches(word, u || { salt: "0", hash: "0".repeat(64) }); if (u?.active && match) credential = u.hash; }
+  if (!credential) { fails.set(ip, { n: (recent ? f.n : 0) + 1, at: Date.now() }); return reply(401, { error: "Wrong user name or password." }); }
   fails.delete(ip);
-  return reply(200, { ok: true }, { "set-cookie": setCookie(req, session(ctx.secret, pass), HOURS * 3600) });
+  return reply(200, { ok: true }, { "set-cookie": setCookie(req, session(ctx.secret, name, credential), HOURS * 3600) });
 }
 
 // spreadsheet apps run cells that start with = + - @ as formulas
 const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-function csv(list) {
-  const head = ["Booking ID", "Invoice no", "Status", "Booked on", "Paid on", "Name", "Mobile", "Email", "GSTIN", "Category", "Editions", "Publish dates", "Taxable", "CGST", "SGST", "IGST", "Total", "Method", "Payment reference", "Ad text"];
+function csv(list, owner = false) {
+  const head = ["Booking ID", "Invoice no", "Status", "Booked on", "Paid on", "Name", "Mobile", "Email", "GSTIN", "Category", "Editions", "Publish dates", "Taxable", "CGST", "SGST", "IGST", "Total", "Method", "Payment reference", "Ad text", ...(owner ? ["Publisher cost", "Margin before GST"] : [])];
   const rows = list.map(b => { const g = gstSplit(b.amount_paise, b.gstin), r = n => (n / 100).toFixed(2);
     return [b.id, b.invoice_no, b.status, b.created_at, b.paid_at, b.name, b.phone, b.email, b.gstin, [b.cat, b.sub, b.child].filter(Boolean).join(" > "), b.items.map(i => `${i.paper} (${i.city})`).join("; "), b.dates.join("; "),
-      r(g.taxable), r(g.cgst), r(g.sgst), r(g.igst), r(b.amount_paise), b.payment_method || (b.paid_at ? "Razorpay" : ""), b.razorpay_payment_id, b.text]; });
-  return "﻿" + [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n"); // BOM so Excel reads Gujarati
+      r(g.taxable), r(g.cgst), r(g.sgst), r(g.igst), r(b.amount_paise), b.payment_method || (b.paid_at ? "Razorpay" : ""), b.razorpay_payment_id, b.text,
+      ...(owner ? [b.cost_paise == null ? "" : r(b.cost_paise), b.cost_paise == null || !b.paid_at ? "" : r(g.taxable - b.cost_paise)] : [])]; });
+  return table([head, ...rows]);
 }
+const table = rows => "﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n"); // BOM so Excel reads Gujarati
 
 async function admin(req, res, url, ctx) {
   const { store, send, secret, deliver, paid, uploads, KEY_RE, remoteUrl } = ctx;
   const safe = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
   const list = async () => (await store.all()).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const p = url.pathname, json = /^application\/json/.test(req.headers["content-type"] || "");
-  const signedIn = validSession(readCookie(req), secret, process.env.ADMIN_PASSWORD || "");
+  const me = await whoIs(req, ctx), signedIn = !!me;
   if (req.method === "GET" && p === "/admin") { res.writeHead(200, { ...safe, "content-type": "text/html; charset=utf-8" }); return res.end(fs.readFileSync(path.join(__dirname, signedIn ? "admin.html" : "admin-login.html"))); }
   if (req.method === "POST" && p === "/api/admin/login" && json) return login(req, res, ctx, safe);
   if (req.method === "POST" && p === "/api/admin/logout" && json) { res.writeHead(200, { ...safe, "content-type": "application/json", "set-cookie": setCookie(req, "", 0) }); return res.end('{"ok":true}'); }
   if (!signedIn) return send(res, 401, { error: "Please sign in again." });
-  if (req.method === "GET" && p === "/api/admin/bookings")
-    return send(res, 200, { next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(),
-      bookings: (await list()).map(b => ({ ...b, gst: gstSplit(b.amount_paise, b.gstin), ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}), ...(["PAID", "APPROVED", "PUBLISHED"].includes(b.status) ? { release: releaseOrder(b) } : {}),
+  const settings = async key => (await store.getSetting(key)) || (key === "staff" || key === "agencies" ? [] : {});
+  const page = (type, name, content) => { res.writeHead(200, { ...safe, "content-type": type, ...(name ? { "content-disposition": `attachment; filename="${name}"` } : {}) }); res.end(content); };
+  const ownerOnly = ["/api/admin/settings", "/api/admin/rates", "/api/admin/papers", "/api/admin/staff", "/api/admin/agency", "/api/admin/agency-payment", "/api/admin/statement", "/api/admin/gst", "/api/admin/cost"];
+  if (ownerOnly.includes(p) && !me.owner) return send(res, 403, { error: "Only the owner can do this." });
+  if (req.method === "GET" && p === "/api/admin/bookings") {
+    const all = await list(), papers = await settings("papers"), agencies = await settings("agencies");
+    return send(res, 200, { next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(), me, today: ops.istDay(), alerts: ops.alerts(all, papers),
+      publishers: Object.fromEntries(P.map(x => [x.name, ops.paperSettings(papers, x.name).email])),
+      agencies: agencies.map(a => ({ id: a.id, name: a.name, phone: a.phone, discount: a.discount, limit: a.limit, outstanding: ops.outstanding(all, a) })),
+      bookings: all.map(({ cost_paise, ...b }) => ({ ...b, ...(me.owner && cost_paise != null ? { cost_paise } : {}), gst: gstSplit(b.amount_paise, b.gstin), card_paise: ops.cardPrice(b),
+        ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}), ...(["PAID", "APPROVED", "PUBLISHED"].includes(b.status) ? { release: releaseOrder(b) } : {}),
         clippings: (b.clippings || []).map((c, n) => ({ ...c, url: clipPath(b, n, secret), wa_url: waClip(b, n, secret) })) })) });
-  if (req.method === "GET" && p === "/api/admin/export.csv") { res.writeHead(200, { ...safe, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="bookings.csv"' }); return res.end(csv(await list())); }
+  }
+  if (req.method === "GET" && p === "/api/admin/export.csv") return page("text/csv; charset=utf-8", "bookings.csv", csv(await list(), me.owner));
+  if (req.method === "GET" && p === "/api/admin/settings") {
+    const all = await list(), changes = await settings("rates"), papers = await settings("papers");
+    return send(res, 200, { staff: ops.publicStaff(await settings("staff")), agencies: (await settings("agencies")).map(a => ({ ...a, outstanding: ops.outstanding(all, a) })),
+      papers: P.map(x => ({ name: x.name, from: x.from, ...ops.paperSettings(papers, x.name),
+        rates: rateFields(x).map(([path, value]) => ({ key: x.name + "|" + path, label: rateName(path), value, changed: Object.hasOwn(changes, x.name + "|" + path) })) })) });
+  }
+  if (req.method === "GET" && p === "/api/admin/gst") {
+    let report; try { report = ops.gstReport(await list(), url.searchParams.get("month") || ""); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+    if (url.searchParams.get("format") !== "csv") return send(res, 200, report);
+    const r = n => (n / 100).toFixed(2), line = x => [r(x.taxable), r(x.cgst), r(x.sgst), r(x.igst), r(x.total)];
+    return page("text/csv; charset=utf-8", `gst-${report.month}.csv`, table([["Invoice no", "Date", "Booking ID", "Customer", "GSTIN", "Type", "Refunded", "Taxable", "CGST", "SGST", "IGST", "Total"],
+      ...report.rows.map(x => [x.invoice, x.date, x.id, x.name, x.gstin, x.kind, x.refunded ? "Yes" : "", ...line(x)]),
+      ["", "", "", "Totals without refunds", "", "", "", ...line(report.totals)]]));
+  }
+  if (req.method === "GET" && p === "/api/admin/statement") {
+    const agency = (await settings("agencies")).find(a => a.id === url.searchParams.get("agency")), month = url.searchParams.get("month") || "";
+    if (!agency || !/^\d{4}-\d{2}$/.test(month)) return send(res, 404, { error: "Choose an agency and a month." });
+    return page("text/html; charset=utf-8", null, statementHTML(agency, ops.statement(await list(), agency, month)));
+  }
   if (req.method === "GET" && p === "/api/admin/file") {
     const key = url.searchParams.get("key") || ""; if (!KEY_RE.test(key)) return send(res, 404, { error: "Not found" });
     if (remoteUrl) { const to = await remoteUrl(key); if (!to) return send(res, 404, { error: "File not found" }); res.writeHead(302, { ...safe, location: to }); return res.end(); }
@@ -68,11 +115,33 @@ async function admin(req, res, url, ctx) {
   }
   // a JSON content type can't be sent cross-site without permission, so other websites can't trigger changes
   if (req.method !== "POST" || !json) return send(res, 404, { error: "Not found" });
-  const raw = await ctx.body(req, 1e4); if (raw === null) return send(res, 413, { error: "Too large" });
-  const body = JSON.parse(raw || "{}"), b = await store.get(String(body.id));
-  if (!b) return send(res, 404, { error: "Booking not found." });
+  const raw = await ctx.body(req, 1e5); if (raw === null) return send(res, 413, { error: "Too large" });
+  let body; try { body = JSON.parse(raw || "{}") || {}; } catch { return send(res, 400, { error: "That request could not be read." }); }
   const bad = error => send(res, 400, { error });
-  const entry = (action, status) => ({ at: new Date().toISOString(), action, status });
+  try {
+  /* settings (owner) */
+  if (p === "/api/admin/rates") {
+    const changes = { ...(await settings("rates")) }, known = new Set(P.flatMap(x => rateFields(x).map(([path]) => x.name + "|" + path)));
+    for (const [key, value] of Object.entries(body.changes || {})) {
+      if (!known.has(key)) return bad("That rate is not on the card.");
+      if (value === null) delete changes[key];
+      else if (typeof value === "number" && value >= 0 && value <= 1e6) changes[key] = value; else return bad("Rates must be numbers from 0 to 10,00,000.");
+    }
+    await store.putSetting("rates", changes); applyRates(changes); ctx.rates.changes = changes;
+    return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/papers") { await store.putSetting("papers", ops.checkPapers(body.papers)); return send(res, 200, { ok: true }); }
+  if (p === "/api/admin/staff") { await store.putSetting("staff", ops.changeStaff(await settings("staff"), body)); return send(res, 200, { ok: true }); }
+  if (p === "/api/admin/agency") { await store.putSetting("agencies", ops.changeAgency(await settings("agencies"), body)); return send(res, 200, { ok: true }); }
+  if (p === "/api/admin/agency-payment") {
+    const agencies = await settings("agencies"), agency = agencies.find(a => a.id === body.id), paise = Math.round(Number(body.amount) * 100), reference = String(body.reference || "").trim().slice(0, 80);
+    if (!agency || !(paise >= 100) || !reference) return bad("Enter the amount received and its reference.");
+    agency.payments.push({ at: new Date().toISOString(), paise, reference });
+    await store.putSetting("agencies", agencies); return send(res, 200, { ok: true });
+  }
+  const b = await store.get(String(body.id));
+  if (!b) return send(res, 404, { error: "Booking not found." });
+  const entry = (action, status) => ({ at: new Date().toISOString(), action, status, by: me.user });
   // applies a change to the newest copy of the booking and notes it in the history
   const apply = (action, change) => store.modify(b.id, x => { change(x); x.history = [...(x.history || []), entry(action, x.status)]; });
   if (p === "/api/admin/status") {
@@ -82,7 +151,49 @@ async function admin(req, res, url, ctx) {
     const amount = Math.round(+body.amount * 100), ref = String(body.reference || "").trim().slice(0, 80);
     if (b.paid_at || !["CREATED", "QUOTE"].includes(b.status)) return bad("This booking can't take a payment.");
     if (!(amount >= 100) || !METHODS.includes(body.method) || !ref) return bad("Enter the amount, method and reference.");
+    if (body.method === ops.CREDIT) {
+      const agency = (await settings("agencies")).find(a => a.id === b.agency);
+      if (!agency) return bad("Link this booking to an agency account first.");
+      const owed = ops.outstanding(await list(), agency);
+      if (owed + amount > agency.limit * 100) return bad(`Over the credit limit. ${agency.name} owes ₹${(owed / 100).toFixed(2)} of ₹${agency.limit}.`);
+    }
     await paid(b.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
+    await apply("payment", () => {});
+  } else if (p === "/api/admin/edit") {
+    const changed = ops.editBooking(b, body);
+    await apply("edit", x => {
+      x.edits = [...(x.edits || []), { at: new Date().toISOString(), by: me.user, was: Object.fromEntries(Object.keys(changed).map(k => [k, x[k] ?? ""])) }];
+      Object.assign(x, changed);
+      if (changed.text !== undefined) for (const r of x.releases || []) r.stale = true; // the paper has the old wording
+    });
+    const resend = (b.releases || []).length && (changed.text !== undefined || changed.dates);
+    return send(res, 200, { ok: true, message: resend ? "Saved. The publisher has the earlier version: send the release order again." : "Saved." });
+  } else if (p === "/api/admin/release") {
+    if (!SENDABLE.includes(b.status)) return bad("Approve the ad before releasing it.");
+    const item = b.items[body.n]; if (!Number.isInteger(body.n) || !item) return bad("Choose an edition.");
+    let to = "";
+    if (body.how === "email") {
+      to = ops.paperSettings(await settings("papers"), item.paper).email;
+      if (!emailOn()) return bad("Email isn't set up. Copy the order into your own email, then mark it as sent.");
+      if (!to) return bad(`Add ${item.paper}'s email address under Publishers.`);
+      const attachments = [];
+      for (const [key, name] of [[b.fileKey, b.file], [b.docKey, b.doc]]) if (KEY_RE.test(key || "")) {
+        const filename = String(name || key.split("/").pop()).replace(/[^\p{L}\p{N}. _-]/gu, "_");
+        if (remoteUrl) { const path_ = await remoteUrl(key); if (!path_) return bad(`${filename} is missing from storage.`); attachments.push({ filename, path: path_ }); }
+        else { const file = path.join(uploads, key.slice(8)); if (!fs.existsSync(file)) return bad(`${filename} is missing.`); attachments.push({ filename, content: fs.readFileSync(file).toString("base64") }); }
+      }
+      try { await sendRelease(b, item, to, attachments); } catch (e) { console.error("release:", b.id, e.message); return send(res, 502, { error: "The email didn't go. Try again, or copy the order into your own email." }); }
+    } else if (body.how !== "manual") return bad("Unknown way of sending.");
+    await apply("release", x => { x.releases = [...(x.releases || []), { paper: item.paper, city: item.city, dates: x.dates, at: new Date().toISOString(), by: me.user, how: body.how, ...(to ? { to } : {}) }]; });
+  } else if (p === "/api/admin/cost") {
+    const paise = body.cost === "" || body.cost == null ? null : Math.round(Number(body.cost) * 100);
+    if (paise !== null && !(paise >= 0 && paise <= 1e10)) return bad("Enter the publisher's charge in rupees, before GST.");
+    await apply("cost", x => { if (paise === null) delete x.cost_paise; else x.cost_paise = paise; });
+  } else if (p === "/api/admin/link-agency") {
+    if (b.paid_at && b.payment_method === ops.CREDIT) return bad("This booking is already billed to an agency.");
+    const id = String(body.agency || "");
+    if (id && !(await settings("agencies")).some(a => a.id === id)) return bad("Agency not found.");
+    await apply("agency", x => { x.agency = id; });
   } else if (p === "/api/admin/clipping" || p === "/api/admin/clipping/resend") {
     if (!["APPROVED", "PUBLISHED"].includes(b.status)) return bad("Approve the ad before adding its clipping.");
     let n = body.n, current = b;
@@ -102,6 +213,20 @@ async function admin(req, res, url, ctx) {
     return send(res, 200, { ok: true, notify: await deliver(b.id) });
   } else return send(res, 404, { error: "Not found" });
   return send(res, 200, { ok: true });
+  } catch (e) { if (!e.status) throw e; return send(res, e.status, { error: e.message }); }
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function statementHTML(agency, s) {
+  const r = n => "₹" + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 }), cell = "padding:6px 8px;border-bottom:1px solid #d6d3d1;text-align:left", right = cell + ";text-align:right";
+  const rows = (list, f) => list.map(x => `<tr>${f(x).map((v, i, all) => `<td style="${i === all.length - 1 ? right : cell}">${esc(v)}</td>`).join("")}</tr>`).join("") || `<tr><td style="${cell}" colspan="5">None</td></tr>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Statement ${esc(s.month)} · ${esc(agency.name)}</title>
+<body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:720px;margin:32px auto;padding:0 16px;overflow-wrap:anywhere">
+<h1 style="margin:0;font-size:22px">${esc(process.env.SELLER_NAME || "ad2release")}</h1><p style="margin:4px 0;color:#57534e">${esc(process.env.SELLER_ADDRESS || "")}${process.env.SELLER_GSTIN ? "<br>GSTIN: " + esc(process.env.SELLER_GSTIN) : ""}</p>
+<h2 style="font-size:18px">Account statement, ${esc(s.month)} (not a tax invoice)</h2><p><b>${esc(agency.name)}</b><br>${esc(agency.phone)}${agency.gstin ? " · GSTIN " + esc(agency.gstin) : ""}</p>
+<h3>Ads billed</h3><table style="width:100%;border-collapse:collapse">${rows(s.lines, l => [l.date, l.invoice, l.id, l.client, r(l.paise)])}</table>
+<h3>Payments received</h3><table style="width:100%;border-collapse:collapse">${rows(s.payments, x => [x.at.slice(0, 10), x.reference, r(x.paise)])}</table>
+<p>Billed this month: <b>${r(s.billed)}</b><br>Received this month: <b>${r(s.paid)}</b><br>Total outstanding today: <b>${r(s.outstanding)}</b></p></body></html>`;
 }
 
 module.exports = { admin, csv, NEXT, session, validSession };

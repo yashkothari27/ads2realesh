@@ -40,16 +40,16 @@ function invoiceHTML(b) {
 <p><b>${esc(b.cat)}</b>${b.sub ? " › " + esc(b.sub) : ""}${b.child ? " › " + esc(b.child) : ""}<br>
 Editions: ${b.items.map(i => esc(i.paper) + ", " + esc(i.city)).join("; ")}<br>Publish dates: ${b.dates.map(esc).join(", ")}</p>
 ${b.text ? `<p style="border:1px solid #e7e5e4;padding:12px;white-space:pre-wrap">${esc(b.text)}</p>` : ""}
-<table style="width:100%;border-collapse:collapse">${row("Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row("<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
-<p style="color:#57534e">Paid by ${esc(b.payment_method || "Razorpay")} · Reference ${esc(b.razorpay_payment_id)}</p>
+<table style="width:100%;border-collapse:collapse">${row("Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row(b.payment_method === "Agency credit" ? "<b>Total due</b>" : "<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
+<p style="color:#57534e">${b.payment_method === "Agency credit" ? "Billed to the agency account. Payment is due as agreed." : "Paid by " + esc(b.payment_method || "Razorpay")} · Reference ${esc(b.razorpay_payment_id)}</p>
 </body></html>`;
 }
 
 // the order the desk emails to a publisher: one table for each newspaper edition
 // ponytail: the rate shown is today's rate card; store it on the booking if cards start changing between booking and release
 const insertionDate = d => { const t = new Date(d + "T00:00:00Z"), f = o => t.toLocaleDateString("en-GB", { timeZone: "UTC", ...o }); return `${f({ weekday: "short" })}, ${f({ day: "2-digit" })}-${f({ month: "short" })}`; };
-function releaseOrder(b) {
-  const orders = b.items.map(({ paper, city }) => {
+function releaseOrder(b, items = b.items) {
+  const orders = items.map(({ paper, city }) => {
     const q = quote({ ...b, paper, city, dates: [1] });
     const size = b.type === "ct" ? "" : `${b.w} × ${b.h} cm${b.color ? ", colour" : ""}`;
     const rows = [["Order No.", b.id], ["Client Name", b.name], ["Publication", paper], ["Edition", city], ["Category", [b.cat, b.sub, b.child].filter(Boolean).join(" › ")],
@@ -70,6 +70,13 @@ function releaseOrder(b) {
 async function post(url, headers, body) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
+// the release order for one edition, with the customer's files, to that publisher
+async function sendRelease(b, item, to, attachments) {
+  const name = (env.SELLER_NAME || "ad2release").split(" (")[0];
+  await post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [to], ...(env.SELLER_EMAIL ? { reply_to: env.SELLER_EMAIL, cc: [env.SELLER_EMAIL] } : {}),
+    subject: `${name} - ADS - Order ${b.id} - ${item.paper}, ${item.city}`, html: releaseOrder(b, [item]).html, ...(attachments.length ? { attachments } : {}) });
 }
 
 // returns what happened on each channel; never throws, so a mail outage can't break a payment or an upload
@@ -101,4 +108,4 @@ const waClip = (b, n, secret) => `https://wa.me/91${b.phone}?text=${encodeURICom
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { releaseOrder, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

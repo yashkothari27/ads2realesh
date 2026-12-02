@@ -44,6 +44,16 @@ Open `/admin` and sign in as `admin` with the password set in `ADMIN_PASSWORD` (
 details, files and GST split; changes status (to review → ready to publish → published), records cash or bank payments
 and downloads CSV. Serve it over HTTPS only.
 
+### Desk tools (`ops.js`)
+- **Due today:** release orders not yet sent (per newspaper cutoff, set under Publishers) and published dates without a clipping.
+- **Release orders:** email one edition to its publisher with the artwork (needs email), or copy it and mark it as sent.
+- **Rates:** the owner changes numbers on the rate card; the server and the website use them at once.
+- **Staff:** the owner (`admin`) adds accounts. Staff can't see charges or margins, change settings or download the GST report.
+- **Agencies (beta):** agreed discount, credit limit, payments and a monthly statement.
+
+Settings live in the `settings` table (run `supabase.sql` again on an existing project) or `data/settings.json`.
+Gujarati search pages (`site/gu/`) are written in `build.js`.
+
 ## Invoices by email and WhatsApp
 Each paid booking gets a numbered invoice at a private link. Set these to send it automatically:
 - `PUBLIC_URL`, `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_PHONE`, `SELLER_EMAIL`, `SELLER_GSTIN` (without a GSTIN it is a payment receipt)

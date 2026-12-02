@@ -177,7 +177,8 @@ let S, step = 0, viewMonth;
 function fresh(pre={}){ return Object.assign({type:"ct",cat:"",items:[],dates:[],text:"",enh:[],w:4,h:5,color:false,page:"inside",file:"",doc:"",fileKey:"",docKey:"",sub:"",child:"",kb:"en",name:"",phone:"",email:"",gstin:"",terms:false,id:"",_lang:"",_cityF:"",_open:""}, pre); }
 const minDate = ()=>{const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+CUTOFF_DAYS+(new Date().getHours()>=17?1:0)); return d;};
 const iso = d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const fmt = s=>new Date(s+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",weekday:"short"});
+const LOCALE = (()=>{ let l = document.documentElement.dataset.pageLang; try { l = l || new URLSearchParams(location.search).get("lang") || localStorage.getItem("a2r_lang"); } catch {} return l==="gu" ? "gu-IN" : l==="hi" ? "hi-IN" : "en-IN"; })();
+const fmt = s=>new Date(s+"T00:00").toLocaleDateString(LOCALE,{day:"numeric",month:"short",weekday:"short"});
 const key = it=>it.paper+"|"+it.city;
 const saveDraft = ()=>{ if(step<5) store.set("a2r_draft",{S:{...S,file:""},step}); };
 
@@ -279,6 +280,7 @@ function stepHTML(){
   <label class="f">Enhancements</label><div class="checks">${ENH.map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
   return `<h3>Size and artwork</h3>
+  <div class="mockwrap"><p class="sm"><b>Rough preview</b> <span class="beta">Beta</span> <span class="muted">The newspaper's fonts and layout will differ.</span></p><div id="mock"></div></div>
   <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}">`,"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="2" max="52" step="1" value="${S.h}">`)}</div>
   <div class="row2">${S.type==="da"?F("page","Page",`<select id="page">${Object.entries(PAGES).map(([k,v])=>`<option value="${k}" ${S.page===k?"selected":""}>${v}</option>`).join("")}</select>`,"Front +100%, last +50%, third +25% on most papers"):"<div></div>"}<div class="checks" style="align-self:center"><label><input type="checkbox" id="color" ${S.color?"checked":""}> Colour ad</label></div></div>
   ${F("file","Artwork (JPG, PNG or PDF, up to 10 MB)",`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="fn">${S.file?esc(S.file):"Click to upload your artwork"}</span><input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="sr"></label>`)}
@@ -288,7 +290,7 @@ function stepHTML(){
   for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); cells+=`<button data-date="${k}" ${dt<md?"disabled":""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}">${d}</button>`;}
   const canPrev = m > new Date(md.getFullYear(),md.getMonth(),1);
   return `<h3>Pick publishing dates</h3><p class="muted sm">Book by 5 pm to run in tomorrow's paper. Earliest date now: ${fmt(iso(md))}. Every date you pick runs in all ${S.items.length} selected edition${S.items.length>1?"s":""}.</p>
-  <div class="calhd"><button class="btn sm" data-mon="-1" ${canPrev?"":"disabled"} aria-label="Previous month"><svg class="i"><use href="#i-chevl"/></svg></button><strong>${m.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</strong><button class="btn sm" data-mon="1" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button></div>
+  <div class="calhd"><button class="btn sm" data-mon="-1" ${canPrev?"":"disabled"} aria-label="Previous month"><svg class="i"><use href="#i-chevl"/></svg></button><strong>${m.toLocaleDateString(LOCALE,{month:"long",year:"numeric"})}</strong><button class="btn sm" data-mon="1" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button></div>
   <div class="cal">${cells}</div><p class="err" id="e-dates"></p>
   ${S.dates.length?`<p class="sm"><b>Selected:</b> ${[...S.dates].sort().map(fmt).join(", ")}</p>`:""}`; }
  case 4: { const q=quoteAll(S); return `<h3>Review and pay</h3>
@@ -418,7 +420,7 @@ const api = async (url, body) => { const r = await fetch(url,{method:"POST",head
 const loadScript = src => new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("Couldn't load the payment page. Check your connection.")); document.head.append(s); });
 async function pay(){
  if (location.protocol==="file:"){ await new Promise(r=>setTimeout(r,1800)); return localDemo(); } // opened without server.js
- const body = {...S, _lang:undefined, _cityF:undefined, _open:undefined, _paperQ:undefined, _order:undefined, invoiceUrl:undefined};
+ const body = {...S, _lang:undefined, _cityF:undefined, _open:undefined, _paperQ:undefined, _order:undefined, _art:undefined, invoiceUrl:undefined};
  const key = JSON.stringify(body), kept = S._order?.key===key && Date.now()-S._order.at < 30*60e3; // same ad, same details, within half an hour
  const o = kept ? S._order.o : await api("/api/order", body);
  if (o.order_id) { S._order = {key, o, at: kept ? S._order.at : Date.now()}; store.set("a2r_draft",{S:{...S,file:""},step:4}); }
@@ -446,6 +448,20 @@ function finishBooking(id){
  { const all=store.get("a2r_bookings",{}), q=quoteAll(S); all[id]={items:S.items,dates:S.dates,total:q.total,status:S.quote?"QUOTE":"PAID",email:S.email}; store.set("a2r_bookings",all); }
  step=6; render(); history.replaceState(null,"","#book/confirmed");
 }
+
+/* ---------- rough preview of a boxed or display ad, in proportion (beta) ---------- */
+function drawMock(){
+ const el=$("#mock"); if(!el) return;
+ const w=Math.min(33,Math.max(2,+S.w||2)), h=Math.min(52,Math.max(2,+S.h||2)), px=Math.min(280/w, 340/h, 40);
+ const box=document.createElement("div"); box.className="adbox"+(S.color?"":" bw"); box.style.width=w*px+"px"; box.style.height=h*px+"px";
+ if (S._art) { const img=new Image(); img.alt="Your artwork"; img.src=S._art; img.onerror=()=>{ S._art=""; drawMock(); }; box.append(img); }
+ else { const p=document.createElement("p"); p.textContent=S.text || "Your words or artwork appear here."; box.append(p); }
+ const cap=document.createElement("p"); cap.className="sm muted"; cap.textContent=`${w} × ${h} cm`; el.replaceChildren(box,cap);
+ const p=box.querySelector("p"); if(p){ let size=22; do { p.style.fontSize=size+"px"; size--; } while(size>6 && p.scrollHeight>box.clientHeight); }
+}
+new MutationObserver(()=>{ if($("#mock") && !$("#mock").firstChild) drawMock(); }).observe($("#stepBox"),{childList:true});
+$("#stepBox").addEventListener("input",e=>{ if(["w","h","text","color"].includes(e.target.id)) setTimeout(drawMock); });
+$("#stepBox").addEventListener("change",e=>{ if(e.target.id!=="file") return; const f=e.target.files[0]; if(S._art) URL.revokeObjectURL(S._art); S._art = f && /^image\//.test(f.type) ? URL.createObjectURL(f) : ""; drawMock(); },true);
 
 /* ---------- uploads: server signs a slot, the file goes straight to storage (Google Cloud Storage in production) ---------- */
 const UP_OK = ["application/pdf","image/jpeg","image/png"];
@@ -594,7 +610,8 @@ $("#wiz").addEventListener("cancel",e=>{ if(step===5) e.preventDefault(); });
 $("#next").onclick=()=>go(1); $("#back").onclick=()=>go(-1); $("#wzClose").onclick=()=>{ if(step!==5) closeWizard(); };
 
 function openWizardAt(pre={}){
- const it = pre.paper && pre.city ? [{paper:pre.paper,city:pre.city}] : [];
+ // editions that are no longer on the card are dropped
+ const it = pre.items ? pre.items.filter(i=>P.some(p=>p.name===i.paper && p.cities.includes(i.city))) : pre.paper && pre.city ? [{paper:pre.paper,city:pre.city}] : [];
  S = fresh({...pre, items:it, _open: pre.paper||""}); delete S.paper; delete S.city;
  viewMonth=minDate(); viewMonth.setDate(1); step = 0;
  render(); $("#wiz").showModal();
@@ -667,10 +684,15 @@ function showBookings(list,who){
   ${b.status==="CREATED"?`<p class="sm">Payment not received yet. Message us to pay for this booking.</p>`:""}
   <div class="bk-acts">${b.status==="CREATED"?`<a class="btn sm primary" href="${waAbout("Payment for booking",b.id)}">Help with payment</a>`:""}
    ${b.invoice_url?`<a class="btn sm primary" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Invoice</a>`:""} ${clipLinks(b)}
+   ${b.ad?`<button class="btn sm" type="button" data-again="${esc(b.id)}">Book again <span class="beta">Beta</span></button>`:""}
    <a class="btn sm" href="${waAbout("Change release date for",b.id)}">Change date</a>
    <a class="btn sm" href="${waAbout("Documents for booking",b.id)}">Send documents</a></div></article>`).join("")
   : `<div class="box" style="text-align:center"><h3>No bookings yet</h3><p class="muted">Your newspaper ads appear here after you book.</p><button class="btn primary" data-book>Book an ad</button></div>`;
  $("#siOut").scrollIntoView({behavior:"smooth",block:"start"});
+ // the same ad in the same papers; the customer picks new dates (files are asked for again)
+ $$("[data-again]",$("#siList")).forEach(btn=>btn.addEventListener("click",()=>{ const b=list.find(x=>x.id===btn.dataset.again);
+  openWizardAt({...b.ad, items:b.items, email:$("#siEmail").value.trim()});
+  step = !S.items.length ? 1 : S.type!=="ct" || REQUIRED_DOCS[S.cat] ? 2 : 3; render(); }));
 }
 if (document.getElementById("lookForm")){
  $("#lookForm").addEventListener("submit",async e=>{ e.preventDefault();
@@ -685,6 +707,9 @@ if (document.getElementById("lookForm")){
 }
 
 /* ---------- inner-page widgets ---------- */
+// these pages are built ahead of time; a rate changed in the admin panel is filled in here
+$$("[data-quote]").forEach(el=>{ const [paper,city,cat]=el.dataset.quote.split("|"), q=quote({paper,city,cat,type:"ct",text:"w ".repeat(25),enh:[],dates:[1]}); if(q) el.textContent=inr(q.sub); });
+$$("[data-rate-label]").forEach(el=>{ const [name,city,cat]=el.dataset.rateLabel.split("|"), p=P.find(x=>x.name===name); if(p) el.textContent=rateLabel(p,city,"ct",cat||""); });
 // city x category: sort table
 document.querySelector("[data-sort]") && document.addEventListener("click",e=>{
  const b=e.target.closest("[data-sort]"); if(!b) return;

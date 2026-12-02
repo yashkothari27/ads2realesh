@@ -5,6 +5,7 @@
 !admin-login.html
 !notify.js
 !store.js
+!ops.js
 !indictrans_server.py
 !site
 site/cdp-*

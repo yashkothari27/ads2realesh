@@ -25,7 +25,7 @@ button.main,button.main:hover{background:var(--accent);border-color:var(--accent
 button.danger{color:var(--red);border-color:var(--red)}button.danger:hover{background:var(--red-bg);border-color:var(--red)}
 .quiet{border-color:transparent;background:none}[hidden]{display:none!important}
 svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.queue,.totals{display:grid;gap:8px;margin-bottom:8px}.queue{grid-template-columns:repeat(3,minmax(0,1fr))}.totals{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.queue,.totals{display:grid;gap:8px;margin-bottom:8px}.queue{grid-template-columns:repeat(3,minmax(0,1fr))}.totals{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-width:0}.stat span{display:block;color:var(--muted);font-size:14px;line-height:1.35}.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 button.stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;border-color:var(--line)}button.stat b{font-size:28px;line-height:1.2;font-weight:700}
 button.stat span{display:flex;align-items:center;gap:8px;font-weight:500}button.stat span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
@@ -52,21 +52,34 @@ dl{display:grid;grid-template-columns:128px minmax(0,1fr);gap:8px 12px;margin:0}
 textarea{width:100%;display:block;margin-bottom:8px}
 summary.btn{list-style:none}summary.btn::-webkit-details-marker{display:none}.ro{margin:12px 0;padding:12px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:auto;overflow-wrap:anywhere}.ro table{max-width:100%}
 #msg{padding:12px 20px;border-top:1px solid var(--line);background:var(--green-bg);color:var(--green);font-weight:500}#msg.bad{background:var(--red-bg);color:var(--red)}#msg.busy{background:var(--raise);color:var(--ink)}#msg:empty{padding:0;border:0}
-@media(max-width:1000px){thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}table,tbody{display:block}
-tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id amt" "who st" "ad date";gap:4px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}tbody tr:last-child{border-bottom:0}
-td{display:block;padding:0;border:0}.c-id{grid-area:id}.c-amt{grid-area:amt;font-weight:700}.c-who{grid-area:who}.c-st{grid-area:st;text-align:right}.c-ad{grid-area:ad}.c-date{grid-area:date;text-align:right;align-self:end}.c-ed{display:none}td.empty{grid-column:1/-1}}
+@media(max-width:1000px){#v-bookings thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#v-bookings table,#v-bookings tbody{display:block}
+#v-bookings tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id amt" "who st" "ad date";gap:4px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}#v-bookings tbody tr:last-child{border-bottom:0}
+#v-bookings td{display:block;padding:0;border:0}#v-bookings .c-id{grid-area:id}#v-bookings .c-amt{grid-area:amt;font-weight:700}#v-bookings .c-who{grid-area:who}#v-bookings .c-st{grid-area:st;text-align:right}#v-bookings .c-ad{grid-area:ad}#v-bookings .c-date{grid-area:date;text-align:right;align-self:end}#v-bookings .c-ed{display:none}#v-bookings td.empty{grid-column:1/-1}}
 @media(max-width:600px){.totals{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:8px 12px}button.stat span::before{display:none}.bar>*{flex:1 1 140px}.bar #q,.bar select{flex-basis:100%;min-width:0}.bar label input{width:100%;min-width:0}.top{position:static}.top .btn,.top button{flex:1 0 auto;white-space:nowrap}.top svg{display:none}.brand{flex-basis:100%}.bar label{flex-direction:column;align-items:stretch;gap:2px}dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}.acts>button,.acts>.btn{flex:1 1 auto}.acts .end{margin-left:0}}
+.tabs{max-width:1280px;margin:0 auto;padding:0 16px 8px;display:flex;gap:4px;flex-wrap:wrap}.tabs button{border-color:transparent;background:none;min-height:40px}.tabs button[aria-current=page]{background:var(--card);border-color:var(--edge);font-weight:700}
+.beta{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:var(--violet-bg);color:var(--violet);font-size:12px;font-weight:700;line-height:1.6}
+.due{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px;margin-bottom:16px}.due section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}.due ul{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}.due li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.due li span{min-width:0;overflow-wrap:anywhere}
+.late{color:var(--red);font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}.panel>p{color:var(--muted);margin-bottom:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:10px 0;border-top:1px solid var(--line)}.row>strong{flex:1 1 160px;align-self:center}
+.rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:8px 16px;margin-bottom:12px}.rates label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.rates input{width:110px;flex:none}.rates input.changed{border-color:var(--violet);background:var(--violet-bg)}
+.nums th,.nums td{padding:8px 12px;text-align:right;white-space:nowrap}.nums th:first-child,.nums td:first-child{text-align:left}
+#note2{font-size:14px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <header class="top"><div><div class="brand"><h1>Bookings</h1><small id="channels"></small></div>
 <a class="btn" href="/api/admin/export.csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Download CSV</a>
 <button id="reload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg>Refresh</button>
-<button id="logout" class="quiet">Sign out</button></div></header>
+<button id="logout" class="quiet">Sign out</button></div><nav class="tabs" id="tabs" aria-label="Sections"></nav></header>
 <main class="page">
+<div id="v-bookings">
+<div class="due" id="due"></div>
 <section id="stats" aria-label="Summary"></section>
 <div class="bar" role="search"><input id="q" type="search" placeholder="Search name, mobile, email, booking ID, newspaper" aria-label="Search bookings">
 <select id="status" aria-label="Status"></select><label>From <input id="from" type="date"></label><label>To <input id="to" type="date"></label><button id="clear" class="quiet" hidden>Clear filters</button></div>
 <div class="wrap"><table><thead><tr><th>Booking</th><th>Customer</th><th>Category</th><th>Editions</th><th>First date</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody id="rows"><tr><td colspan="7" class="empty">Loading bookings...</td></tr></tbody></table></div>
+</div>
+<div id="v-other" hidden></div>
+<p id="note2" role="status"></p>
 </main>
 <dialog id="dlg" aria-labelledby="dtitle"><div class="dhead"><div id="dtitle"></div><button id="close" class="quiet" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="detail"></div><p id="msg" role="status"></p></dialog>
 <script>
@@ -99,7 +112,8 @@ function draw(){
   const tile = (k,v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
   const had = document.activeElement?.dataset?.filter;
   $("stats").innerHTML = `<div class="queue">${queue("To review","PAID")}${queue("Payment pending","CREATED")}${queue("Quotes","QUOTE")}</div>
-    <div class="totals">${tile("Bookings",list.length)}${tile("Customers",new Set(list.map(b=>b.phone)).size)}${tile("Collected",inr(sum(b=>b.amount_paise)))}${tile("GST in it",inr(sum(b=>b.gst.cgst+b.gst.sgst+b.gst.igst)))}</div>`;
+    <div class="totals">${tile("Bookings",list.length)}${tile("Customers",new Set(list.map(b=>b.phone)).size)}${tile("Collected",inr(sum(b=>b.amount_paise)))}${tile("GST in it",inr(sum(b=>b.gst.cgst+b.gst.sgst+b.gst.igst)))}${data.me.owner&&got.some(b=>b.cost_paise!=null)?tile(`Margin (${got.filter(b=>b.cost_paise!=null).length} with a charge)`,inr(got.reduce((n,b)=>n+(b.cost_paise!=null?b.gst.taxable-b.cost_paise:0),0))):""}</div>`;
+  drawDue();
   if(had) $("stats").querySelector(`[data-filter="${had}"]`).focus();
   const filtered = ["q","status","from","to"].some(id=>$(id).value);
   $("clear").hidden = !filtered;
@@ -114,13 +128,21 @@ function detail(){
   const file = (key,name) => key ? `<a href="/api/admin/file?key=${encodeURIComponent(key)}">${esc(name||"Download")}</a>` : "";
   const sent = c => { const n = b.notify?.[c]; return n ? `${esc(n.status)} · ${when(n.at)}${n.error?" · "+esc(n.error):""}` : ""; };
   const next = (data.next[b.status]||[]).filter(s=>s!=="PAID"||b.paid_at), publishing = ["APPROVED","PUBLISHED"].includes(b.status);
+  const owner = data.me.owner, agency = data.agencies.find(a=>a.id===b.agency);
+  const sentFor = it => (b.releases||[]).filter(r=>r.paper===it.paper&&r.city===it.city);
+  const canSend = ["APPROVED","PUBLISHED"].includes(b.status);
+  const sendRows = b.items.map((it,n)=>{ const r = sentFor(it).at(-1), to = data.publishers[it.paper];
+    return `<div class="row"><strong>${esc(it.paper)}, ${esc(it.city)}<br><small class="${r&&r.stale?"late":""}">${r?`${r.stale?"Changed since it was sent":"Sent"} ${when(r.at)} by ${esc(r.by)}${r.to?" to "+esc(r.to):" (marked by hand)"}`:"Not sent yet"}</small></strong>
+      ${canSend?`<button data-do="rel-email" data-n="${n}" ${data.email&&to?"":"disabled"} title="${data.email?(to?"Email to "+esc(to):"Add this paper's email under Publishers"):"Email is not set up"}">Email to publisher</button><button data-do="rel-manual" data-n="${n}">Mark as sent</button>`:""}</div>`; }).join("");
+  const editable = ["QUOTE","CREATED","PAID","APPROVED"].includes(b.status);
   const button = s => `<button data-status="${s}" class="${s==="APPROVED"||s==="PAID"?"main":s==="REJECTED"||s==="REFUNDED"?"danger":""}${s==="REFUNDED"?" end":""}">${ACT[s]||"Mark "+LABEL[s].toLowerCase()}</button>`;
   const pay = !b.paid_at&&["CREATED","QUOTE"].includes(b.status);
   $("dtitle").innerHTML = `<h2>${esc(b.id)}</h2><p>${badge(b.status)}<strong>${b.amount_paise?inr(b.amount_paise):"Amount to quote"}</strong></p>`;
   $("detail").innerHTML = `
    ${pay?`<section><h3>Record an offline payment</h3><div class="acts"><label class="field">Amount incl. GST (₹)<input id="amt" type="number" min="1" step="0.01" inputmode="decimal" value="${b.amount_paise?b.amount_paise/100:""}"></label><label class="field">Method<select id="method">${data.methods.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label><label class="field">Receipt / UTR no.<input id="ref"></label></div><div class="acts"><button class="main" data-do="pay">Record payment</button>${next.map(button).join("")}</div></section>`
      : next.length?`<section><h3>Next step</h3><div class="acts">${next.map(button).join("")}</div></section>`:""}
-   ${b.release?`<section><details id="ro"><summary class="btn">Release order</summary><div class="ro">${b.release.html}</div><div class="acts"><button class="main" data-do="copyrelease">Copy for email</button></div></details></section>`:""}
+   ${b.release?`<section><details id="ro"><summary class="btn">Release order</summary><div class="ro">${b.release.html}</div><div class="acts"><button class="main" data-do="copyrelease">Copy for email</button></div></details>
+     ${canSend?"":`<p><small>Approve the ad before sending it to the publisher.</small></p>`}${canSend&&!data.email?`<p><small>Email is not set up: copy the order into your own email, then mark it as sent.</small></p>`:""}${sendRows}</section>`:""}
    ${publishing||b.clippings.length?`<section><h3>Published clippings</h3>
      ${b.clippings.map((c,n)=>`<div class="acts"><span class="field">${nice(c.date)}<small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button></div>`).join("")}
      ${publishing?`<div class="acts"><label class="field">Publish date<select id="cdate">${b.dates.map(d=>`<option value="${esc(d)}">${nice(d)}</option>`).join("")}</select></label><label class="field">Clipping (PDF, JPG, PNG)<input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png"></label></div><div class="acts"><button class="${b.status==="APPROVED"?"main":""}" data-do="clip">Upload and send clipping</button></div>`:""}</section>`:""}
@@ -128,18 +150,79 @@ function detail(){
      ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"?row("Size",`${esc(b.w)} × ${esc(b.h)} cm${b.color?", colour":""}`):""}
      ${row("Editions",b.items.map(i=>esc(i.paper+", "+i.city)).join("<br>"))}${row("Publish dates",b.dates.map(nice).join("<br>"))}${row("Extras",esc((b.enh||[]).map(x=>EXTRA[x]||x).join(", ")))}
      ${row("Artwork",file(b.fileKey,b.file))}${row("Document",file(b.docKey,b.doc))}</dl></section>
+   ${editable?`<section><details><summary class="btn">Edit booking</summary><p style="margin:12px 0 8px"><small>The amount does not change. ${b.card_paise!=null&&b.amount_paise&&b.card_paise!==b.amount_paise?`Today's rate card gives ${inr(b.card_paise)} for this booking as saved.`:""}</small></p>
+     <label class="field">Ad text<textarea id="e-text" rows="4">${esc(b.text)}</textarea></label>
+     <div class="acts"><label class="field">Publish dates (year-month-day, separated by commas)<input id="e-dates" value="${esc(b.dates.join(", "))}"></label></div>
+     <div class="acts"><label class="field">Name<input id="e-name" value="${esc(b.name)}" ${b.paid_at?"disabled":""}></label><label class="field">GSTIN<input id="e-gstin" value="${esc(b.gstin)}" ${b.paid_at?"disabled":""}></label></div>
+     <div class="acts"><label class="field">Mobile<input id="e-phone" inputmode="numeric" maxlength="10" value="${esc(b.phone)}"></label><label class="field">Email<input id="e-email" type="email" value="${esc(b.email)}"></label></div>
+     <div class="acts"><button class="main" data-do="edit">Save changes</button></div></details>
+     ${(b.edits||[]).map(x=>`<p><small>Edited ${when(x.at)} by ${esc(x.by)}: ${esc(Object.keys(x.was).join(", "))}</small></p>`).join("")}</section>`:""}
+   ${data.agencies.length?`<section><h3>Agency account<span class="beta">Beta</span></h3><div class="acts"><label class="field">Booked by<select id="ag" ${b.payment_method==="Agency credit"&&b.paid_at?"disabled":""}><option value="">Not an agency booking</option>${data.agencies.map(a=>`<option value="${esc(a.id)}" ${a.id===b.agency?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label><button data-do="agency">Save</button></div>
+     ${agency?`<p><small>${agency.discount}% agreed discount. Owes ${inr(agency.outstanding)} of a ₹${agency.limit.toLocaleString("en-IN")} limit.${pay&&b.card_paise?` To bill on credit, choose "Agency credit" above and enter ${inr(Math.round(b.card_paise*(1-agency.discount/100)))}.`:""}</small></p>`:""}</section>`:""}
    <section><h3>Customer</h3><dl>${row("Name",esc(b.name))}${row("Mobile",`<a href="tel:+91${esc(b.phone)}">${esc(b.phone)}</a>`)}${row("Email",`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`)}${row("GSTIN",esc(b.gstin))}</dl></section>
    <section><h3>Payment</h3>
      ${b.amount_paise?`<div class="money">${line("Before GST",inr(b.gst.taxable))}${b.gst.igst?line("IGST",inr(b.gst.igst)):line("CGST",inr(b.gst.cgst))+line("SGST",inr(b.gst.sgst))}${line("Total",inr(b.amount_paise),"tot")}</div>`:""}
      <dl>${row("Booked",when(b.created_at))}${row("Paid",b.paid_at?`${when(b.paid_at)} · ${esc(b.payment_method||"Razorpay")}`:"Not yet")}${row("Reference",esc(b.razorpay_payment_id))}${row("Invoice",esc(b.invoice_no))}${row("Email",sent("email"))}${row("WhatsApp",sent("whatsapp"))}</dl>
+     ${owner?`<div class="acts" style="margin-top:12px"><label class="field">Publisher's charge, before GST (₹)<input id="cost" type="number" min="0" step="0.01" inputmode="decimal" value="${b.cost_paise!=null?b.cost_paise/100:""}"></label><button data-do="cost">Save charge</button></div>${b.cost_paise!=null&&b.paid_at?`<p class="money">Margin before GST: <b class="${b.gst.taxable<b.cost_paise?"late":""}">${inr(b.gst.taxable-b.cost_paise)}</b></p>`:""}`:""}
      ${b.paid_at?`<div class="acts" style="margin-top:12px"><a class="btn" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Open invoice</a><a class="btn" href="${esc(b.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="resend">Send email and WhatsApp again</button></div>`:""}</section>
    <section><h3><label for="note">Desk note</label></h3><textarea id="note" rows="3">${esc(b.note)}</textarea><button data-do="note">Save note</button></section>`;
 }
+function drawDue(){
+  const { release, clipping } = data.alerts;
+  const box = (title, list, f, none) => `<section><h3>${title} (${list.length})</h3>${list.length?`<ul>${list.map(x=>`<li><span>${f(x)}</span><button data-go="${esc(x.id)}">Open</button></li>`).join("")}</ul>`:`<small>${none}</small>`}</section>`;
+  $("due").innerHTML = box("Release to publisher", release, x=>`<b class="${x.late?"late":""}">${x.late?"Late":"Due "+when(x.due)}</b> · ${esc(x.paper)}, ${esc(x.city)} for ${nice(x.date)}<br><small>${esc(x.id)} · ${esc(x.name)}${x.approve?" · approve first":""}</small>`, "Nothing due in the next 24 hours.")
+    + box("Waiting for clipping", clipping, x=>`${nice(x.date)} · ${esc(x.papers)}<br><small>${esc(x.id)} · ${esc(x.name)}</small>`, "Every published ad has its clipping.");
+}
+const TABS = [["bookings","Bookings"],["publishers","Publishers"],["rates","Rates"],["agencies",'Agencies<span class="beta">Beta</span>'],["staff","Staff"],["gst","GST report"]];
+let view = "bookings", set = null, ratePaper = "", month = new Date().toLocaleDateString("en-CA").slice(0,7);
+function drawTabs(){ $("tabs").innerHTML = data?.me.owner ? TABS.map(([k,n])=>`<button data-view="${k}" ${view===k?'aria-current="page"':""}>${n}</button>`).join("") : ""; }
+const note = (text, bad) => { $("note2").textContent = text; $("note2").className = bad ? "late" : ""; };
+const field = (label, id, value="", extra="") => `<label class="field">${label}<input id="${id}" value="${esc(value)}" ${extra}></label>`;
+const SCREENS = {
+  publishers: () => `<div class="panel"><h2>Publishers</h2><p>Where each release order goes, and the latest time it must be sent. "1 day before at 17:00" means 5 pm the day before the ad runs. Check these with each newspaper.</p>${set.papers.map((p,i)=>`<div class="row" data-paper="${esc(p.name)}"><strong>${esc(p.name)}</strong>${field("Email","pe"+i,p.email,'type="email"')}${field("Cutoff time","pc"+i,p.cutoff,'type="time"')}${field("Days before","pd"+i,p.daysBefore,'type="number" min="0" max="14"')}</div>`).join("")}<div class="acts"><button class="main" data-save="publishers">Save publishers</button></div></div>`,
+  rates: () => { const p = set.papers.find(x=>x.name===ratePaper) || set.papers[0]; ratePaper = p.name;
+    return `<div class="panel"><h2>Rate card</h2><p>Changes apply to new bookings and to the prices customers see. Existing bookings keep their amount. Empty a box to go back to the printed card (${esc(p.from)}). Papers without any rate stay "on request".</p><label class="field">Newspaper<select id="rp">${set.papers.map(x=>`<option ${x.name===p.name?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label><p></p><div class="rates">${p.rates.map(r=>`<label>${esc(r.label)}<input type="number" min="0" step="0.01" data-rate="${esc(r.key)}" data-was="${r.value}" value="${r.value}" class="${r.changed?"changed":""}"></label>`).join("")||"<p>No rates on this card.</p>"}</div><div class="acts"><button class="main" data-save="rates">Save rates</button></div></div>`; },
+  staff: () => `<div class="panel"><h2>Staff accounts</h2><p>Staff can handle bookings, payments, releases and clippings. Only you can see charges and margins, change rates or publishers, manage accounts and download the GST report. Disabling an account or changing its password signs that person out.</p>${set.staff.map(u=>`<div class="row"><strong>${esc(u.name)}<br><small>${esc(u.user)} · ${u.active?"active":"disabled"}</small></strong><label class="field">New password<input type="password" data-pw="${esc(u.user)}" autocomplete="new-password"></label><button data-staff="password" data-user="${esc(u.user)}">Change password</button><button class="${u.active?"danger":""}" data-staff="${u.active?"disable":"enable"}" data-user="${esc(u.user)}">${u.active?"Disable":"Enable"}</button></div>`).join("")}<h3 style="margin-top:16px">Add a person</h3><div class="acts">${field("Name","sn")}${field("User name","su","",'autocapitalize="none" autocomplete="off"')}${field("Password (10 or more)","sp","",'type="password" autocomplete="new-password"')}<button class="main" data-staff="add">Add account</button></div></div>`,
+  agencies: () => { const form = (a={},i="new") => `<div class="row" data-agency="${esc(a.id||"")}">${a.id?`<strong>${esc(a.name)}<br><small>Owes ${inr(a.outstanding)}</small></strong>`:"<strong>New agency</strong>"}${field("Name","an"+i,a.name)}${field("Mobile","ap"+i,a.phone,'inputmode="numeric" maxlength="10"')}${field("Email","ae"+i,a.email,'type="email"')}${field("GSTIN","ag"+i,a.gstin)}${field("Discount %","ad"+i,a.discount??0,'type="number" min="0" max="50"')}${field("Credit limit ₹","al"+i,a.limit??0,'type="number" min="0"')}<button class="main" data-save="agency" data-i="${i}">${a.id?"Save":"Add agency"}</button></div>
+      ${a.id?`<div class="acts" data-agency="${esc(a.id)}">${field("Amount received ₹","pa"+i,"",'type="number" min="1" step="0.01"')}${field("Reference","pr"+i)}<button data-save="payment" data-i="${i}">Record payment</button><label class="field">Statement month<input type="month" id="sm${i}" value="${month}"></label><button data-save="statement" data-i="${i}">Open statement</button></div>`:""}`;
+    return `<div class="panel"><h2>Agency accounts<span class="beta">Beta</span></h2><p>For regular clients with an agreed discount and credit. Add the agency here, link its booking from the booking panel, then record payment as "Agency credit". Agencies don't sign in themselves yet.</p>${set.agencies.map(form).join("")}${form()}</div>`; },
+  gst: () => `<div class="panel"><h2>GST report</h2><p>Invoices issued in the chosen month, by Indian date. Refunded invoices are listed separately and left out of the totals: ask your accountant how to report them.</p><div class="acts"><label class="field">Month<input type="month" id="gm" value="${month}"></label><button class="main" data-save="gst">Show</button><a class="btn" href="/api/admin/gst?format=csv&month=${month}">Download CSV</a></div><div id="gstOut"></div></div>`,
+};
+async function drawGst(){
+  const r = await api("/api/admin/gst?month="+encodeURIComponent(month)), line = (n,x) => `<tr><td>${n}</td><td>${x.count}</td><td>${inr(x.taxable)}</td><td>${inr(x.cgst)}</td><td>${inr(x.sgst)}</td><td>${inr(x.igst)}</td><td>${inr(x.total)}</td></tr>`;
+  $("gstOut").innerHTML = `<div class="wrap" style="margin-top:12px"><table class="nums"><thead><tr><th></th><th>Invoices</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr></thead><tbody>${line("With GSTIN (B2B)",r.b2b)}${line("Without GSTIN (B2C)",r.b2c)}${line("<b>Total</b>",r.totals)}${line("Refunded (not included)",r.refunded)}</tbody></table></div>`;
+}
+async function show(next){
+  view = next; note(""); drawTabs();
+  $("v-bookings").hidden = view!=="bookings"; $("v-other").hidden = view==="bookings";
+  if (view==="bookings") return refresh();
+  $("v-other").innerHTML = '<div class="panel" aria-busy="true">Loading...</div>'; // never leave a stale form that is about to be replaced
+  try { set = await api("/api/admin/settings"); $("v-other").innerHTML = SCREENS[view](); if(view==="gst") await drawGst(); } catch(e){ $("v-other").innerHTML = `<div class="panel" role="alert">${esc(e.message)}</div>`; }
+}
+$("tabs").addEventListener("click",e=>{ const t=e.target.closest("[data-view]"); if(t) show(t.dataset.view); });
+$("v-other").addEventListener("change",e=>{ if(e.target.id==="rp"){ ratePaper=e.target.value; $("v-other").innerHTML=SCREENS.rates(); } });
+$("v-other").addEventListener("click",async e=>{
+  const t = e.target.closest("button"); if(!t) return; const kind = t.dataset.save, i = t.dataset.i, val = id => $(id).value; let url, body, done="Saved.";
+  if (t.dataset.staff){ const action=t.dataset.staff, user=t.dataset.user; url="/api/admin/staff";
+    body = action==="add" ? {action, name:val("sn"), username:val("su"), password:val("sp")} : {action, username:user, password:$("v-other").querySelector(`[data-pw="${user}"]`)?.value};
+    if(action==="disable" && !confirm(`Disable ${user}? They will be signed out.`)) return; }
+  else if (kind==="publishers"){ url="/api/admin/papers"; body={papers:Object.fromEntries([...$("v-other").querySelectorAll("[data-paper]")].map((r,i)=>[r.dataset.paper,{email:val("pe"+i),cutoff:val("pc"+i),daysBefore:val("pd"+i)}]))}; }
+  else if (kind==="rates"){ const changes={}; for(const input of $("v-other").querySelectorAll("[data-rate]")){ if(input.value===input.dataset.was) continue; changes[input.dataset.rate] = input.value==="" ? null : Number(input.value); }
+    if(!Object.keys(changes).length) return note("No rate was changed."); if(!confirm(`Change ${Object.keys(changes).length} rate(s) for ${ratePaper}? Customers see the new prices at once.`)) return; url="/api/admin/rates"; body={changes}; }
+  else if (kind==="agency"){ url="/api/admin/agency"; body={id:t.closest("[data-agency]").dataset.agency,name:val("an"+i),phone:val("ap"+i),email:val("ae"+i),gstin:val("ag"+i),discount:val("ad"+i),limit:val("al"+i)}; }
+  else if (kind==="payment"){ url="/api/admin/agency-payment"; body={id:t.closest("[data-agency]").dataset.agency,amount:val("pa"+i),reference:val("pr"+i)}; if(!confirm(`Record ₹${body.amount} received?`)) return; done="Payment recorded."; }
+  else if (kind==="statement"){ return void window.open(`/api/admin/statement?agency=${encodeURIComponent(t.closest("[data-agency]").dataset.agency)}&month=${val("sm"+i)}`,"_blank","noopener"); }
+  else if (kind==="gst"){ month=val("gm"); $("v-other").innerHTML=SCREENS.gst(); return drawGst().catch(x=>note(x.message,true)); }
+  else return;
+  t.disabled=true; note(""); try { await api(url,body); await show(view); note(done); } catch(x){ t.disabled=false; note(x.message,true); }
+});
+$("due").addEventListener("click",e=>{ const t=e.target.closest("[data-go]"); if(t) openBooking(t.dataset.go); });
+function openBooking(id){ open = id; say(""); detail(); $("dlg").showModal(); $("detail").scrollTop = 0; }
 const say = (text, kind="") => { $("msg").className = kind; $("msg").textContent = text; };
 async function refresh(){
   $("reload").disabled = true;
   try { data = await api("/api/admin/bookings"); $("channels").textContent = `Email ${data.email?"on":"not set up"} · WhatsApp ${data.whatsapp?"automatic":"manual"}`;
-    const s = $("status").value; $("status").innerHTML = `<option value="">All statuses</option>` + Object.entries(LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join(""); $("status").value = s; draw(); }
+    drawTabs(); const s = $("status").value; $("status").innerHTML = `<option value="">All statuses</option>` + Object.entries(LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join(""); $("status").value = s; draw(); }
   catch(e){ $("rows").innerHTML = `<tr><td colspan="7" class="empty" role="alert"><p>Couldn't load bookings. ${esc(e.message)}</p><button type="button" data-retry>Try again</button></td></tr>`; }
   finally { $("reload").disabled = false; }
 }
@@ -148,17 +231,22 @@ const clearFilters = () => { ["q","status","from","to"].forEach(id=>$(id).value=
 $("clear").onclick = clearFilters;
 $("stats").addEventListener("click",e=>{ const t = e.target.closest("[data-filter]"); if(!t) return; $("status").value = $("status").value===t.dataset.filter ? "" : t.dataset.filter; draw(); });
 $("logout").onclick = async () => { try { await api("/api/admin/logout",{}); } catch {} location.replace("/admin"); };
-$("reload").onclick = refresh; $("close").onclick = () => $("dlg").close();
+$("reload").onclick = () => show(view); $("close").onclick = () => $("dlg").close();
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) { const n=$("note"), b=data.bookings.find(x=>x.id===open); if(!n || n.value===(b?.note||"")) $("dlg").close(); } }); // a click outside closes, unless a note is unsaved
 $("rows").addEventListener("click",e=>{
   if(e.target.closest("[data-clear]")) return clearFilters(); if(e.target.closest("[data-retry]")) return refresh();
-  const btn = e.target.closest("tr")?.querySelector("[data-id]"); if(!btn) return; open = btn.dataset.id; say(""); detail(); $("dlg").showModal(); $("detail").scrollTop = 0; });
+  const btn = e.target.closest("tr")?.querySelector("[data-id]"); if(btn) openBooking(btn.dataset.id); });
 $("detail").addEventListener("click",async e=>{
   const t = e.target.closest("button"); if(!t) return; const act = t.dataset.do, status = t.dataset.status; let url, body = {id:open};
   if (status){ if(["REJECTED","REFUNDED"].includes(status) && !confirm(`Mark ${open} as ${status.toLowerCase()}?${status==="REFUNDED"?" This only records it. Send the money back in Razorpay.":""}`)) return; url="/api/admin/status"; body.status=status; }
   else if (act==="pay"){ body = {...body, amount:$("amt").value, method:$("method").value, reference:$("ref").value}; if(!confirm(`Record ₹${body.amount} received for ${open}?`)) return; url="/api/admin/pay"; }
   else if (act==="note"){ url="/api/admin/note"; body.note=$("note").value; }
   else if (act==="resend") url="/api/admin/resend";
+  else if (act==="rel-email"||act==="rel-manual"){ const it = data.bookings.find(x=>x.id===open).items[+t.dataset.n], how = act==="rel-email"?"email":"manual";
+    if(!confirm(how==="email"?`Email the release order for ${it.paper}, ${it.city} to the publisher now?`:`Mark the release order for ${it.paper}, ${it.city} as already sent?`)) return; url="/api/admin/release"; body.n=+t.dataset.n; body.how=how; }
+  else if (act==="edit"){ url="/api/admin/edit"; body={...body, text:$("e-text").value, dates:$("e-dates").value, phone:$("e-phone").value, email:$("e-email").value}; if(!$("e-name").disabled){ body.name=$("e-name").value; body.gstin=$("e-gstin").value; } }
+  else if (act==="cost"){ url="/api/admin/cost"; body.cost=$("cost").value; }
+  else if (act==="agency"){ url="/api/admin/link-agency"; body.agency=$("ag").value; }
   else if (act==="reclip"){ url="/api/admin/clipping/resend"; body.n=+t.dataset.n; }
   else if (act==="clip"){ const file=$("cfile").files[0], date=$("cdate").value;
     if (!file) { say("Choose the clipping file first.","bad"); $("cfile").focus(); return; }
@@ -172,7 +260,7 @@ $("detail").addEventListener("click",async e=>{
     return; }
   else return;
   t.disabled = true; say("Saving...","busy");
-  try { const out = await api(url,body); await refresh(); detail(); $("close").focus(); say(out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."); } catch(x){ t.disabled=false; say(x.message,"bad"); }
+  try { const out = await api(url,body); await refresh(); detail(); $("close").focus(); say(out.message ? out.message : out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."); } catch(x){ t.disabled=false; say(x.message,"bad"); }
 });
 refresh();
 </script>
