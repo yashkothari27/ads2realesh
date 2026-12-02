@@ -94,6 +94,7 @@ async function rzp(pathname, body) {
 // signs invoice and clipping links; on a hosted setup set INVOICE_SECRET, otherwise it is generated once and kept with the data
 const SECRET = process.env.INVOICE_SECRET || (() => {
   if (SUPABASE) throw new Error("Set INVOICE_SECRET (a long random string) when using Supabase.");
+  if (process.env.VERCEL) return crypto.randomBytes(32).toString("hex"); // read-only disk; without a database nothing is signed anyway
   const f = path.join(__dirname, "data", "secret"); try { return fs.readFileSync(f, "utf8"); } catch { const s = crypto.randomBytes(32).toString("hex"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s, { mode: 0o600 }); return s; } })();
 // sends the invoice and records the outcome without undoing newer changes
 async function deliver(id) {
@@ -325,7 +326,13 @@ if (process.argv[2] === "--check") {
   console.log("checks ok");
 } else {
   // orders must not be priced from the printed card while saved changes are still unread
-  store.getSetting("rates").then(c => { RATES.changes = c || {}; applyRates(RATES.changes); })
-    .catch(e => console.error("rates: using the printed card.", e.message))
-    .finally(() => server.listen(PORT, () => console.log(`ad2release on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
+  // ponytail: on Vercel each instance reads the rates once, so a rate change takes effect as instances restart
+  const loaded = store.getSetting("rates").then(c => { RATES.changes = c || {}; applyRates(RATES.changes); })
+    .catch(e => console.error("rates: using the printed card.", e.message));
+  if (require.main === module) loaded.finally(() => server.listen(PORT, () => console.log(`ad2release on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
+  // imported by api/index.js (Vercel). Without a database it serves the pages only, and the page offers WhatsApp instead.
+  else module.exports = async (req, res) => {
+    if (!SUPABASE && /^\/(api|admin|invoice|clipping)(\/|\?|$)/.test(req.url)) { res.writeHead(404); return res.end("Not found"); }
+    await loaded; return serve(req, res);
+  };
 }

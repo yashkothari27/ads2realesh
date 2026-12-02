@@ -1,3 +1,25 @@
 {
-  "outputDirectory": "site"
+  "builds": [
+    {
+      "src": "api/index.js",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": [
+          "site/**",
+          "admin.html",
+          "admin-login.html"
+        ],
+        "helpers": false
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.js"
+    }
+  ],
+  "env": {
+    "NODEJS_HELPERS": "0"
+  }
 }
