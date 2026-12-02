@@ -101,9 +101,9 @@ page("newspaper-classified/ad-booking.html", {
 /* ---- rates & offers ---- */
 page("newspaper-classified/rates-offer.html", {
   title: "Newspaper Classified Ad Rates and Offers | ad2release",
-  desc: "Check classified ad rates by newspaper, edition and category. Package discounts for booking several editions together.",
+  desc: "Check classified ad rates by newspaper, edition and category. Prices are per edition, before GST.",
   body: hero([["Home", "index.html"], ["Classified ads", "newspaper-classified/ad-booking.html"], ["Rates and offers"]], "Classified ad rates and offers",
-    "Choose a format, category, newspaper and edition to see the rate. Book several editions together for a package price.",
+    "Choose a format, category, newspaper and edition to see the rate. Book several editions in one order.",
     `<button class="btn primary" data-book="ct">Book a classified</button>`)
     + sec("rate-card") + sec("cost") + sec("rates") + sec("faq"),
 });
@@ -124,7 +124,7 @@ page("newspaper-display-booking.html", {
 </div></section>` + trust()
     + `<section><div class="wrap"><h2>Why book display ads with us</h2><div class="grid4" style="margin-top:24px">
  <div class="box"><span class="ico"><svg class="i"><use href="#i-tag"/></svg></span><h3>Know the rate first</h3><p class="muted sm">See an estimate for every size before you ask for a quote.</p></div>
- <div class="box"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><h3>Card-rate pricing</h3><p class="muted sm">You pay the newspaper's rate. Package deals are passed on to you.</p></div>
+ <div class="box"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><h3>Card-rate pricing</h3><p class="muted sm">You pay the newspaper's rate.</p></div>
  <div class="box"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><h3>Right page, right day</h3><p class="muted sm">We advise on page, position and day for the readers you want.</p></div>
  <div class="box"><span class="ico"><svg class="i"><use href="#i-pen"/></svg></span><h3>Design included</h3><p class="muted sm">No artwork? Our designers make it to the paper's exact size.</p></div>
 </div></div></section>`
@@ -253,10 +253,6 @@ for (const city of CITIES) {
   <li><svg class="i"><use href="#i-check"/></svg><span><b>Minimum length:</b> shorter ads are charged at the paper's minimum.</span></li>
   <li><svg class="i"><use href="#i-check"/></svg><span><b>Extras</b> such as bold, a tick mark, background colour or a border add a percentage.</span></li>
   <li><svg class="i"><use href="#i-check"/></svg><span><b>GST at 5%</b> is added. The total is shown before you pay.</span></li></ul></div>
- <div><h2>Offers</h2><div class="fl" style="margin-top:16px">
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-tag"/></svg></span><div><strong>Bulk booking <span class="off">SAVE MORE</span></strong><p>Booking ten or more insertions together? Ask for the volume rate and we pass on the paper's bulk discount.</p></div></div>
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><div><strong>English + regional combo <span class="off">12% OFF</span></strong><p>Run the same ad in an English and a regional ${esc(city)} paper in one order and pay once.</p></div></div>
-  <div class="fi"><span class="ico"><svg class="i"><use href="#i-clock"/></svg></span><div><strong>Sunday + weekday <span class="off">PACKAGE</span></strong><p>Pair a Sunday insertion with a weekday one for a lower combined rate. Pick both dates in the booking form.</p></div></div></div></div>
 </div></section>`
         + `<section><div class="wrap split">
  <div><h2>Before you book a ${esc(lc)} ad</h2><ul class="ticks" style="margin-top:16px">${g.map(t => `<li><svg class="i"><use href="#i-check"/></svg><span>${t}</span></li>`).join("")}</ul></div>

@@ -49,7 +49,7 @@ function TOI_EDITIONS(){
 }
 const P = [
  { name:"Gujarat Samachar", gu:"ગુજરાત સમાચાર", lang:"Gujarati", unit:"colcm", colW:3.9, from:"24 Sep 2023",
-   enh:{bg:{pct:50}, web:{words:7}},
+   enh:{web:{words:7}}, only:["web"],
    prem:{front:100,last:50,third:25},
    ed:{ "Ahmedabad":{w:40,c:120,min:10,cdPkg:[{w:4,h:3,price:8280}],da:[2760,4320],appt:3400,
           ov:{"Title clear notice":{line:{base:120,lines:1,extra:120,cpl:23}},"Court notice":{cc:480},
@@ -128,6 +128,8 @@ const TYPES = {ct:{n:"Classified text",d:"Per word or line, in the classifieds p
 const PAGES = {inside:"Inside page",third:"Third page",last:"Last page",front:"Front page"};
 // extras: [id, label, default % on the ad] — papers with their own card override this in p.enh
 const ENH = [["bold","Bold text",15],["tick","Star, tick, heart or arrow",10],["bg","Yellow background",25],["web","Website / email ID",0],["border","Border",20]];
+// a paper with "only" prints no other extra
+const offers = (name, id) => { const p = P.find(x=>x.name===name); return !!p && (!p.only || p.only.includes(id)); };
 const CUTOFF_DAYS = 1, GST = 0.05;
 
 /* rates changed in the admin panel, as {"Sandesh|ed.Ahmedabad.w": 28}. Only numbers already on the card can change. */
@@ -243,7 +245,7 @@ function quote(s){
  }
  // each extra: flat ₹, % of the ad, or "the price of N words", per the paper's card
  let extra = 0, pct = 0;
- if (s.type==="ct") for (const [id,, def] of ENH) if ((s.enh||[]).includes(id)) {
+ if (s.type==="ct") for (const [id,, def] of ENH) if ((s.enh||[]).includes(id) && offers(p.name, id)) {
   const r = (p.enh && p.enh[id]) || { pct: def };
   if (r.flat) extra += r.flat; else if (r.words) extra += r.words * (s._wordRate || 0); else { extra += base * r.pct / 100; pct += r.pct; }
  }
@@ -404,4 +406,5 @@ console.assert(quote({paper:"Times of India",city:"Mumbai",cat:"Property",type:"
 console.assert(Math.round(quote({paper:"Gujarat Samachar",city:"Ahmedabad",cat:"Business",type:"da",w:3.9,h:10,dates:[1]}).sub)===27600, "GS 10 col-cm × ₹2760");
 console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",dates:[1]})===null, "no card = on request");
 
-if (typeof module!=="undefined") module.exports = {rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+console.assert(!offers("Gujarat Samachar","bold") && offers("Gujarat Samachar","web") && offers("Sandesh","bold"), "GS prints website/email only");
+if (typeof module!=="undefined") module.exports = {offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

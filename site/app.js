@@ -214,6 +214,7 @@ function enhLabel(id, def){
 }
 
 function stepHTML(){
+ S.enh = S.enh.filter(k=>!S.items.length||S.items.some(i=>offers(i.paper,k))); // newspaper changed after ticking
  switch(step){
  case 0: {
   const q = (S._q||"").trim().toLowerCase();
@@ -277,7 +278,7 @@ function stepHTML(){
   ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
   ${vkHTML()}
   ${tr}
-  <label class="f">Enhancements</label><div class="checks">${ENH.map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div>
+  <label class="f">Enhancements</label><div class="checks">${ENH.filter(([k])=>S.items.some(i=>offers(i.paper,k))).map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
   return `<h3>Size and artwork</h3>
   <div class="mockwrap"><p class="sm"><b>Rough preview</b> <span class="beta">Beta</span> <span class="muted">The newspaper's fonts and layout will differ.</span></p><div id="mock"></div></div>

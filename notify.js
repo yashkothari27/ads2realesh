@@ -5,7 +5,7 @@
 //   WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (approved template with 4 body values: name, booking ID, amount, invoice link)
 //   WHATSAPP_CLIPPING_TEMPLATE (approved template with 4 body values: name, booking ID, publish date, clipping link)
 const crypto = require("node:crypto");
-const { quote } = require("./site/pricing.js");
+const { quote, offers } = require("./site/pricing.js");
 const env = process.env;
 const RESEND_API = env.RESEND_API || "https://api.resend.com"; // overridable only so tests can stand in
 const WHATSAPP_API = env.WHATSAPP_API || "https://graph.facebook.com/v23.0";
@@ -52,8 +52,9 @@ function releaseOrder(b, items = b.items) {
   const orders = items.map(({ paper, city }) => {
     const q = quote({ ...b, paper, city, dates: [1] });
     const size = b.type === "ct" ? "" : `${b.w} × ${b.h} cm${b.color ? ", colour" : ""}`;
+    const extras = (b.enh || []).filter(x => offers(paper, x));
     const rows = [["Order No.", b.id], ["Client Name", b.name], ["Publication", paper], ["Edition", city], ["Category", [b.cat, b.sub, b.child].filter(Boolean).join(" › ")],
-      ["Date of Insertion", b.dates.map(insertionDate).join("; ")], ...(size ? [["Size", size]] : []), ...(b.enh?.length ? [["Extras", b.enh.join(", ")]] : []), ...(b.file ? [["Artwork", b.file + " (attach it)"]] : []), ["Classified Matter", "Mentioned Below"]];
+      ["Date of Insertion", b.dates.map(insertionDate).join("; ")], ...(size ? [["Size", size]] : []), ...(extras.length ? [["Extras", extras.join(", ")]] : []), ...(b.file ? [["Artwork", b.file + " (attach it)"]] : []), ["Classified Matter", "Mentioned Below"]];
     const rate = !q ? "Rate: to be confirmed" : `${b.type === "ct" ? "Total words : " : "Rate : "}${q.unitLbl} = ${rupees(Math.round(q.per * 100))} per insertion, before GST`;
     return { rows, rate };
   });
