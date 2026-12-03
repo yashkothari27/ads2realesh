@@ -80,7 +80,7 @@ function checkBooking(b) {
   if (b.whatsapp && !/^[6-9]\d{9}$/.test(b.whatsapp)) err("Invalid WhatsApp number.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) err("Invalid email.");
   const clean = { area: areas.length ? b.area : "", type: b.type, cat: b.cat, sub: SUBCATS[b.cat] ? b.sub : "", child: (CHILDCATS[b.cat + "|" + b.sub] || []).includes(b.child) ? b.child : "", items: b.items.map(({ paper, city }) => ({ paper, city })), dates: [...new Set(b.dates)].sort(), text,
-    enh: (Array.isArray(b.enh) ? b.enh : []).filter(x => ["bold", "tick", "bg", "web", "border"].includes(x) && items.some(i => offers(i.paper, x))), w, h, color: !!b.color, page: PAGES[b.page] ? b.page : "inside", file: String(b.file || "").slice(0, 200), doc: String(b.doc || "").slice(0, 200),
+    enh: (Array.isArray(b.enh) ? b.enh : []).filter(x => ["bold", "tick", "bg", "web", "border"].includes(x) && b.items.some(i => offers(i.paper, x))), w, h, color: !!b.color, page: PAGES[b.page] ? b.page : "inside", file: String(b.file || "").slice(0, 200), doc: String(b.doc || "").slice(0, 200),
     fileKey: KEY_RE.test(b.fileKey || "") ? b.fileKey : "", docKey: KEY_RE.test(b.docKey || "") ? b.docKey : "",
     name: String(b.name).trim().slice(0, 100), phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: String(b.email).slice(0, 200), gstin };
   const q = quoteAll(clean);
@@ -295,6 +295,8 @@ if (process.argv[2] === "--check") {
   assert.throws(() => checkBooking({ ...b, items: [b.items[0], b.items[0]] }), /twice/);
   assert.throws(() => checkBooking({ ...b, gstin: "27junk" }), /GSTIN/);
   assert.throws(() => checkBooking({ ...b, area: "" }), /area/);
+  for (const x of ["bold", "tick", "bg", "web", "border"]) checkBooking({ ...b, enh: [x] }); // extras once crashed every booking
+  assert.deepEqual(checkBooking({ ...b, enh: ["bold", "junk"] }).enh, ["bold"]);
   const r = checkBooking({ ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] });
   assert.ok(r.quote && r.amount_paise === 0, "no rate card = quote request, not a charge");
   assert.throws(() => checkBooking({ ...b, items: [{ paper: "Sandesh", city: "Nowhere" }] }), /edition/);
