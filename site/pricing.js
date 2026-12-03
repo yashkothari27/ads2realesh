@@ -163,7 +163,9 @@ function rateName(path){
 
 const inr = n => { const v = Math.round(n * 100) / 100; return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 // a mobile written "98250 12345" or "+91 98250 12345" is one word, as the form promises
-const wordCount = t => (String(t).replace(/(\+?91[\s-]?)?([6-9\u0AEC-\u0AEF\u096C-\u096F][\d\u0AE6-\u0AEF\u0966-\u096F]{4})[\s-]([\d\u0AE6-\u0AEF\u0966-\u096F]{5})(?![\d\u0AE6-\u0AEF\u0966-\u096F])/g,"$2$3").match(/\S+/g)||[]).filter(w => /[\p{L}\p{N}]/u.test(w)).length; // a lone "/" or "-" isn't a word
+// each printed symbol is a word of its own ("++++" is 4), & and % included; other punctuation and the + of a dialling code are not
+const SYMBOL = /\+(?!\d)|[*#=~^|<>•&%\u2190-\u21FF]|\p{So}/gu;
+const wordCount = t => (String(t).replace(/(\+?91[\s-]?)?([6-9\u0AEC-\u0AEF\u096C-\u096F][\d\u0AE6-\u0AEF\u0966-\u096F]{4})[\s-]?([\d\u0AE6-\u0AEF\u0966-\u096F]{5})(?![\d\u0AE6-\u0AEF\u0966-\u096F])/g,"$2$3").replace(/\uFE0F/g,"").replace(SYMBOL," x ").match(/\S+/g)||[]).filter(w => /[\p{L}\p{N}]/u.test(w)).length; // a lone "/" or "-" isn't a word
 const edOf = (p, city) => p.ed[city] || null;
 
 /* how a classified text ad is charged for this paper, edition and category: {w,min} or {line} or null */
@@ -336,6 +338,64 @@ function sampleAdGu(cat, sub){
  if (cat==="Matrimonial") return "લગ્નવિષયક: [જ્ઞાતિ] જ્ઞાતિના [યુવક કે યુવતી], ઉંમર [ઉંમર] વર્ષ, [અભ્યાસ], [વ્યવસાય] માટે યોગ્ય પાત્ર જોઈએ છે. સંપર્ક [મોબાઈલ નંબર]";
  return "";
 }
+// ready ads the customer can copy and edit. The XXXXXXXX must be replaced before booking (adRules).
+const AD_SAMPLES = {
+ "Matrimonial": [
+  "MATRIMONIAL: Suitable bride invited for Patel boy, age 29 yrs, 5'9\", B.E., working in a private company at Ahmedabad. Call 98XXXXXXXX.",
+  "MATRIMONIAL: Well settled groom wanted for Brahmin girl, age 26 yrs, 5'4\", M.Com., bank employee. Call 98XXXXXXXX.",
+  "MATRIMONIAL: Alliance invited for Jain boy, age 31 yrs, C.A., own practice in Surat. Call 98XXXXXXXX.",
+  "MATRIMONIAL: Educated bride wanted for Rajput boy, age 28 yrs, government job, Rajkot. Call 98XXXXXXXX."
+ ],
+ "Recruitment": [
+  "REQUIRED MALE accountant with Tally and GST knowledge, 3 years experience, for a private company at Ahmedabad. Call 98XXXXXXXX.",
+  "REQUIRED FEMALE English teacher for Std 8 to 10 coaching class at Naranpura. Evening batch. Call 98XXXXXXXX.",
+  "REQUIRED MALE or FEMALE sales executive for electronics showroom, CG Road. Salary plus incentive. Call 98XXXXXXXX.",
+  "REQUIRED MALE driver with 5 years experience for family at Satellite. Call 98XXXXXXXX."
+ ],
+ "Property|For sale": [
+  "FOR SALE 3 BHK flat, Satellite, near BRTS, semi-furnished, covered parking. Call 98XXXXXXXX.",
+  "FOR SALE bungalow at Bopal, corner, 4 bedrooms, garden, society with security. Call 98XXXXXXXX.",
+  "FOR SALE shop on ground floor, main road, Maninagar. Good for any business. Call 98XXXXXXXX."
+ ],
+ "Property|For rent": [
+  "FOR RENT 2 BHK flat, Vastrapur, furnished, near school and market. Family preferred. Call 98XXXXXXXX.",
+  "FOR RENT office at SG Highway, furnished, 10 work stations, parking available. Call 98XXXXXXXX.",
+  "FOR RENT tenement at Naranpura, 3 bedrooms, ground floor. Call 98XXXXXXXX."
+ ],
+ "Property|Required on rent": [
+  "REQUIRED ON RENT 2 BHK flat in Satellite or Prahladnagar for a bank officer family. Call 98XXXXXXXX.",
+  "REQUIRED ON RENT showroom on main road, CG Road area, for a reputed brand. Call 98XXXXXXXX."
+ ],
+ "Property|Required on sale": [
+  "REQUIRED ON SALE 3 BHK flat in Bodakdev or Thaltej. Direct owners welcome. Call 98XXXXXXXX.",
+  "REQUIRED ON SALE shop in Maninagar market area. Direct owners welcome. Call 98XXXXXXXX."
+ ],
+ "Name change": [
+  "I have changed my name from Hetal Patel to Hetal Shah, Address: 12 Shanti Society, Satellite, Ahmedabad. Call 98XXXXXXXX."
+ ],
+ "Obituary": [
+  "Shraddhanjali: With deep sorrow we inform the passing of Shri Ramesh Shah. Besnu on Sunday, 9 to 11 am, at Community Hall, Paldi. Call 98XXXXXXXX."
+ ],
+ "Remembrance": [
+  "In loving memory of Smt. Savitaben Patel on the first death anniversary. Always remembered by the Patel family. Call 98XXXXXXXX."
+ ],
+ "Business": [
+  "Distributors wanted across Gujarat for a fast selling food product. Good margin. Interested parties contact. Call 98XXXXXXXX."
+ ],
+ "Education": [
+  "Admissions open: spoken English and computer classes at Maninagar. Morning and evening batches. Free demo. Call 98XXXXXXXX."
+ ],
+ "Vehicles": [
+  "For sale Maruti Swift, 2019 model, petrol, single owner, 35,000 km, Ahmedabad passing. Call 98XXXXXXXX."
+ ],
+ "Travel": [
+  "Chardham Yatra tour from Ahmedabad. Comfortable stay and Gujarati food. Limited seats, book early. Call 98XXXXXXXX."
+ ]
+};
+function adSamples(cat, sub){
+ if (cat==="Property" || cat==="To let") return AD_SAMPLES["Property|"+(cat==="To let"?"For rent":sub)] || [];
+ return AD_SAMPLES[cat] || [];
+}
 function sampleAd(cat, sub, lang){
  if (lang==="gu") return sampleAdGu(cat, sub);
  if (cat==="Name change") return NAME_CHANGE_TEMPLATE;
@@ -390,10 +450,13 @@ function adRules(cat, text, picked = []){ // picked: sub-category and sub-child 
   if (/all purposes|affidavit|notari[sz]ed/.test(t) || GU.ncBad.test(t)) err.push("Leave out \"for all purposes\", the affidavit date and \"notarized\".");
    }
  if (/\[[^\]]*\]/.test(t)) err.push("Replace the [brackets] with your details.");
+ if (/\d\s?x{4,}/.test(t)) err.push("Replace XXXXXXXX with your phone number.");
  return err;
 }
 console.assert(wordCount("ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702")===14, "agency order: 14 words");
 console.assert(wordCount("Call 98250 12345")===2 && wordCount("Call +91 98250 12345")===2 && wordCount("Hello matrimonial")===2, "a spaced mobile is one word");
+console.assert(wordCount("+ + + +")===4 && wordCount("++++ ★✓ ❤️")===7 && wordCount("Flat + parking / Bopal, +919825012345")===5, "each symbol is a word");
+console.assert(wordCount("+91 9825012345")===1 && wordCount("91 9825012345")===1 && wordCount(". , / - ( )")===0 && wordCount("& %")===2 && wordCount("Shah & Sons 50%")===5, "+91 and punctuation are free, & and % are words");
 console.assert(inr(393.75)==="₹393.75" && inr(262.5)==="₹262.50" && inr(14700)==="₹14,700", "money keeps its paise");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","bold"],dates:[1]}).per===400+175, "DB yellow ₹125 + bold ₹50");
 console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",enh:["bg","web"],dates:[1]}).per===250+125+125, "Sandesh yellow 50% + web = 5 words");
@@ -424,4 +487,6 @@ console.assert(earliestDate(Date.parse("2026-12-03T15:59:00+05:30"))==="2026-12-
 console.assert(quoteAll({type:"da",cat:"Business",items:[{paper:"Gujarat Samachar",city:"Ahmedabad"}],dates:[1],w:8,h:5}).req && rateLabel(P[0],"Ahmedabad","da")==="On request", "display price is never shown");
 console.assert(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(50))==="" && /at most 50/.test(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(51))) && tooLong([{paper:"Sandesh"}],"w ".repeat(80))==="", "GS 50-word limit");
 console.assert(P.every(p=>p.cities.every(c=>GUJARAT.includes(c))), "Gujarat editions only");
-if (typeof module!=="undefined") module.exports = {tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+for (const [k,v] of Object.entries(AD_SAMPLES)) for (const s of v) { const [cat,sub] = k.split("|"), filled = s.replace("98XXXXXXXX","9825012345"), words = wordCount(s);
+ console.assert(adRules(cat,filled,[sub]).length===0 && words<=50 && adRules(cat,s,[sub]).length===1, "sample ad passes the rules once the number is filled: "+s); }
+if (typeof module!=="undefined") module.exports = {adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

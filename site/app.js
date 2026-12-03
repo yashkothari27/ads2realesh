@@ -279,7 +279,8 @@ function stepHTML(){
   const tr = TR_ON ? `<div class="trrow"><span class="hint">Wrote it in English? Translate to</span>${Object.entries(KB_NAMES).map(([k,[en]])=>`<button class="btn sm" data-translate="${k}" type="button">${en}</button>`).join("")}<span class="hint" id="trMsg" role="status"></span></div>` : "";
   if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
   ${S.items.some(i=>i.paper==="Gujarat Samachar")?`<ul class="notes"><li>Kindly give appropriate spacing between words, or your ad will not be accepted.</li><li>Gujarat Samachar accepts at most 50 words in a classified ad.</li></ul>`:""}
-  ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written.${mn?` You pay for at least ${mn} words.`:""} A phone number counts as one word. Our desk can write it for you free.`)}
+  ${adSamples(S.cat,S.sub).length?`<details data-keep="_smpOpen" ${S._smpOpen?"open":""}><summary class="btn sm">See ad samples</summary><ul class="samples">${adSamples(S.cat,S.sub).map((s,i)=>`<li><span data-noi18n>${esc(s)}</span><button class="btn sm" type="button" data-sample="${i}">Copy</button></li>`).join("")}</ul></details>`:""}
+  ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written.${mn?` You pay for at least ${mn} words.`:""} A phone number counts as one word, and so does each symbol (+ ★ ✓). Our desk can write it for you free.`)}
   ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
   ${vkHTML()}
   ${tr}
@@ -371,6 +372,8 @@ $("#stepBox").addEventListener("click",e=>{
  if (e.target.closest("[data-vk-del]")){ vkType(null); return; }
  if (e.target.closest("[data-vk-toggle]")){ S.vk=!S.vk; render(); $("#text")?.focus(); return; }
  const kbb = e.target.closest("[data-kb]"); if (kbb){ S.kb=kbb.dataset.kb; render(); $("#text")?.focus(); return; }
+ const sm = e.target.closest("[data-sample]"); if (sm){ if (S.text && !confirm("Replace the ad you have written with this sample?")) return;
+  S.text = adSamples(S.cat,S.sub)[+sm.dataset.sample]; S.kb="en"; S._smpOpen=false; render(); const t=$("#text"), at=t.value.indexOf("98XXXXXXXX"); t.focus(); t.setSelectionRange(at, at+10); return; }
  const tp = e.target.closest("[data-tpl]"); if (tp){ S.text = sampleAd(S.cat,S.sub,tp.dataset.tpl); if (tp.dataset.tpl==="gu") S.kb="gu"; render(); const t=$("#text"); t.focus(); t.setSelectionRange(t.value.indexOf("["), t.value.indexOf("]")+1); }
 });
 // the last word has no space after it, so convert it when the customer leaves the text box (not when tapping a suggestion)
