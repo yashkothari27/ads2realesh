@@ -283,6 +283,7 @@ if (process.argv[2] === "--check") {
   assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-04-01T10:00:00Z")), "A2R/27-28/0001");
   assert.ok(csv([{ ...b, id: "X", status: "PAID", created_at: "x", name: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`), "no spreadsheet formulas from customer text");
   { const later = { Y: { status: "PUBLISHED", paid_at: "x" } }; markPaid(later, "Y", "pay_9", "webhook"); assert.equal(later.Y.status, "PUBLISHED", "replay must not undo publishing"); }
+  assert.equal(notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString() }).includes("HSN/SAC 998363"), !!process.env.SELLER_GSTIN, "SAC code on tax invoices only");
   assert.ok(!notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString(), name: "<script>" }).includes("<script>"));
   { const { html, text } = notify.releaseOrder({ id: "A2R-1", name: "<b>x</b>", type: "ct", cat: "To let", sub: "", child: "", dates: ["2026-11-29"], items: [{ paper: "Gujarat Samachar", city: "Ahmedabad" }], enh: [], text: "ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702" });
     assert.ok(text.includes("14 words × ₹40 = ₹560.00") && text.includes("Sun, 29-Nov") && !html.includes("<b>x</b>"), "release order"); }

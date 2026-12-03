@@ -40,7 +40,7 @@ function invoiceHTML(b) {
 <p><b>${esc(b.cat)}</b>${b.sub ? " › " + esc(b.sub) : ""}${b.child ? " › " + esc(b.child) : ""}<br>
 Editions: ${b.items.map(i => esc(i.paper) + ", " + esc(i.city)).join("; ")}<br>Publish dates: ${b.dates.map(esc).join(", ")}</p>
 ${b.text ? `<p style="border:1px solid #e7e5e4;padding:12px;white-space:pre-wrap">${esc(b.text)}</p>` : ""}
-<table style="width:100%;border-collapse:collapse">${row("Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row(b.payment_method === "Agency credit" ? "<b>Total due</b>" : "<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
+<table style="width:100%;border-collapse:collapse">${row(tax ? "Advertisement charges<br><small>HSN/SAC 998363</small>" : "Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row(b.payment_method === "Agency credit" ? "<b>Total due</b>" : "<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
 <p style="color:#57534e">${b.payment_method === "Agency credit" ? "Billed to the agency account. Payment is due as agreed." : "Paid by " + esc(b.payment_method || "Razorpay")} · Reference ${esc(b.razorpay_payment_id)}</p>
 </body></html>`;
 }
