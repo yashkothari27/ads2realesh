@@ -260,6 +260,29 @@ page("privacy-policy.html", {
    + `</div></section>`,
 });
 
+/* ---- about and contact ---- */
+const ADDRESS = "E/146, 1st floor, SUMEL-11, above Torrent Power Office, near Namaste Circle, Shahibaug, Ahmedabad 380 004";
+page("about.html", {
+  title: "About Us | ad2release",
+  desc: "ad2release books newspaper ads across Gujarat. Run by A & M Associates, Ahmedabad.",
+  body: hero([["Home", "index.html"], ["About us"]], "About us", "Newspaper ad booking for classified, display and legal notices across Gujarat.", "")
+   + `<section><div class="wrap" style="max-width:820px">`
+   + POL("Who we are", "ad2release is run by A &amp; M Associates (Mahesh Vijayvargiya), Ahmedabad. GSTIN 24AEOPV8911M1ZP.")
+   + POL("What we do", ["Book text classified, classified display and display ads.", "Cover Gujarati and English newspapers across Gujarat.", "Help you write your ad and check the documents a notice needs."])
+   + POL("Talk to us", `See our <a href="contact.html">contact details</a>.`)
+   + `</div></section>`,
+});
+page("contact.html", {
+  title: "Contact Us | ad2release",
+  desc: "Call, email, WhatsApp or visit ad2release in Shahibaug, Ahmedabad.",
+  body: hero([["Home", "index.html"], ["Contact"]], "Contact", "Our desk is open Monday to Saturday, 10 am to 7 pm.", "")
+   + `<section><div class="wrap" style="max-width:820px">`
+   + POL("Phone and WhatsApp", `<a href="tel:+919879207132">+91 98792 07132</a> · <a href="https://wa.me/919879207132">Open WhatsApp</a>`)
+   + POL("Email", `<a href="mailto:a.massociates82@gmail.com">a.massociates82@gmail.com</a>`)
+   + POL("Office", ADDRESS)
+   + `</div></section>`,
+});
+
 /* ---- city and city x category pages ---- */
 for (const city of CITIES) {
   const papers = P.filter(p => p.cities.includes(city)), cs = slug(city);

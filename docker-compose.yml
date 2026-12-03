@@ -7,6 +7,7 @@ services:
     environment:
       PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
       INDICTRANS_URL: http://translator:5005
+      TRUST_PROXY: "1" # web is only reachable through the proxy
     volumes: ["bookings:/app/data"]
   translator:
     build: { context: ., dockerfile: Dockerfile.translator }

@@ -184,6 +184,7 @@ const routes = {
   },
   "POST /api/order": async body => {
     const checked = checkBooking(body);
+    if (!checked.quote && !LIVE && process.env.VERCEL && !process.env.ALLOW_DEMO) throw Object.assign(new Error("Online payment isn't set up yet. Please contact us to book."), { status: 503 });
     const booking = { ...checked, status: checked.quote ? "QUOTE" : "CREATED", created_at: new Date().toISOString() };
     let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); booking.id = newId(); } while (!(await store.insert(booking)));
     const id = booking.id;
@@ -215,7 +216,8 @@ async function webhook(raw, sig) {
 const TYPES_MIME = { ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon" };
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 
-const clientIp = req => (process.env.TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress;
+// behind Vercel or our Caddy the socket address is the proxy; both set x-forwarded-for themselves
+const clientIp = req => ((process.env.TRUST_PROXY || process.env.VERCEL) && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress;
 // ponytail: in-memory per-address limit, resets each minute; use the proxy or a CDN if abuse gets serious
 const hits = new Map(); let windowStart = 0;
 function limited(ip, now = Date.now()) {
@@ -264,7 +266,9 @@ const handle = async (req, res) => {
     const raw = await rawBody(req, 1e6); if (raw === null) return send(res, 413, { error: "Too large" });
     if (url.pathname === "/api/razorpay/webhook") { res.writeHead(await webhook(raw, req.headers["x-razorpay-signature"])); return res.end(); }
     const fn = routes["POST " + url.pathname]; if (!fn) return send(res, 404, { error: "Not found" });
-    try { return send(res, 200, await fn(JSON.parse(raw || "{}"))); }
+    let input; try { input = JSON.parse(raw || "{}"); } catch {}
+    if (!input || typeof input !== "object") return send(res, 400, { error: "Invalid request." });
+    try { return send(res, 200, await fn(input)); }
     catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : "Server error." }); }
   }
   // static files, confined to /site
@@ -279,7 +283,9 @@ const handle = async (req, res) => {
   });
 };
 // one bad request (malformed URL, odd payload) must not take the server down
-const serve = (req, res) => handle(req, res).catch(e => { console.error(req.method, req.url, e.message); if (!res.headersSent) res.writeHead(400); res.end(); });
+const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "referrer-policy": "strict-origin-when-cross-origin" };
+const serve = (req, res) => { for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  return handle(req, res).catch(e => { console.error(req.method, req.url, e.message); if (!res.headersSent) res.writeHead(400); res.end(); }); };
 const server = http.createServer(serve);
 
 if (process.argv[2] === "--check") {
