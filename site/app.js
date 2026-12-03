@@ -62,7 +62,7 @@ const FAQ = {
  "Basics":[["Why advertise in a newspaper?","Print reaches readers who trust the paper and keep it for the day. Local editions are especially good for property, jobs and notices, where readers search the classifieds on purpose."],["Which newspaper should I choose?","Use the rate finder above. As a rule, choose an English paper for city-wide professional reach and a regional-language paper for deeper local reach. We're happy to advise for free."],["Can I publish in many cities at once?","Yes. Add several editions or newspapers to one order and pay once."]],
  "Classified ads":[["How are classified text ads charged?","By word or by line, with a minimum length set by each paper. Enhancements like bold text or a background colour add a percentage on top."],["What is a classified display ad?","A boxed ad in the classifieds pages that can include a logo, photo or custom layout. It is charged per sq. cm."],["Can you write the ad for me?","Yes. Drafting and translation are free. Send us the details and approve the proof before you pay."]],
  "Display ads":[["What sizes are available?","From about 4 × 5 cm up to a full page. Size is column width × height in cm."],["Who designs the artwork?","Upload your own JPG or PDF, or our desk can design it for a small fee."],["Can I choose the page?","Page and position requests are possible on most papers and change the rate. Mention them at booking."]],
- "Booking and payment":[["How early must I book?","Text classifieds: usually by 5 pm the day before. Display ads: 2 to 3 working days. Sunday editions close earlier."],["How do I pay?","UPI, debit or credit card, and netbanking through a secure payment gateway. You receive a GST invoice."],["Can I cancel?","Yes, for a full refund before the newspaper's cutoff. After the cutoff, the ad has been sent to the paper and can't be withdrawn."],["Will I get proof of publication?","Yes. After your ad appears, our desk adds the clipping to your booking. See it on the Track booking page."]],
+ "Booking and payment":[["How early must I book?","Text classifieds: usually by 4 pm the day before. Display ads: 2 to 3 working days. Sunday editions close earlier."],["How do I pay?","UPI, debit or credit card, and netbanking through a secure payment gateway. You receive a GST invoice."],["Can I cancel?","Yes, for a full refund before the newspaper's cutoff. After the cutoff, the ad has been sent to the paper and can't be withdrawn."],["Will I get proof of publication?","Yes. After your ad appears, our desk adds the clipping to your booking. See it on the Track booking page."]],
 };
 let ftab = Object.keys(FAQ)[0];
 function renderFaq(){
@@ -178,7 +178,7 @@ $("#menu").addEventListener("click",()=>$("#menu").classList.remove("open"));
 const STEPS = ["Category","Newspaper","Compose","Dates","Details & pay"];
 let S, step = 0, viewMonth;
 function fresh(pre={}){ return Object.assign({type:"ct",cat:"",items:[],dates:[],text:"",enh:[],w:4,h:5,color:false,page:"inside",file:"",doc:"",fileKey:"",docKey:"",sub:"",child:"",kb:"en",name:"",phone:"",email:"",gstin:"",terms:false,id:"",_lang:"",_cityF:"",_open:""}, pre); }
-const minDate = ()=>{const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+CUTOFF_DAYS+(new Date().getHours()>=17?1:0)); return d;};
+const minDate = ()=>new Date(earliestDate()+"T00:00");
 const iso = d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const LOCALE = (()=>{ let l = document.documentElement.dataset.pageLang; try { l = l || new URLSearchParams(location.search).get("lang") || localStorage.getItem("a2r_lang"); } catch {} return l==="gu" ? "gu-IN" : l==="hi" ? "hi-IN" : "en-IN"; })();
 const fmt = s=>new Date(s+"T00:00").toLocaleDateString(LOCALE,{day:"numeric",month:"short",weekday:"short"});
@@ -190,7 +190,7 @@ function validate(){
  if (step===0){ if(!S.cat) e.cat="Choose a category."; else if(SUBCATS[S.cat] && !S.sub) e.cat="Choose a sub-category."; else if(CHILDCATS[S.cat+"|"+S.sub] && !S.child) e.cat="Choose a sub-child category."; }
  if (step===1 && !S.items.length) e.items="Pick a newspaper, then tick at least one edition.";
  if (step===2){
-  if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
+  if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text,[S.sub,S.child]); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
   else { if(!(S.w>=2&&S.w<=33)) e.w="Width must be 2 to 33 cm."; if(!(S.h>=2&&S.h<=52)) e.h="Height must be 2 to 52 cm."; if(!S.file&&wordCount(S.text)<3) e.file="Upload your artwork, or describe the ad so our desk can design it."; }
  }
  if (step===2 && S._uploading) e.doc = e.file = "Please wait for the upload to finish.";
@@ -293,7 +293,7 @@ function stepHTML(){
   let cells=["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<span class="dh">${d}</span>`).join("")+"<span></span>".repeat(lead);
   for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); cells+=`<button data-date="${k}" ${dt<md?"disabled":""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}">${d}</button>`;}
   const canPrev = m > new Date(md.getFullYear(),md.getMonth(),1);
-  return `<h3>Pick publishing dates</h3><p class="muted sm">Book by 5 pm to run in tomorrow's paper. Earliest date now: ${fmt(iso(md))}. Every date you pick runs in all ${S.items.length} selected edition${S.items.length>1?"s":""}.</p>
+  return `<h3>Pick publishing dates</h3><p class="muted sm">Book by 4 pm to run in tomorrow's paper. Earliest date now: ${fmt(iso(md))}. Every date you pick runs in all ${S.items.length} selected edition${S.items.length>1?"s":""}.</p>
   <div class="calhd"><button class="btn sm" data-mon="-1" ${canPrev?"":"disabled"} aria-label="Previous month"><svg class="i"><use href="#i-chevl"/></svg></button><strong>${m.toLocaleDateString(LOCALE,{month:"long",year:"numeric"})}</strong><button class="btn sm" data-mon="1" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button></div>
   <div class="cal">${cells}</div><p class="err" id="e-dates"></p>
   ${S.dates.length?`<p class="sm"><b>Selected:</b> ${[...S.dates].sort().map(fmt).join(", ")}</p>`:""}`; }
@@ -434,7 +434,7 @@ async function pay(){
  if (o.demo || o.quote) { S.quote = !!o.quote; return o.booking_id; }
  if (!window.Razorpay) await loadScript("https://checkout.razorpay.com/v1/checkout.js");
  const res = await new Promise((ok,no)=>{
-  const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"ad2release", description:`Booking ${o.booking_id}`, prefill:o.prefill, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
+  const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"ad2release", description:`Booking ${o.booking_id}`, prefill:o.prefill, config:{display:{hide:[{method:"paylater"}],preferences:{show_default_blocks:true}}}, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
    handler: ok, modal:{ ondismiss:()=>no(new Error("Payment cancelled. You haven't been charged.")) } });
   // no "payment.failed" reject: the popup stays open for a retry, and a successful retry must still reach the handler
   $("#wiz").close(); // a modal <dialog> sits above every z-index and would cover Razorpay's popup

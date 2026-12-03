@@ -130,7 +130,8 @@ const PAGES = {inside:"Inside page",third:"Third page",last:"Last page",front:"F
 const ENH = [["bold","Bold text",15],["tick","Star, tick, heart or arrow",10],["bg","Yellow background",25],["web","Website / email ID",0],["border","Border",20]];
 // a paper with "only" prints no other extra
 const offers = (name, id) => { const p = P.find(x=>x.name===name); return !!p && (!p.only || p.only.includes(id)); };
-const CUTOFF_DAYS = 1, GST = 0.05;
+const CUTOFF_DAYS = 1, CUTOFF_HOUR = 16, GST = 0.05;
+function earliestDate(now = Date.now()){ const d = new Date(now + 330*60e3); d.setUTCDate(d.getUTCDate() + CUTOFF_DAYS + (d.getUTCHours() >= CUTOFF_HOUR ? 1 : 0)); return d.toISOString().slice(0,10); }
 
 /* rates changed in the admin panel, as {"Sandesh|ed.Ahmedabad.w": 28}. Only numbers already on the card can change. */
 const SIZES_AND_COUNTS = new Set(["wpl","cpl","lines","words","stepCc","stepSq","maxCc","h","colW"]);
@@ -353,7 +354,8 @@ const GU = {
  nc: /નામ.*બદલ/, addr: /સરનામું\s*:/, ncBad: /સોગંદનામા|સોગંદનામું|નોટરી|તમામ\s*હેતુ/,
 };
 const guDigits = x => String(x).replace(/[૦-૯]/g, d => "૦૧૨૩૪૫૬૭૮૯".indexOf(d));
-function adRules(cat, text){
+function adRules(cat, text, picked = []){ // picked: sub-category and sub-child chosen in the form
+ const listed = picked.some(x => x !== "Other communities" && COMMUNITIES.includes(x));
  const t = " " + String(text||"").toLowerCase().replace(/\s+/g," ") + " ", err = [];
  if (!t.trim()) return err;
  if (cat === "Recruitment") {
@@ -372,7 +374,7 @@ function adRules(cat, text){
  if (cat === "Matrimonial") {
   if (!/\b(matrimonial|lagna\s*vishayak|lagnavishayak)\b/.test(t) && !GU.matri.test(t)) err.push("Write MATRIMONIAL or LAGNA VISHAYAK.");
   if (!/\b(age\s*:?\s*\d{2}|\d{2}\s*(yrs|yr|years|year)\b|\d{2}\s*\/\s*\d)/.test(t) && !GU.age.test(t)) err.push("Give the age (for example: age 29 yrs).");
-  if (!CASTES.test(t) && !GU.caste.test(t)) err.push("Mention the caste (or write \"caste no bar\").");
+  if (!listed && !CASTES.test(t) && !GU.caste.test(t)) err.push("Mention the caste (or write \"caste no bar\").");
  }
  if (cat === "Name change") {
   if (!/i\s+have\s+changed\s+my\s+name\s+from\s+.+\s+to\s+.+/.test(t) && !GU.nc.test(t)) err.push("Use the format: I have changed my name from ... to ...");
@@ -409,4 +411,6 @@ console.assert(Math.round(quote({paper:"Gujarat Samachar",city:"Ahmedabad",cat:"
 console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",dates:[1]})===null, "no card = on request");
 
 console.assert(!offers("Gujarat Samachar","bold") && offers("Gujarat Samachar","web") && offers("Sandesh","bold"), "GS prints website/email only");
-if (typeof module!=="undefined") module.exports = {offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+console.assert(adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Brides wanted","Patel"]).length===0 && adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Brides wanted","Other communities"]).length===1, "listed caste is enough");
+console.assert(earliestDate(Date.parse("2026-12-03T15:59:00+05:30"))==="2026-12-04" && earliestDate(Date.parse("2026-12-03T16:00:00+05:30"))==="2026-12-05", "4 pm IST cutoff");
+if (typeof module!=="undefined") module.exports = {earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

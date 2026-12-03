@@ -51,8 +51,8 @@ const trust = () => { const a = main.indexOf('<div class="trust">'); return main
 const faq = (title, qa) => `<section id="faq"><div class="wrap" style="max-width:860px"><h2>${title}</h2>${qa.map(([q, a], i) => `<details ${i ? "" : "open"}><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></section>`;
 const steps = (title, list) => `<section style="background:var(--soft)"><div class="wrap"><h2>${title}</h2><div class="grid4" style="grid-template-columns:repeat(${list.length},1fr);margin-top:24px">${list.map(([t, d], i) => `<div class="box"><span class="ico" style="font:700 18px Outfit">${i + 1}</span><h3>${t}</h3><p class="muted sm">${d}</p></div>`).join("")}</div></div></section>`;
 const deadline = () => `<section><div class="wrap split" style="align-items:center">
- <div><h2>Book by 5 pm, in print tomorrow</h2><p class="lead muted">For most editions, a text classified that is booked and approved by 5 pm runs in the next morning's paper. Sunday editions and boxed ads need a little more time.</p>
-  <div class="units" style="grid-template-columns:repeat(3,1fr)"><div><b>5 pm</b><small>Cutoff for next-day text ads</small></div><div><b>2 days</b><small>Safe lead time for Sunday</small></div><div><b>Same day</b><small>Proof sent to you</small></div></div></div>
+ <div><h2>Book by 4 pm, in print tomorrow</h2><p class="lead muted">For most editions, a text classified that is booked and approved by 4 pm runs in the next morning's paper. Sunday editions and boxed ads need a little more time.</p>
+  <div class="units" style="grid-template-columns:repeat(3,1fr)"><div><b>4 pm</b><small>Cutoff for next-day text ads</small></div><div><b>2 days</b><small>Safe lead time for Sunday</small></div><div><b>Same day</b><small>Proof sent to you</small></div></div></div>
  <div class="mock" aria-hidden="true"><div class="mh"><span>CLASSIFIEDS</span><span>TOMORROW</span></div><div class="cols">
   <p><b>TO-LET</b> 2BHK Bopal, near BRTS, Rs 18,000. Call 98xxxxxx31</p><p class="hl"><b>NAME CHANGE</b> I, Hetal Patel, have changed my name to Hetal Shah.</p>
   <p><b>WANTED</b> Cook for family of four, Satellite.</p><p><b>LOST</b> Original sale deed, flat 704, Navrangpura. Finder please call.</p><p><b>FOR SALE</b> Honda City 2019, single owner.</p><p><b>TUITION</b> Class 10 maths, Maninagar.</p></div></div>
@@ -65,7 +65,7 @@ const popular = () => `<section><div class="wrap"><h2>Popular searches</h2><div 
 const CL_FAQ = [
   ["How much does a classified ad cost?", "It depends on the newspaper, the city edition and the length of the ad. Most text classifieds cost between a few hundred and a few thousand rupees per insertion, plus 5% GST. You see the exact total before you pay."],
   ["Which newspaper should I choose?", "Pick the paper your audience reads. English dailies reach professionals across a city; regional-language papers reach deeper into local readership. The rate finder ranks papers in your city by price."],
-  ["How soon will my ad appear?", "Text classifieds approved by 5 pm usually run the next morning. Sunday editions close earlier, and boxed ads need a day or two for layout."],
+  ["How soon will my ad appear?", "Text classifieds approved by 4 pm usually run the next morning. Sunday editions close earlier, and boxed ads need a day or two for layout."],
   ["What is the difference between text and boxed classifieds?", "A text classified is plain words, charged by line or word. A boxed (classified display) ad adds a border, logo or photo and is charged per sq. cm."],
   ["How do I know my ad was published?", "Your invoice and published clippings are on the Track booking page."],
 ];
@@ -89,7 +89,7 @@ page("newspaper-classified/ad-booking.html", {
  <div class="tbl box"><h3>At a glance</h3><table><tbody>
   <tr><th>Charged by</th><td>Word or line (text), sq. cm (boxed)</td></tr>
   <tr><th>Typical cost</th><td>₹200 to ₹3,500 per insertion</td></tr>
-  <tr><th>Next-day cutoff</th><td>About 5 pm, varies by paper</td></tr>
+  <tr><th>Next-day cutoff</th><td>About 4 pm, varies by paper</td></tr>
   <tr><th>Languages</th><td>Gujarati and English</td></tr>
   <tr><th>Payment</th><td>UPI, card, netbanking, with GST invoice</td></tr>
   <tr><th>Proof</th><td>E-paper clipping on each date</td></tr>
@@ -182,7 +182,7 @@ page("my/sign-in.html", {
 });
 
 const GUIDE = {
-  _: ["Keep it short and clear: what, where, price and a contact number.", "Book before the cutoff, usually 5 pm the day before.", "Check names, numbers and dates on the proof before you approve it.", "Weekend editions are read more widely but close earlier."],
+  _: ["Keep it short and clear: what, where, price and a contact number.", "Book before the cutoff, usually 4 pm the day before.", "Check names, numbers and dates on the proof before you approve it.", "Weekend editions are read more widely but close earlier."],
   "Matrimonial": ["Sandesh publishes matrimonial ads only on Sunday, across all its Gujarat editions. Book by Thursday or Friday.", "Photos are allowed only in boxed (classified display) ads.", "Include age, profession, community preference if any, and a contact.", "Ads are published under the paper's matrimonial headings, such as Brides Wanted or Grooms Wanted.", "Mention your community or preference so the ad is placed under the right community heading."],
   "Name change": ["Most papers need a copy of your affidavit or gazette notification.", "Publish in one English and one regional paper if your purpose (passport, gazette) asks for it.", "Write old and new names exactly as in your affidavit.", "Keep the clipping: you will need it for official records."],
   "Property": ["State locality, size, price and whether it is for rent or sale.", "Sunday property pages get the most readers.", "Avoid exact flat numbers for safety. A phone number is enough.", "Boxed ads with a photo work well for larger properties."],
@@ -240,7 +240,7 @@ for (const city of CITIES) {
  <div><b style="font:700 18px Outfit">We write it</b><p class="muted sm" style="margin:2px 0 0">Free drafting for your ${esc(lc)} ad.</p></div>
  <div><b style="font:700 18px Outfit">We translate it</b><p class="muted sm" style="margin:2px 0 0">Into the paper's own language.</p></div>
  <div><b style="font:700 18px Outfit">We prove it ran</b><p class="muted sm" style="margin:2px 0 0">E-paper clipping on every date.</p></div>
- <div><b style="font:700 18px Outfit">Book by 5 pm</b><p class="muted sm" style="margin:2px 0 0">Most editions run it tomorrow.</p></div></div></section>`
+ <div><b style="font:700 18px Outfit">Book by 4 pm</b><p class="muted sm" style="margin:2px 0 0">Most editions run it tomorrow.</p></div></div></section>`
         + `<section id="ccRates"><div class="wrap">
  <div class="head"><div><h2>${esc(cat)} ad rates in ${esc(city)}</h2><p class="muted" style="margin:0">Prices for a 25-word text ad per insertion, before GST.${["Astrology","Business","Retail","Services","Education","Computers"].includes(cat) ? " Commercial rates apply to this category where the paper has them." : ""}</p></div>
   <div class="seg" role="group" aria-label="Sort newspapers"><button class="segb" aria-pressed="true" data-sort="price">Lowest price</button><button class="segb" aria-pressed="false" data-sort="reach">English first</button></div></div>
@@ -260,7 +260,7 @@ for (const city of CITIES) {
 </div></section>`
         + faq(`${esc(cat)} ads in ${esc(city)}: questions`, [
           [`How much does a ${esc(lc)} ad cost in ${esc(city)}?`, lo ? `A 25-word ad costs between ${inr(lo.q.sub)} and ${inr(hi.q.sub)} per insertion before GST, depending on the newspaper.` : "Rates for this category are confirmed by our desk. Request a quote and we reply within the working day."],
-          ["When is the booking deadline?", "Usually 5 pm the day before for text ads. Sunday editions close one or two days earlier, so book ahead for weekend dates."],
+          ["When is the booking deadline?", "Usually 4 pm the day before for text ads. Sunday editions close one or two days earlier, so book ahead for weekend dates."],
           [cat === "Matrimonial" || cat === "Obituary" || cat === "Remembrance" ? "Can I add a photo?" : "Can I make my ad stand out?", cat === "Matrimonial" || cat === "Obituary" || cat === "Remembrance" ? "Yes, as a boxed classified display ad charged per sq. cm. Choose Classified display in the booking form and upload the photo." : "Yes. Add bold text, a tick mark, a background colour or a border, or book a boxed ad with your logo."],
           ["Can you translate my ad?", "Yes. Write it in English and our desk translates it into Gujarati for free, and shows you the proof first."],
         ])
@@ -281,12 +281,12 @@ const GU = [
     title: "અમદાવાદમાં મકાન ભાડે કે વેચવાની જાહેરાત: અખબાર ભાવ", h1: "મકાન, દુકાન કે ઑફિસ ભાડે આપવાની કે વેચવાની જાહેરાત",
     lead: "અમદાવાદનાં અખબારોમાં પ્રોપર્ટીની ટૂંકી જાહેરાત ઑનલાઇન બુક કરો. શબ્દ પ્રમાણે ભાવ સરખાવો.",
     need: ["ભાડે કે વેચાણ, અને પ્રોપર્ટીનો પ્રકાર: ફ્લેટ, બંગલો, દુકાન, ઑફિસ કે પ્લોટ.", "વિસ્તારનું નામ, જેમ કે બોપલ, સેટેલાઇટ કે નવરંગપુરા.", "સંપર્ક માટે મોબાઇલ નંબર."],
-    faq: [["એક જાહેરાતમાં કેટલી પ્રોપર્ટી?", "એક જાહેરાતમાં એક પ્રોપર્ટી. કિંમત લખવાની પરવાનગી ક્લાસિફાઇડમાં નથી."], ["ક્યારે છપાય?", "સામાન્ય રીતે આગલા દિવસે સાંજે 5 વાગ્યા સુધીમાં બુક કરેલી જાહેરાત બીજા દિવસે છપાય છે. રવિવાર માટે વહેલું બુક કરો."]] },
+    faq: [["એક જાહેરાતમાં કેટલી પ્રોપર્ટી?", "એક જાહેરાતમાં એક પ્રોપર્ટી. કિંમત લખવાની પરવાનગી ક્લાસિફાઇડમાં નથી."], ["ક્યારે છપાય?", "સામાન્ય રીતે આગલા દિવસે સાંજે 4 વાગ્યા સુધીમાં બુક કરેલી જાહેરાત બીજા દિવસે છપાય છે. રવિવાર માટે વહેલું બુક કરો."]] },
   { file: "besnu", cat: "Obituary", sub: "Besnu (prayer meeting)", english: "obituary",
     title: "બેસણાની જાહેરાત અમદાવાદ: ગુજરાત સમાચાર, સંદેશ, દિવ્ય ભાસ્કર", h1: "બેસણું અને શ્રદ્ધાંજલિની જાહેરાત",
     lead: "બેસણાની વિગત ગુજરાતીમાં લખો અને અમદાવાદના અખબારમાં બુક કરો. ઉતાવળ હોય તો અમને ફોન કરો: +91 98792 07132.",
     need: ["સ્વર્ગસ્થનું પૂરું નામ.", "બેસણાની તારીખ, સમય અને સ્થળ.", "ફોટો સાથેની જાહેરાત માટે સ્પષ્ટ ફોટો."],
-    faq: [["ફોટો સાથે છપાય?", "હા. ફોટો સાથે બોક્સ જાહેરાત (Classified display) પસંદ કરો. તેનો ભાવ માપ પ્રમાણે હોય છે."], ["ક્યાં સુધીમાં બુક કરવું?", "બીજા દિવસના અખબાર માટે સાંજે 5 વાગ્યા પહેલાં બુક કરો. મોડું થયું હોય તો ફોન કરો, અમે તપાસીને કહીશું."]] },
+    faq: [["ફોટો સાથે છપાય?", "હા. ફોટો સાથે બોક્સ જાહેરાત (Classified display) પસંદ કરો. તેનો ભાવ માપ પ્રમાણે હોય છે."], ["ક્યાં સુધીમાં બુક કરવું?", "બીજા દિવસના અખબાર માટે સાંજે 4 વાગ્યા પહેલાં બુક કરો. મોડું થયું હોય તો ફોન કરો, અમે તપાસીને કહીશું."]] },
   { file: "lost-documents", cat: "Lost documents", sub: "", english: "lost-documents",
     title: "દસ્તાવેજ ખોવાયાની જાહેરાત અમદાવાદ: અખબાર ભાવ", h1: "દસ્તાવેજ ખોવાયાની જાહેરાત",
     lead: "અસલ દસ્તાવેજ, માર્કશીટ કે પ્રમાણપત્ર ખોવાયું હોય તો અખબારમાં નોટિસ બુક કરો.",

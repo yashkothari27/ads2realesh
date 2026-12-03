@@ -755,3 +755,8 @@ footer address{flex-basis:100%;order:3;font-style:normal;max-width:65ch}
 .help a,.cal button,a[data-open="track"],.topbar a{min-height:40px;display:inline-flex;align-items:center}
 .cal button{justify-content:center}
 .top a,footer a{min-height:40px;display:inline-flex;align-items:center}
+
+.helpbar{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 48px;max-width:960px;margin:0 auto 32px;padding:16px;border-radius:14px;background:#fff;color:#1c1917}
+.helpbar a,footer .helpbar a{display:flex;align-items:center;gap:12px;color:#1c1917;overflow-wrap:anywhere}
+.helpbar small{display:block;text-transform:uppercase;font-size:12px;color:#57534e}.helpbar b{display:block;font-size:18px}
+.helpbar .i{width:28px;height:28px;flex:none}

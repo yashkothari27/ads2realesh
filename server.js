@@ -10,7 +10,7 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, CUTOFF_DAYS, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
 const PORT = +process.env.PORT || 3000;
@@ -60,12 +60,12 @@ function checkBooking(b) {
   if (CHILDCATS[b.cat + "|" + b.sub] && !CHILDCATS[b.cat + "|" + b.sub].includes(b.child)) err("Choose a sub-child category.");
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 50) err("Choose at least one edition.");
   for (const it of b.items) { const p = P.find(x => x.name === it?.paper); if (!p || !p.cities.includes(it.city)) err("Unknown newspaper or edition."); }
-  const min = new Date(); min.setHours(0, 0, 0, 0); min.setDate(min.getDate() + CUTOFF_DAYS + (new Date().getHours() >= 17 ? 1 : 0));
+  const min = earliestDate();
   if (!Array.isArray(b.dates) || !b.dates.length || b.dates.length > 60) err("Pick at least one date.");
-  for (const d of b.dates) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || new Date(d + "T00:00") < min) err("A selected date is past the booking cutoff.");
+  for (const d of b.dates) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < min) err("A selected date is past the booking cutoff.");
   const text = String(b.text || "").slice(0, 1200);
   if (b.type === "ct" && wordCount(text) < 3) err("Ad text is too short.");
-  if (b.type === "ct") { const bad = adRules(b.cat, text); if (bad.length) err(bad[0]); } // same wording rules as the form
+  if (b.type === "ct") { const bad = adRules(b.cat, text, [b.sub, b.child]); if (bad.length) err(bad[0]); } // same wording rules as the form
   if (REQUIRED_DOCS[b.cat] && !KEY_RE.test(b.docKey || "")) err(`${REQUIRED_DOCS[b.cat]} is required for this notice. Upload it again.`);
   const w = +b.w, h = +b.h;
   if (b.type !== "ct" && !(w >= 2 && w <= 33 && h >= 2 && h <= 52)) err("Invalid ad size.");

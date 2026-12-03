@@ -11,7 +11,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const istDay = (at = Date.now()) => new Date(+at + 330 * 60e3).toISOString().slice(0, 10);
 
 /* ---------- publishers: where a release order goes and when it must leave ---------- */
-const PAPER = { email: "", cutoff: "17:00", daysBefore: 1 };
+const PAPER = { email: "", cutoff: "16:00", daysBefore: 1 };
 const paperSettings = (all, paper) => ({ ...PAPER, ...(all?.[paper] || {}) });
 function checkPapers(input) {
   const out = {};
@@ -19,7 +19,7 @@ function checkPapers(input) {
     const x = input?.[p.name]; if (!x) continue;
     const email = clean(x.email, 200), cutoff = clean(x.cutoff, 5) || PAPER.cutoff, daysBefore = x.daysBefore === "" || x.daysBefore == null ? PAPER.daysBefore : Number(x.daysBefore);
     if (email && !EMAIL.test(email)) throw bad(`${p.name}: enter a valid email address.`);
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) throw bad(`${p.name}: cutoff must be a time like 17:00.`);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) throw bad(`${p.name}: cutoff must be a time like 16:00.`);
     if (!Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > 14) throw bad(`${p.name}: days before must be 0 to 14.`);
     out[p.name] = { email, cutoff, daysBefore };
   }
