@@ -88,10 +88,10 @@ function checkBooking(b) {
   return { ...clean, quote: q.req, amount_paise: q.req ? 0 : Math.round(q.total * 100) };
 }
 
-async function rzp(pathname, body) {
+async function rzp(pathname, body, method = "POST") {
   const r = await fetch(RZP_API + pathname, {
-    method: "POST", headers: { "content-type": "application/json", authorization: "Basic " + Buffer.from(KEY_ID + ":" + KEY_SECRET).toString("base64") },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+    method, headers: { "content-type": "application/json", authorization: "Basic " + Buffer.from(KEY_ID + ":" + KEY_SECRET).toString("base64") },
+    body: method === "GET" ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000),
   });
   const j = await r.json();
   if (!r.ok) throw Object.assign(new Error(j?.error?.description || "Payment gateway error."), { status: 502 });
@@ -111,8 +111,16 @@ async function deliver(id) {
 // the one place a booking becomes paid: saves it, then sends the invoice once
 async function paid(id, paymentId, via, patch) {
   const r = await store.pay(id, paymentId, via, patch); if (!r) return null;
-  if (r.fresh) await deliver(id).catch(e => console.error("invoice:", id, e.message));
-  return r.booking;
+  if (!r.fresh) return r.booking;
+  // a paid difference bill is billing only: nothing to review or release
+  if (r.booking.parent && !r.booking.reject_reason) r.booking = await store.modify(id, b => { b.status = "EXTRA"; });
+  // the desk had already rejected it: keep the money on record, but it stays rejected and needs a refund
+  // ponytail: a second write after the payment transaction, so no database function change is needed
+  const late = !!r.booking.reject_reason;
+  const booking = late ? await store.modify(id, b => { b.status = "REJECTED"; b.late_payment = true; b.history = [...(b.history || []), { at: new Date().toISOString(), action: "payment after rejection", status: "REJECTED", by: "system" }]; }) : r.booking;
+  await deliver(id).catch(e => console.error("invoice:", id, e.message));
+  if (late && booking.email) await notify.sendRejected(booking);
+  return booking;
 }
 const newId = () => "A2R-" + crypto.randomInt(10000, 100000);
 
@@ -206,8 +214,8 @@ const routes = {
 async function webhook(raw, sig) {
   if (!HOOK_SECRET || !safeEq(hmac(HOOK_SECRET, raw), sig || "")) return 400;
   const ev = JSON.parse(raw), pay = ev?.payload?.payment?.entity;
-  if (ev.event === "payment.captured" || ev.event === "order.paid") {
-    const id = pay?.notes?.booking_id || (await store.findByOrder(pay?.order_id))?.id;
+  if (ev.event === "payment.captured" || ev.event === "order.paid" || ev.event === "payment_link.paid") {
+    const id = pay?.notes?.booking_id || ev.payload?.payment_link?.entity?.notes?.booking_id || (await store.findByOrder(pay?.order_id))?.id;
     if (id) await paid(String(id), pay.id, "webhook");
   }
   return 200;
@@ -234,7 +242,7 @@ const handle = async (req, res) => {
   const url = new URL(req.url, "http://x");
   // Razorpay's webhook is exempt: it is signature-checked and must never be dropped
   if (url.pathname.startsWith("/api/") && url.pathname !== "/api/razorpay/webhook" && limited(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a minute and try again." });
-  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { store, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, remoteUrl, body: rawBody, rates: RATES });
+  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { store, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, remoteUrl, body: rawBody, rates: RATES, gateway: LIVE ? rzp : null });
   if (req.method === "GET" && url.pathname.startsWith("/invoice/")) {
     const b = await store.get(url.pathname.slice(9));
     if (!b?.paid_at || !safeEq(notify.token(b.id, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
@@ -251,7 +259,7 @@ const handle = async (req, res) => {
     const b = await store.get(decodeURIComponent(url.pathname.slice(13)).toUpperCase());
     const em = (url.searchParams.get("email") || "").toLowerCase();
     // booking IDs are short, so the booker's email must match or it looks like the booking doesn't exist
-    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, ad: { type: b.type, cat: b.cat, sub: b.sub, child: b.child, text: b.text, enh: b.enh, w: b.w, h: b.h, color: b.color, page: b.page }, invoice_url: b.paid_at ? invoiceUrl(b) : "", clippings: (b.clippings || []).map((c, n) => ({ date: c.date, url: notify.clipPath(b, n, SECRET) })) }) : send(res, 404, { error: "Not found" });
+    return b && em && String(b.email).toLowerCase() === em ? send(res, 200, { id: b.id, status: b.status, items: b.items, dates: b.dates, total: b.amount_paise / 100, reason: b.status === "REJECTED" ? b.reject_reason || "" : "", ad: { type: b.type, cat: b.cat, sub: b.sub, child: b.child, text: b.text, enh: b.enh, w: b.w, h: b.h, color: b.color, page: b.page }, invoice_url: b.paid_at ? invoiceUrl(b) : "", clippings: (b.clippings || []).map((c, n) => ({ date: c.date, url: notify.clipPath(b, n, SECRET) })) }) : send(res, 404, { error: "Not found" });
   }
   if (req.method === "PUT" && url.pathname.startsWith("/api/upload/")) {
     const key = url.pathname.slice(12);
@@ -303,6 +311,14 @@ if (process.argv[2] === "--check") {
   assert.throws(() => checkBooking({ ...b, area: "" }), /area/);
   for (const x of ["bold", "tick", "bg", "web", "border"]) checkBooking({ ...b, enh: [x] }); // extras once crashed every booking
   assert.deepEqual(checkBooking({ ...b, enh: ["bold", "junk"] }).enh, ["bold"]);
+  const ops = require("./ops.js"), credit = { id: "A", agency: "G", paid_at: "x", payment_method: ops.CREDIT, amount_paise: 500, releases: [{ paper: "Sandesh", dates: [day] }] };
+  assert.equal(ops.outstanding([{ ...credit, status: "REJECTED" }], { id: "G", payments: [] }), 0, "a rejected ad is not owed");
+  assert.equal(ops.alerts([{ ...credit, status: "REJECTED" }], {}).cancel.length, 1, "the paper must be told to cancel");
+  assert.deepEqual(ops.changeCategory({ ...b, status: "PAID" }, { cat: "Sale", sub: "Furniture" }), { cat: "Sale", sub: "Furniture", child: "", area: "" });
+  assert.throws(() => ops.changeCategory({ ...b, status: "PUBLISHED" }, { cat: "Sale", sub: "Furniture" }), /no longer/);
+  assert.throws(() => ops.changeCategory({ ...b, status: "PAID" }, { cat: "Sale" }), /sub-category/);
+  const body = JSON.stringify({ event: "payment_link.paid", payload: {} });
+  webhook(body, "bad signature").then(code => assert.equal(code, 400, "an unsigned payment notice is refused"));
   const r = checkBooking({ ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] });
   assert.ok(r.quote && r.amount_paise === 0, "no rate card = quote request, not a charge");
   assert.throws(() => checkBooking({ ...b, items: [{ paper: "Sandesh", city: "Nowhere" }] }), /edition/);

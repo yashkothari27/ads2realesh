@@ -1,7 +1,7 @@
 // The desk's rules: due dates, releases to publishers, booking edits, staff, agencies and the GST report.
 // Plain functions over booking objects, so server.js --check can test them without a network.
 const crypto = require("node:crypto");
-const { P, quoteAll, wordCount, adRules, tooLong } = require("./site/pricing.js");
+const { P, quoteAll, wordCount, adRules, tooLong, CATS, SUBCATS, CHILDCATS, areasFor, REQUIRED_DOCS } = require("./site/pricing.js");
 const { gstSplit } = require("./notify.js");
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -32,8 +32,13 @@ const released = (b, paper, city, date) => (b.releases || []).some(r => !r.stale
 
 /* what needs doing: orders to send within a day (or late), and published dates still without a clipping */
 function alerts(bookings, papers, now = Date.now()) {
-  const release = [], clipping = [], today = istDay(now);
+  const release = [], clipping = [], cancel = [], today = istDay(now);
   for (const b of bookings) {
+    // the paper has the order for an ad that is now rejected or refunded
+    if (["REJECTED", "REFUNDED"].includes(b.status)) {
+      const open = (b.releases || []).filter(r => !r.cancelled && r.dates.some(d => d >= today));
+      if (open.length) cancel.push({ id: b.id, name: b.name, papers: [...new Set(open.map(r => r.paper))].join(", "), date: open.flatMap(r => r.dates).filter(d => d >= today).sort()[0] });
+    }
     if (["PAID", "APPROVED", "PUBLISHED"].includes(b.status)) for (const { paper, city } of b.items) for (const date of b.dates) {
       if (released(b, paper, city, date)) continue;
       const due = deadline(date, paperSettings(papers, paper));
@@ -45,7 +50,7 @@ function alerts(bookings, papers, now = Date.now()) {
     if (["APPROVED", "PUBLISHED"].includes(b.status)) for (const date of b.dates)
       if (date <= today && !(b.clippings || []).some(c => c.date === date)) clipping.push({ id: b.id, name: b.name, date, papers: [...new Set(b.items.map(i => i.paper))].join(", ") });
   }
-  return { release: release.sort((a, b) => a.due.localeCompare(b.due)), clipping: clipping.sort((a, b) => a.date.localeCompare(b.date)) };
+  return { cancel: cancel.sort((a, b) => a.date.localeCompare(b.date)), release: release.sort((a, b) => a.due.localeCompare(b.due)), clipping: clipping.sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
 /* ---------- edit a booking (the amount never changes here) ---------- */
@@ -83,6 +88,18 @@ function editBooking(b, input, now = Date.now()) {
 const cardPrice = b => { if (b.parent || !b.dates?.length) return null; const q = quoteAll(b); // a second bill or an enquiry has no card price
   return !q || q.req ? null : Math.round(q.total * 100); };
 
+/* ---------- move an ad to another category (the amount never changes here) ---------- */
+function changeCategory(b, input) {
+  if (!["QUOTE", "CREATED", "PAID", "APPROVED"].includes(b.status) || b.parent) throw bad("This booking's category can no longer be changed.");
+  const cat = String(input.cat || ""); if (!CATS.includes(cat)) throw bad("Choose a category.");
+  const sub = SUBCATS[cat] ? String(input.sub || "") : ""; if (SUBCATS[cat] && !SUBCATS[cat].includes(sub)) throw bad("Choose a sub-category.");
+  const kids = CHILDCATS[cat + "|" + sub], child = kids ? String(input.child || "") : ""; if (kids && !kids.includes(child)) throw bad("Choose a sub-child category.");
+  const areas = areasFor(cat, b.items), area = areas.length ? String(input.area || "") : ""; if (areas.length && !areas.includes(area)) throw bad("Choose the area of the property.");
+  const next = { cat, sub, child, area };
+  if (Object.keys(next).every(k => next[k] === (b[k] || ""))) throw bad("That is already the category.");
+  return next;
+}
+
 /* ---------- staff accounts ---------- */
 const USERNAME = /^[a-z0-9._-]{3,30}$/;
 const hashPassword = (password, salt = crypto.randomBytes(16).toString("hex")) => ({ salt, hash: crypto.scryptSync(String(password), salt, 32).toString("hex") });
@@ -119,7 +136,7 @@ function changeAgency(list, input) {
   return found ? list.map(x => x === found ? a : x) : [...list, a];
 }
 // billed on credit, minus what the agency has paid, in paise
-const billed = (bookings, agency) => bookings.filter(b => b.agency === agency.id && b.paid_at && b.payment_method === CREDIT && b.status !== "REFUNDED");
+const billed = (bookings, agency) => bookings.filter(b => b.agency === agency.id && b.paid_at && b.payment_method === CREDIT && !["REFUNDED", "REJECTED"].includes(b.status));
 const outstanding = (bookings, agency) => billed(bookings, agency).reduce((n, b) => n + b.amount_paise, 0) - agency.payments.reduce((n, p) => n + p.paise, 0);
 function statement(bookings, agency, month) {
   const inMonth = at => istDay(Date.parse(at)).startsWith(month);
@@ -139,4 +156,4 @@ function gstReport(bookings, month) {
   return { month, rows, totals: sum(live), b2b: sum(live.filter(r => r.kind === "B2B")), b2c: sum(live.filter(r => r.kind === "B2C")), refunded: sum(rows.filter(r => r.refunded)) };
 }
 
-module.exports = { bad, istDay, paperSettings, checkPapers, deadline, released, alerts, editBooking, cardPrice, hashPassword, passwordMatches, changeStaff, publicStaff, CREDIT, changeAgency, outstanding, statement, gstReport };
+module.exports = { changeCategory, bad, istDay, paperSettings, checkPapers, deadline, released, alerts, editBooking, cardPrice, hashPassword, passwordMatches, changeStaff, publicStaff, CREDIT, changeAgency, outstanding, statement, gstReport };

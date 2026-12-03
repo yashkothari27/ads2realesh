@@ -1,11 +1,15 @@
 // Admin dashboard: sign-in page (user "admin", password ADMIN_PASSWORD), then a signed session cookie. Use only over HTTPS when hosted.
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const { releaseOrder, sendRelease, gstSplit, waLink, link, sendRejected, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
+const { releaseOrder, sendRelease, gstSplit, waLink, link, sendRejected, sendRefunded, sendCategory, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
 const ops = require("./ops.js");
-const { P, rateFields, rateName, applyRates } = require("./site/pricing.js");
+const { P, CATS, SUBCATS, CHILDCATS, REQUIRED_DOCS, adRules, areasFor, rateFields, rateName, applyRates } = require("./site/pricing.js");
 
 // which status the desk may move a booking to; money-related moves go through "pay" and "REFUNDED"
 const NEXT = { EXTRA: ["REFUNDED"], QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
+const waiting = b => b.status === "CREATED" && !!b.payment_link;
+// the second bill for a price difference carries the booking's details, so its invoice reads the same
+const difference = (b, amount, reason) => ({ parent: b.id, parent_invoice: b.invoice_no, reason, type: b.type, cat: b.cat, sub: b.sub, child: b.child, area: b.area, items: b.items, dates: [], text: "", enh: [], w: b.w, h: b.h,
+  name: b.name, phone: b.phone, whatsapp: b.whatsapp, email: b.email, gstin: b.gstin, amount_paise: amount, status: "CREATED", created_at: new Date().toISOString() });
 const METHODS = ["Cash", "Bank/NEFT/RTGS", "Cheque/DD", "UPI (offline)", ops.CREDIT];
 const SENDABLE = ["APPROVED", "PUBLISHED"];
 const fails = new Map(); // ponytail: in-memory lockout; resets on restart
@@ -80,10 +84,10 @@ async function admin(req, res, url, ctx) {
   if (ownerOnly.includes(p) && !me.owner) return send(res, 403, { error: "Only the owner can do this." });
   if (req.method === "GET" && p === "/api/admin/bookings") {
     const all = await list(), papers = await settings("papers"), agencies = await settings("agencies");
-    return send(res, 200, { next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(), me, today: ops.istDay(), alerts: ops.alerts(all, papers),
+    return send(res, 200, { cats: CATS, subcats: SUBCATS, childcats: CHILDCATS, next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(), me, today: ops.istDay(), alerts: ops.alerts(all, papers),
       publishers: Object.fromEntries(P.map(x => [x.name, ops.paperSettings(papers, x.name).email])),
       agencies: agencies.map(a => ({ id: a.id, name: a.name, phone: a.phone, discount: a.discount, limit: a.limit, outstanding: ops.outstanding(all, a) })),
-      bookings: all.map(({ cost_paise, ...b }) => ({ ...b, ...(me.owner && cost_paise != null ? { cost_paise } : {}), gst: gstSplit(b.amount_paise, b.gstin), card_paise: ops.cardPrice(b),
+      bookings: all.map(({ cost_paise, ...b }) => ({ ...b, ...(me.owner && cost_paise != null ? { cost_paise } : {}), gst: gstSplit(b.amount_paise, b.gstin), card_paise: ops.cardPrice(b), areas: areasFor("Property", b.items),
         ...(b.paid_at ? { invoice_url: link(b, secret), wa_url: waLink(b, secret) } : {}), ...(["PAID", "APPROVED", "PUBLISHED"].includes(b.status) ? { release: releaseOrder(b) } : {}),
         clippings: (b.clippings || []).map((c, n) => ({ ...c, url: clipPath(b, n, secret), wa_url: waClip(b, n, secret) })) })) });
   }
@@ -142,14 +146,38 @@ async function admin(req, res, url, ctx) {
   const b = await store.get(String(body.id));
   if (!b) return send(res, 404, { error: "Booking not found." });
   const entry = (action, status) => ({ at: new Date().toISOString(), action, status, by: me.user });
+  // the link is cancelled at Razorpay first, so it can't be paid afterwards
+  const cancelLink = async x => { await ctx.gateway("/payment_links/" + encodeURIComponent(x.payment_link.id) + "/cancel", {});
+    await store.modify(x.id, y => { y.status = "REJECTED"; y.reject_reason = "Payment link cancelled"; }); };
+  const awaited = async () => (await list()).filter(x => x.parent === b.id && waiting(x));
   // applies a change to the newest copy of the booking and notes it in the history
   const apply = (action, change) => store.modify(b.id, x => { change(x); x.history = [...(x.history || []), entry(action, x.status)]; });
   if (p === "/api/admin/status") {
-    if (!NEXT[b.status]?.includes(body.status) || (body.status === "PAID" && !b.paid_at)) return bad(`Can't change ${b.status} to ${body.status}.`);
+    if (!NEXT[b.status]?.includes(body.status) || (["PAID", "REFUNDED"].includes(body.status) && !b.paid_at)) return bad(`Can't change ${b.status} to ${body.status}.`);
     const reason = String(body.reason || "").trim().slice(0, 300);
+    if (["APPROVED", "PUBLISHED"].includes(body.status) && (await awaited()).length) return bad("Waiting for the extra payment. Check or cancel the payment link first.");
     if (body.status === "REJECTED" && !reason) return bad("Write why the booking is rejected.");
-    await apply("status", x => { x.status = body.status; if (body.status === "REJECTED") x.reject_reason = reason; });
-    if (body.status === "REJECTED" && b.email) await sendRejected({ ...b, reject_reason: reason }); // enquiries have no email
+    const current = await apply("status", x => {
+      x.status = body.status;
+      if (body.status === "REJECTED") { x.reject_reason = reason; for (const r of x.releases || []) r.stale = true; } // send again if reinstated
+      else if (body.status === "PAID") { delete x.reject_reason; delete x.late_payment; delete x.reject_notify; }
+    });
+    // enquiries have no email
+    const [key, tell] = body.status === "REJECTED" ? ["reject_notify", sendRejected] : body.status === "REFUNDED" ? ["refund_notify", sendRefunded] : [];
+    const out = { ok: true };
+    if (tell && current.email) { const notify = await tell(current); await store.modify(b.id, x => { x[key] = notify; }); out.notify = notify; }
+    if (["REJECTED", "REFUNDED"].includes(body.status)) {
+      const todo = [];
+      if ((current.releases || []).some(r => !r.cancelled)) todo.push("Tell the publisher to cancel: this ad was already sent to them.");
+      if (ctx.gateway) for (const x of await awaited()) await cancelLink(x).catch(e => todo.push(`Cancel the payment link for ${x.id} in Razorpay.`));
+      const open = (await list()).filter(x => x.parent === b.id && x.paid_at && x.status !== "REFUNDED");
+      if (open.length) todo.push(`Also refund the second bill ${open.map(x => x.id).join(", ")}.`);
+      if (todo.length) out.message = todo.join(" ");
+    }
+    return send(res, 200, out);
+  } else if (p === "/api/admin/release-cancelled") {
+    if (!["REJECTED", "REFUNDED"].includes(b.status) || !(b.releases || []).some(r => !r.cancelled)) return bad("There is no release to cancel.");
+    await apply("release cancelled", x => { for (const r of x.releases) { r.cancelled ||= new Date().toISOString(); r.stale = true; } });
   } else if (p === "/api/admin/pay") { // cash, bank transfer, or a quote the customer accepted and paid
     const amount = Math.round(+body.amount * 100), ref = String(body.reference || "").trim().slice(0, 80);
     if (b.paid_at || !["CREATED", "QUOTE"].includes(b.status)) return bad("This booking can't take a payment.");
@@ -160,6 +188,7 @@ async function admin(req, res, url, ctx) {
       const owed = ops.outstanding(await list(), agency);
       if (owed + amount > agency.limit * 100) return bad(`Over the credit limit. ${agency.name} owes ₹${(owed / 100).toFixed(2)} of ₹${agency.limit}.`);
     }
+    if (b.payment_link && ctx.gateway) await ctx.gateway("/payment_links/" + encodeURIComponent(b.payment_link.id) + "/cancel", {});
     await paid(b.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
     await apply("payment", () => {});
   } else if (p === "/api/admin/correction") { // the desk asked the customer to fix the ad (empty note = sorted)
@@ -172,8 +201,7 @@ async function admin(req, res, url, ctx) {
     if (!b.paid_at || ["REFUNDED", "REJECTED"].includes(b.status) || b.parent) return bad("A second bill is only for a paid booking that isn't rejected or refunded.");
     if (!(amount >= 100) || !METHODS.includes(body.method) || body.method === ops.CREDIT || !ref || !reason) return bad("Enter the extra amount, method, reference and reason.");
     if ((await list()).some(x => x.parent === b.id && x.razorpay_payment_id === ref && x.status !== "REFUNDED")) return bad("A second bill with this reference already exists.");
-    const extra = { parent: b.id, parent_invoice: b.invoice_no, reason, type: b.type, cat: b.cat, sub: b.sub, child: b.child, area: b.area, items: b.items, dates: [], text: "", enh: [], w: b.w, h: b.h,
-      name: b.name, phone: b.phone, whatsapp: b.whatsapp, email: b.email, gstin: b.gstin, amount_paise: amount, status: "CREATED", created_at: new Date().toISOString() };
+    const extra = difference(b, amount, reason);
     let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = "A2R-" + crypto.randomInt(10000, 100000); } while (!(await store.insert(extra)));
     await paid(extra.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
     await store.modify(extra.id, x => { x.status = "EXTRA"; }); // billing only: nothing to review or release
@@ -189,8 +217,54 @@ async function admin(req, res, url, ctx) {
     });
     const resend = (b.releases || []).length && (changed.text !== undefined || changed.dates);
     return send(res, 200, { ok: true, message: resend ? "Saved. The publisher has the earlier version: send the release order again." : "Saved." });
+  } else if (p === "/api/admin/category") {
+    const next = ops.changeCategory(b, body);
+    const current = await apply("category", x => {
+      x.edits = [...(x.edits || []), { at: new Date().toISOString(), by: me.user, was: Object.fromEntries(Object.keys(next).map(k => [k, x[k] ?? ""])) }];
+      Object.assign(x, next);
+      for (const r of x.releases || []) r.stale = true; // the paper has the old heading
+    });
+    const notify = current.email ? await sendCategory(current) : null;
+    if (notify) await store.modify(b.id, x => { x.category_notify = notify; });
+    // what the desk still has to look at: price, the paper, documents, wording
+    const price = ops.cardPrice(current), todo = ["Category changed."];
+    if (price != null && b.amount_paise && price !== b.amount_paise) todo.push(`Today's rate for it is ₹${(price / 100).toFixed(2)}, booked ₹${(b.amount_paise / 100).toFixed(2)}.`);
+    if ((b.releases || []).length) todo.push("Send the release order to the publisher again.");
+    if (REQUIRED_DOCS[current.cat] && !current.docKey) todo.push(`Collect: ${REQUIRED_DOCS[current.cat]}.`);
+    const rule = current.type === "ct" && adRules(current.cat, current.text, [current.sub, current.child])[0];
+    if (rule) todo.push("Check the wording: " + rule);
+    return send(res, 200, { ok: true, message: todo.join(" "), ...(notify ? { notify } : {}) });
+  } else if (p === "/api/admin/difference") { // the price went up: send a payment link for only the difference
+    if (!b.paid_at || ["REFUNDED", "REJECTED"].includes(b.status) || b.parent) return bad("A difference link is only for a paid booking that isn't rejected or refunded.");
+    if (!ctx.gateway) return bad("Razorpay isn't set up, so a link can't be made. Collect the money and use \"Record money already received\".");
+    const kids = (await list()).filter(x => x.parent === b.id);
+    if (kids.some(waiting)) return bad("A payment link is already waiting. Cancel it before making another.");
+    const total = Math.round(+body.total * 100), reason = String(body.reason || "").trim().slice(0, 200);
+    const already = b.amount_paise + kids.filter(x => x.paid_at && x.status !== "REFUNDED").reduce((n, x) => n + x.amount_paise, 0), amount = total - already;
+    if (!reason) return bad("Write what changed.");
+    if (!(amount >= 100) || amount > 1e9) return bad(`The new total must be more than ₹${(already / 100).toFixed(2)} already paid. If the price went down, refund in Razorpay.`);
+    const extra = difference(b, amount, reason);
+    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = "A2R-" + crypto.randomInt(10000, 100000); } while (!(await store.insert(extra)));
+    let link;
+    try {
+      link = await ctx.gateway("/payment_links", { amount, currency: "INR", reference_id: extra.id, description: `Difference for booking ${b.id}`, notes: { booking_id: extra.id },
+        customer: { name: b.name, contact: "+91" + b.phone, ...(b.email ? { email: b.email } : {}) }, notify: { sms: false, email: false } });
+    } catch (e) { await store.modify(extra.id, x => { x.status = "REJECTED"; x.reject_reason = "Payment link could not be made"; }); return send(res, 502, { error: "Razorpay didn't make the link: " + e.message }); }
+    await store.modify(extra.id, x => { x.payment_link = { id: link.id, url: link.short_url }; });
+    await apply("difference link " + extra.id, () => {});
+    return send(res, 200, { ok: true, url: link.short_url, amount, message: `Payment link for ₹${(amount / 100).toFixed(2)} made. Send it on WhatsApp.` });
+  } else if (p === "/api/admin/link-check" || p === "/api/admin/link-cancel") {
+    if (!waiting(b) || !ctx.gateway) return bad("No payment link is waiting on this booking.");
+    const link = await ctx.gateway("/payment_links/" + encodeURIComponent(b.payment_link.id), null, "GET");
+    if (link.status === "paid") { // also covers a webhook that never arrived
+      await paid(b.id, link.payments?.[0]?.payment_id || link.id, "payment link");
+      return send(res, 200, { ok: true, message: "Payment received. You can move ahead." });
+    }
+    if (p === "/api/admin/link-check") return send(res, 200, { ok: true, message: "Not paid yet." });
+    await cancelLink(b);
   } else if (p === "/api/admin/release") {
     if (!SENDABLE.includes(b.status)) return bad("Approve the ad before releasing it.");
+    if ((await awaited()).length) return bad("Waiting for the extra payment. Check or cancel the payment link first.");
     const item = b.items[body.n]; if (!Number.isInteger(body.n) || !item) return bad("Choose an edition.");
     let to = "";
     if (body.how === "email") {

@@ -587,5 +587,6 @@ window.A2R_T = {
 "Building material":["निर्माण सामग्री","બાંધકામ સામગ્રી"],
 "Animals and pets":["पशु और पालतू","પશુ અને પાલતુ"],
 "Other items":["अन्य सामान","અન્ય વસ્તુઓ"],
+"Reason":["कारण","કારણ"],
 "Keep this ID: with your email it shows your booking status.":["यह ID रखें: ईमेल के साथ इससे बुकिंग की स्थिति दिखती है।","આ ID સાચવો: ઈમેલ સાથે તેનાથી બુકિંગની સ્થિતિ દેખાય છે."],
 };

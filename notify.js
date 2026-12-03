@@ -102,6 +102,16 @@ async function sendRejected(b) {
   return deliverTo(b, `Booking ${b.id}: not accepted`, `<p>Hello ${esc(b.name)},</p><p>Your ad booking ${esc(b.id)} was not accepted.</p><p>Reason: ${esc(b.reject_reason)}</p>${b.paid_at ? "<p>Our desk will contact you about your payment.</p>" : ""}`);
 }
 
+// a refund was recorded; agency-credit bookings had no money taken, so they are only told it is cancelled
+async function sendRefunded(b) {
+  const money = b.payment_method === "Agency credit" ? "It has been removed from your account." : `We have recorded a refund of ${rupees(b.amount_paise)}. Your bank may take a few working days to show it.`;
+  return deliverTo(b, `Booking ${b.id}: refund`, `<p>Hello ${esc(b.name)},</p><p>About your ad booking ${esc(b.id)}: ${esc(money)}</p>`);
+}
+
+async function sendCategory(b) {
+  return deliverTo(b, `Booking ${b.id}: category changed`, `<p>Hello ${esc(b.name)},</p><p>Your ad booking ${esc(b.id)} is now under: <b>${esc([b.cat, b.sub, b.child, b.area].filter(Boolean).join(" › "))}</b>.</p><p>Please reply if this is not right.</p>`);
+}
+
 // published clippings: a private link per clipping, n = its position in b.clippings
 const clipPath = (b, n, secret) => `/clipping/${b.id}/${n}?t=${token(`${b.id}/clip/${n}`, secret)}`;
 const clipLink = (b, n, secret) => base() + clipPath(b, n, secret);
@@ -114,4 +124,4 @@ const waClip = (b, n, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { sendCategory, sendRefunded, sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

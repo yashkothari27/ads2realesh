@@ -714,6 +714,7 @@ function showBookings(list,who){
   <div class="bk-head"><h3>${esc(b.id)}</h3><span class="st ${TONE[b.status]||""}">${esc(STATUS[b.status]||b.status)}</span></div>
   <p class="muted sm">${(b.items||[]).map(i=>esc(i.paper)+", "+esc(i.city)).join("; ")}<br>${(b.dates||[]).map(fmt).join(", ")}</p>
   <p class="bk-total">${b.total?inr(b.total):"Price to be quoted"}</p>
+  ${b.reason?`<p class="sm"><b>Reason</b>: <span data-noi18n>${esc(b.reason)}</span></p>`:""}
   ${b.status==="CREATED"?`<p class="sm">Payment not received yet. Message us to pay for this booking.</p>`:""}
   <div class="bk-acts">${b.status==="CREATED"?`<a class="btn sm primary" href="${waAbout("Payment for booking",b.id)}">Help with payment</a>`:""}
    ${b.invoice_url?`<a class="btn sm primary" href="${esc(b.invoice_url)}" target="_blank" rel="noopener">Invoice</a>`:""} ${clipLinks(b)}

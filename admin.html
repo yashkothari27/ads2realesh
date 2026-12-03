@@ -93,6 +93,8 @@ const LABEL = {QUOTE:"Quote requested",CREATED:"Payment pending",PAID:"Paid, to 
 const ACT = {APPROVED:"Approve for publishing",PUBLISHED:"Mark published",REJECTED:"Reject",REFUNDED:"Mark refunded"};
 const EXTRA = {bold:"Bold",tick:"Tick mark",bg:"Colour background",web:"Web listing",border:"Border"};
 const badge = s => `<span class="badge ${esc(s)}">${esc(LABEL[s]||s)}</span>`;
+// money was taken for a rejected ad and has not been returned
+const refundDue = b => b.status==="REJECTED" && b.paid_at && b.payment_method!=="Agency credit";
 let data, open = "";
 async function api(url, body){
   const r = await fetch(url, body ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)} : undefined);
@@ -118,8 +120,56 @@ function draw(){
   const filtered = ["q","status","from","to"].some(id=>$(id).value);
   $("clear").hidden = !filtered;
   $("rows").innerHTML = list.map(b=>`<tr data-row><td class="c-id"><button class="id" data-id="${esc(b.id)}">${esc(b.id)}</button><br><small>${when(b.created_at)}</small>${b.correction?'<br><small class="late">Waiting for correction</small>':""}</td><td class="c-who">${esc(b.name)}<br><small>${esc(b.phone)}</small></td><td class="c-ad">${esc(b.cat)}${b.sub&&b.sub!==b.cat?`<br><small>${esc(b.sub)}</small>`:""}</td>
-    <td class="c-ed">${esc(b.items[0].paper)}, ${esc(b.items[0].city)}${b.items.length>1?`<br><small>+${b.items.length-1} more</small>`:""}</td><td class="c-date nw">${b.dates.length?nice(b.dates[0]):"-"}${b.dates.length>1?`<br><small>+${b.dates.length-1} more</small>`:""}</td><td class="c-amt num">${b.amount_paise?inr(b.amount_paise):"<small>To quote</small>"}</td><td class="c-st">${badge(b.status)}</td></tr>`).join("")
+    <td class="c-ed">${esc(b.items[0].paper)}, ${esc(b.items[0].city)}${b.items.length>1?`<br><small>+${b.items.length-1} more</small>`:""}</td><td class="c-date nw">${b.dates.length?nice(b.dates[0]):"-"}${b.dates.length>1?`<br><small>+${b.dates.length-1} more</small>`:""}</td><td class="c-amt num">${b.amount_paise?inr(b.amount_paise):"<small>To quote</small>"}</td><td class="c-st">${badge(b.status)}${refundDue(b)?'<br><small class="late">Refund due</small>':""}</td></tr>`).join("")
     || `<tr><td colspan="7" class="empty">${data.bookings.length?`<p>No bookings match these filters.</p><button type="button" data-clear>Clear filters</button>`:`<p>No bookings yet. They appear here as soon as a customer submits one.</p>`}</td></tr>`;
+}
+const wa = (n, text) => "https://wa.me/91"+n+"?text="+encodeURIComponent(text);
+function cancelHTML(b){
+  const sent = (b.releases||[]).filter(r=>!r.cancelled); if(!sent.length) return "";
+  return `<section><h3>Cancel with the publisher</h3><p class="late">This ad was already sent to the newspaper. It can still print until they cancel it.</p>${sent.map(r=>{ const to = data.publishers[r.paper], body = `Please cancel order ${b.id} for ${r.paper}, ${r.city}, dated ${r.dates.join(", ")}. Do not publish it. Kindly confirm.`;
+    return `<div class="row"><strong>${esc(r.paper)}, ${esc(r.city)}</strong><a class="btn" href="mailto:${esc(to||"")}?subject=${encodeURIComponent("Cancel order "+b.id)}&body=${encodeURIComponent(body)}">Write cancellation email</a></div>`; }).join("")}<div class="acts"><button data-do="cancelled">Publisher has been told</button></div></section>`;
+}
+function secondBillsHTML(b){
+  const open = data.bookings.filter(x=>x.parent===b.id&&x.paid_at&&x.status!=="REFUNDED"); if(!open.length) return "";
+  return `<section><h3>Second bill still not refunded</h3>${open.map(x=>`<div class="acts"><span>${esc(x.id)}: ${inr(x.amount_paise)}</span><button data-open="${esc(x.id)}">Open</button></div>`).join("")}</section>`;
+}
+const opts = (list, picked, first) => `<option value="">${first}</option>`+(list||[]).map(x=>`<option ${x===picked?"selected":""}>${esc(x)}</option>`).join("");
+// fills the lower lists for what is picked above them
+function catLists(b, cat, sub, child, area){
+  const subs = data.subcats[cat], kids = data.childcats[cat+"|"+sub], areas = cat==="Property" ? b.areas : [];
+  $("c-sub").innerHTML = opts(subs, sub, "Choose sub-category"); $("c-sub").parentElement.hidden = !subs;
+  $("c-child").innerHTML = opts(kids, child, "Choose sub-child"); $("c-child").parentElement.hidden = !kids;
+  $("c-area").innerHTML = opts(areas, area, "Choose area"); $("c-area").parentElement.hidden = !areas.length;
+}
+const linkText = (b, url, amount) => `Hello ${b.name}, as discussed, your ad booking ${b.parent||b.id} has changed. Please pay the difference of ${inr(amount)} here: ${url}\n\nWe will go ahead once the payment is received.\n\nA & M Associates`;
+function differenceHTML(b){
+  const kids = data.bookings.filter(x=>x.parent===b.id), wait = kids.find(x=>x.status==="CREATED"&&x.payment_link);
+  const done = kids.filter(x=>x.paid_at).map(x=>`<p><a href="${esc(x.invoice_url)}" target="_blank" rel="noopener">${esc(x.invoice_no)}</a>: ${inr(x.amount_paise)} received, ${esc(x.reason)}${x.status==="REFUNDED"?" (refunded)":""}</p>`).join("");
+  if (wait) return done+`<p class="late">Waiting for ${inr(wait.amount_paise)}: ${esc(wait.reason)}. Approval and release are on hold.</p>
+    <div class="acts"><a class="btn" href="${esc(wa(b.whatsapp||b.phone, linkText(b, wait.payment_link.url, wait.amount_paise)))}" target="_blank" rel="noopener">Send link on WhatsApp</a><button class="main" data-do="link-check" data-id2="${esc(wait.id)}">Check payment</button><button data-do="link-cancel" data-id2="${esc(wait.id)}">Cancel link</button></div>`;
+  const paid = b.amount_paise + kids.filter(x=>x.paid_at&&x.status!=="REFUNDED").reduce((n,x)=>n+x.amount_paise,0);
+  return done+`<p><small>Paid so far: ${inr(paid)}.${b.card_paise!=null?` Today's rate card for the booking as saved: ${inr(b.card_paise)}.`:""} Enter the new total; the customer pays only the difference.</small></p>
+    <div class="acts"><label class="field">New total incl. GST (₹)<input id="d-total" type="number" min="1" step="0.01" inputmode="decimal" value="${b.card_paise!=null&&b.card_paise>paid?b.card_paise/100:""}"></label><label class="field">What changed<input id="d-why" maxlength="200"></label><button class="main" data-do="difference">Make payment link and send on WhatsApp</button></div>`;
+}
+const waitingKid = b => data.bookings.find(x=>x.parent===b.id&&x.status==="CREATED"&&x.payment_link);
+function todo(b){
+  if (b.parent) return b.paid_at ? "Difference received. Nothing to do here." : "Waiting for the customer to pay this difference.";
+  if (waitingKid(b)) return "Waiting for the difference to be paid. Send the link again if needed.";
+  if (refundDue(b)) return "Send the money back in Razorpay, then press \"Mark refunded\".";
+  if (["REJECTED","REFUNDED"].includes(b.status) && (b.releases||[]).some(r=>!r.cancelled)) return "Tell the newspaper to cancel, then press \"Publisher has been told\".";
+  if (b.correction) return "Waiting for the customer's reply on WhatsApp. Update the ad, then press \"Correction received\".";
+  if (b.status==="QUOTE") return "Give the customer a price. When they pay, record the payment.";
+  if (b.status==="CREATED") return "Not paid yet. Follow up, or record an offline payment.";
+  if (b.status==="PAID") return "Check the ad and documents, then approve or reject.";
+  const unsent = b.items.some(it=>!(b.releases||[]).some(r=>!r.stale&&r.paper===it.paper&&r.city===it.city));
+  if (b.status==="APPROVED") return unsent ? "Send the release order to the newspaper." : "Upload the clipping after it prints.";
+  if (b.status==="PUBLISHED") return b.dates.some(d=>!(b.clippings||[]).some(c=>c.date===d)) ? "Upload the remaining clippings." : "Done. Nothing left to do.";
+  return "Closed. Nothing left to do.";
+}
+// asks Razorpay about a waiting link, so nobody has to remember to press "Check payment"
+async function autoCheck(b){
+  const kid = waitingKid(b) || (b.status==="CREATED"&&b.payment_link ? b : null); if(!kid) return;
+  try { const out = await api("/api/admin/link-check",{id:kid.id}); if(out.message==="Not paid yet.") return; await refresh(); if(open===b.id&&$("dlg").open){ detail(); say(out.message); } } catch {}
 }
 function detail(){
   const b = data.bookings.find(x=>x.id===open); if(!b) return;
@@ -127,7 +177,7 @@ function detail(){
   const line = (k,v,c="") => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`;
   const file = (key,name) => key ? `<a href="/api/admin/file?key=${encodeURIComponent(key)}">${esc(name||"Download")}</a>` : "";
   const sent = c => { const n = b.notify?.[c]; return n ? `${esc(n.status)} · ${when(n.at)}${n.error?" · "+esc(n.error):""}` : ""; };
-  const next = (data.next[b.status]||[]).filter(s=>s!=="PAID"||b.paid_at), publishing = ["APPROVED","PUBLISHED"].includes(b.status);
+  const next = (data.next[b.status]||[]).filter(s=>!["PAID","REFUNDED"].includes(s)||b.paid_at), publishing = ["APPROVED","PUBLISHED"].includes(b.status);
   const owner = data.me.owner, agency = data.agencies.find(a=>a.id===b.agency);
   const sentFor = it => (b.releases||[]).filter(r=>r.paper===it.paper&&r.city===it.city);
   const canSend = ["APPROVED","PUBLISHED"].includes(b.status);
@@ -137,8 +187,10 @@ function detail(){
   const editable = ["QUOTE","CREATED","PAID","APPROVED"].includes(b.status);
   const button = s => `<button data-status="${s}" class="${s==="APPROVED"||s==="PAID"?"main":s==="REJECTED"||s==="REFUNDED"?"danger":""}${s==="REFUNDED"?" end":""}">${ACT[s]||"Mark "+LABEL[s].toLowerCase()}</button>`;
   const pay = !b.paid_at&&["CREATED","QUOTE"].includes(b.status);
+  queueMicrotask(()=>{ if($("c-cat")) catLists(b, b.cat, b.sub, b.child, b.area); });
   $("dtitle").innerHTML = `<h2>${esc(b.id)}</h2><p>${badge(b.status)}${b.correction?'<span class="late">Waiting for correction</span>':""}<strong>${b.amount_paise?inr(b.amount_paise):"Amount to quote"}</strong></p>`;
   $("detail").innerHTML = `
+   <section><p><strong>Next: ${esc(todo(b))}</strong></p></section>
    ${pay?`<section><h3>Record an offline payment</h3><div class="acts"><label class="field">Amount incl. GST (₹)<input id="amt" type="number" min="1" step="0.01" inputmode="decimal" value="${b.amount_paise?b.amount_paise/100:""}"></label><label class="field">Method<select id="method">${data.methods.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label><label class="field">Receipt / UTR no.<input id="ref"></label></div><div class="acts"><button class="main" data-do="pay">Record payment</button>${next.map(button).join("")}</div></section>`
      : next.length?`<section><h3>Next step</h3><div class="acts">${next.map(button).join("")}</div></section>`:""}
    ${b.release?`<section><details id="ro"><summary class="btn">Release order</summary><div class="ro">${b.release.html}</div><div class="acts"><button class="main" data-do="copyrelease">Copy for email</button></div></details>
@@ -146,7 +198,9 @@ function detail(){
    ${publishing||b.clippings.length?`<section><h3>Published clippings</h3>
      ${b.clippings.map((c,n)=>`<div class="acts"><span class="field">${nice(c.date)}<small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button></div>`).join("")}
      ${publishing?`<div class="acts"><label class="field">Publish date<select id="cdate">${b.dates.map(d=>`<option value="${esc(d)}">${nice(d)}</option>`).join("")}</select></label><label class="field">Clipping (PDF, JPG, PNG)<input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png"></label></div><div class="acts"><button class="${b.status==="APPROVED"?"main":""}" data-do="clip">Upload and send clipping</button></div>`:""}</section>`:""}
-   ${b.status==="REJECTED"&&b.reject_reason?`<section><p class="late">Rejected: ${esc(b.reject_reason)}</p><div class="acts"><button data-do="tellreject">Tell the customer on WhatsApp</button></div></section>`:""}
+   ${b.status==="REJECTED"&&b.reject_reason?`<section><p class="late">Rejected: ${esc(b.reject_reason)}</p>${refundDue(b)?`<p class="late">Refund due: ${inr(b.amount_paise)}${b.late_payment?" (paid after the booking was rejected)":""}. Send it back, then mark refunded.</p>`:""}${b.reject_notify?`<p><small>Rejection email: ${esc(b.reject_notify.email.status)}</small></p>`:""}<div class="acts"><button data-do="tellreject">Tell the customer on WhatsApp</button></div></section>`:""}
+   ${["REJECTED","REFUNDED"].includes(b.status)?cancelHTML(b)+secondBillsHTML(b):""}
+   ${b.status==="REFUNDED"?`<section><p>Refunded.${b.refund_notify?` <small>Refund email: ${esc(b.refund_notify.email.status)}</small>`:""}</p><div class="acts"><button data-do="tellrefund">Tell the customer on WhatsApp</button></div></section>`:""}
    <section><h3>Advertisement</h3>${editable?`${b.correction?`<p class="late">Waiting for correction since ${when(b.correction.at)}: ${esc(b.correction.note)}</p>`:""}
      <textarea id="e-text" rows="4" maxlength="1200" aria-label="Ad text">${esc(b.text)}</textarea>
      <div class="acts"><button data-do="savetext">Save corrected ad</button></div>
@@ -156,11 +210,16 @@ function detail(){
      ${row("Editions",b.items.map(i=>esc(i.paper+", "+i.city)).join("<br>"))}${row("Publish dates",b.dates.map(nice).join("<br>"))}${row("Extras",esc((b.enh||[]).map(x=>EXTRA[x]||x).join(", ")))}
      ${row("Artwork",file(b.fileKey,b.file))}${row("Document",file(b.docKey,b.doc))}</dl></section>
    ${b.parent?`<section><p>Second bill for booking <strong>${esc(b.parent)}</strong> (invoice ${esc(b.parent_invoice)}): ${esc(b.reason)}</p></section>`:""}
-   ${b.paid_at&&!["REFUNDED","REJECTED"].includes(b.status)&&!b.parent?`<section><h3>Bill the difference</h3>
-     ${data.bookings.filter(x=>x.parent===b.id).map(x=>`<p><a href="${esc(x.invoice_url)}" target="_blank" rel="noopener">${esc(x.invoice_no)}</a>: ${inr(x.amount_paise)}, ${esc(x.reason)}${x.status==="REFUNDED"?" (refunded)":""}</p>`).join("")}
-     <p><small>Use this when the price went up after payment. Collect the money first; this issues a second numbered invoice.</small></p>
-     <div class="acts"><label class="field">Extra amount incl. GST (₹)<input id="x-amt" type="number" min="1" step="0.01" inputmode="decimal"></label><label class="field">Method<select id="x-method"><option>Cash</option><option>UPI (offline)</option><option>Bank/NEFT/RTGS</option><option>Cheque/DD</option></select></label><label class="field">Receipt / UTR no.<input id="x-ref" maxlength="80"></label><label class="field">Reason<input id="x-why" maxlength="200" placeholder="12 more words"></label><button class="main" data-do="extra">Create second bill</button></div></section>`:""}
-   ${editable?`<section><details><summary class="btn">Edit booking</summary><p style="margin:12px 0 8px"><small>The amount does not change. ${b.card_paise!=null&&b.amount_paise&&b.card_paise!==b.amount_paise?`Today's rate card gives ${inr(b.card_paise)} for this booking as saved.`:""}</small></p>
+   ${b.paid_at&&!["REFUNDED","REJECTED"].includes(b.status)&&!b.parent?`<section><h3>Price difference</h3>
+     ${differenceHTML(b)}
+     <details><summary class="btn">Record money already received</summary><p><small>Only when it was paid by cash, UPI or bank. This issues a second numbered invoice.</small></p>
+     <div class="acts"><label class="field">Extra amount incl. GST (₹)<input id="x-amt" type="number" min="1" step="0.01" inputmode="decimal"></label><label class="field">Method<select id="x-method"><option>Cash</option><option>UPI (offline)</option><option>Bank/NEFT/RTGS</option><option>Cheque/DD</option></select></label><label class="field">Receipt / UTR no.<input id="x-ref" maxlength="80"></label><label class="field">Reason<input id="x-why" maxlength="200" placeholder="12 more words"></label><button class="main" data-do="extra">Create second bill</button></div></details></section>`:""}
+   ${editable&&!b.parent?`<section><details id="catbox"><summary class="btn">Change category</summary>
+     <div class="acts"><label class="field">Category<select id="c-cat">${opts(data.cats, b.cat, "Choose category")}</select></label><label class="field">Sub-category<select id="c-sub"></select></label><label class="field">Sub-child<select id="c-child"></select></label><label class="field">Area<select id="c-area"></select></label></div>
+     <p><small>The amount does not change. If the price goes up, use "Price difference" below. The customer is told by WhatsApp (you press send) and by email if set up.</small></p>
+     <div class="acts"><button class="main" data-do="category">Save and tell on WhatsApp</button></div></details>
+     ${b.category_notify?`<p><small>Category email: ${esc(b.category_notify.email.status)}</small></p>`:""}</section>`:""}
+   ${editable&&!b.parent?`<section><details><summary class="btn">Edit booking</summary><p style="margin:12px 0 8px"><small>The amount does not change. ${b.card_paise!=null&&b.amount_paise&&b.card_paise!==b.amount_paise?`Today's rate card gives ${inr(b.card_paise)} for this booking as saved.`:""}</small></p>
      <div class="acts"><label class="field">Publish dates (year-month-day, separated by commas)<input id="e-dates" value="${esc(b.dates.join(", "))}"></label></div>
      <div class="acts"><label class="field">Name<input id="e-name" value="${esc(b.name)}" ${b.paid_at?"disabled":""}></label><label class="field">GSTIN<input id="e-gstin" value="${esc(b.gstin)}" ${b.paid_at?"disabled":""}></label></div>
      <div class="acts"><label class="field">Mobile<input id="e-phone" inputmode="numeric" maxlength="10" value="${esc(b.phone)}"></label><label class="field">Email<input id="e-email" type="email" value="${esc(b.email)}"></label></div>
@@ -177,9 +236,10 @@ function detail(){
    <section><h3><label for="note">Desk note</label></h3><textarea id="note" rows="3">${esc(b.note)}</textarea><button data-do="note">Save note</button></section>`;
 }
 function drawDue(){
-  const { release, clipping } = data.alerts;
-  const box = (title, list, f, none) => `<section><h3>${title} (${list.length})</h3>${list.length?`<ul>${list.map(x=>`<li><span>${f(x)}</span><button data-go="${esc(x.id)}">Open</button></li>`).join("")}</ul>`:`<small>${none}</small>`}</section>`;
-  $("due").innerHTML = box("Release to publisher", release, x=>`<b class="${x.late?"late":""}">${x.late?"Late":"Due "+when(x.due)}</b> · ${esc(x.paper)}, ${esc(x.city)} for ${nice(x.date)}<br><small>${esc(x.id)} · ${esc(x.name)}${x.approve?" · approve first":""}</small>`, "Nothing due in the next 24 hours.")
+  const { release, clipping, cancel } = data.alerts;
+  const box = (title, list, f, none) => `<section><h3>${title} (${list.length})</h3>${list.length?`<ul>${list.map(x=>`<li><span>${f(x)}</span><button data-go="${esc((x.id??x[0].id))}">Open</button></li>`).join("")}</ul>`:`<small>${none}</small>`}</section>`;
+  const stuck = data.bookings.map(b=>[b, refundDue(b)?`Refund due ${inr(b.amount_paise)}`:waitingKid(b)?`Waiting for difference ${inr(waitingKid(b).amount_paise)}`:b.correction?"Waiting for correction":""]).filter(x=>x[1]);
+  $("due").innerHTML = (stuck.length?box("Needs follow-up", stuck, ([b,why])=>`<b class="late">${why}</b><br><small>${esc(b.id)} · ${esc(b.name)}</small>`, ""):"") + (cancel.length?box("Cancel with publisher", cancel, x=>`<b class="late">${nice(x.date)}</b> · ${esc(x.papers)}<br><small>${esc(x.id)} · ${esc(x.name)}</small>`, ""):"") + box("Release to publisher", release, x=>`<b class="${x.late?"late":""}">${x.late?"Late":"Due "+when(x.due)}</b> · ${esc(x.paper)}, ${esc(x.city)} for ${nice(x.date)}<br><small>${esc(x.id)} · ${esc(x.name)}${x.approve?" · approve first":""}</small>`, "Nothing due in the next 24 hours.")
     + box("Waiting for clipping", clipping, x=>`${nice(x.date)} · ${esc(x.papers)}<br><small>${esc(x.id)} · ${esc(x.name)}</small>`, "Every published ad has its clipping.");
 }
 const TABS = [["bookings","Bookings"],["publishers","Publishers"],["rates","Rates"],["agencies",'Agencies<span class="beta">Beta</span>'],["staff","Staff"],["gst","GST report"]];
@@ -226,7 +286,7 @@ $("v-other").addEventListener("click",async e=>{
   t.disabled=true; note(""); try { await api(url,body); await show(view); note(done); } catch(x){ t.disabled=false; note(x.message,true); }
 });
 $("due").addEventListener("click",e=>{ const t=e.target.closest("[data-go]"); if(t) openBooking(t.dataset.go); });
-function openBooking(id){ open = id; say(""); detail(); $("dlg").showModal(); $("detail").scrollTop = 0; }
+function openBooking(id){ open = id; say(""); detail(); $("dlg").showModal(); $("detail").scrollTop = 0; autoCheck(data.bookings.find(x=>x.id===id)); }
 const say = (text, kind="") => { $("msg").className = kind; $("msg").textContent = text; };
 async function refresh(){
   $("reload").disabled = true;
@@ -245,14 +305,39 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) { const n=$("note
 $("rows").addEventListener("click",e=>{
   if(e.target.closest("[data-clear]")) return clearFilters(); if(e.target.closest("[data-retry]")) return refresh();
   const btn = e.target.closest("tr")?.querySelector("[data-id]"); if(btn) openBooking(btn.dataset.id); });
+$("detail").addEventListener("change",e=>{
+  if(!["c-cat","c-sub"].includes(e.target.id)) return;
+  catLists(data.bookings.find(x=>x.id===open), $("c-cat").value, e.target.id==="c-sub"?$("c-sub").value:"", "", $("c-area").value);
+});
 $("detail").addEventListener("click",async e=>{
   const t = e.target.closest("button"); if(!t) return; const act = t.dataset.do, status = t.dataset.status; let url, body = {id:open};
-  const tellRejected = (b, why) => window.open("https://wa.me/91"+(b.whatsapp||b.phone)+"?text="+encodeURIComponent([`Hello ${b.name}, your ad booking ${b.id} was not accepted.`, "", `Reason: ${why}`, b.paid_at?"Our desk will contact you about your payment.":"", "", "A & M Associates"].join("\n")),"_blank","noopener");
+  const rejectText = (b, why) => [`Hello ${b.name}, your ad booking ${b.id} was not accepted.`, "", `Reason: ${why}`, b.paid_at?"Our desk will contact you about your payment.":"", "", "A & M Associates"].join("\n");
+  const tellRejected = (b, why) => window.open(wa(b.whatsapp||b.phone, rejectText(b, why)),"_blank","noopener");
   if (act==="tellreject"){ const b=data.bookings.find(x=>x.id===open); tellRejected(b, b.reject_reason); return; }
+  if (act==="tellrefund"){ const b=data.bookings.find(x=>x.id===open); window.open(wa(b.whatsapp||b.phone, `Hello ${b.name}, we have recorded the refund for your ad booking ${b.id}${b.payment_method==="Agency credit"?"":" of "+inr(b.amount_paise)}.\n\nA & M Associates`),"_blank","noopener"); return; }
+  if (t.dataset.open) return openBooking(t.dataset.open);
+  let after = null; // WhatsApp opens only once the rejection is saved
   if (status==="REJECTED"){ const why=(prompt(`Reject ${open}? Write the reason. It is sent to the customer on WhatsApp.`)||"").trim(); if(!why) return;
-    tellRejected(data.bookings.find(x=>x.id===open), why); url="/api/admin/status"; body.status=status; body.reason=why; } // opened in the click, so it isn't blocked
+    const b=data.bookings.find(x=>x.id===open), w=window.open("","_blank"); if(w) w.opener=null; // opened in the click, so it isn't blocked
+    after = ok => { if(!w) return; if(ok) w.location = wa(b.whatsapp||b.phone, rejectText(b, why)); else w.close(); };
+    url="/api/admin/status"; body.status=status; body.reason=why; }
   else if (status){ if(["REFUNDED"].includes(status) && !confirm(`Mark ${open} as ${status.toLowerCase()}?${status==="REFUNDED"?" This only records it. Send the money back in Razorpay.":""}`)) return; url="/api/admin/status"; body.status=status; }
   else if (act==="pay"){ body = {...body, amount:$("amt").value, method:$("method").value, reference:$("ref").value}; if(!confirm(`Record ₹${body.amount} received for ${open}?`)) return; url="/api/admin/pay"; }
+  else if (act==="difference"){ const b=data.bookings.find(x=>x.id===open), total=$("d-total").value, reason=$("d-why").value.trim();
+    if(!total||!reason){ say("Enter the new total and what changed.","bad"); return; }
+    if(!confirm(`Make a payment link so ${open} totals ₹${total}?`)) return;
+    const w=window.open("","_blank"); if(w) w.opener=null;
+    after = (ok, out) => { if(!w) return; if(ok) w.location = wa(b.whatsapp||b.phone, linkText(b, out.url, out.amount)); else w.close(); };
+    url="/api/admin/difference"; body.total=total; body.reason=reason; }
+  else if (act==="link-check"){ url="/api/admin/link-check"; body.id=t.dataset.id2; }
+  else if (act==="link-cancel"){ if(!confirm("Cancel the payment link?")) return; url="/api/admin/link-cancel"; body.id=t.dataset.id2; }
+  else if (act==="category"){ const b=data.bookings.find(x=>x.id===open), pick={cat:$("c-cat").value, sub:$("c-sub").value, child:$("c-child").value, area:$("c-area").value};
+    const path=[pick.cat,pick.sub,pick.child,pick.area].filter(Boolean).join(" > ");
+    if(!confirm(`Move ${open} to ${path}?`)) return;
+    const w=window.open("","_blank"); if(w) w.opener=null;
+    after = ok => { if(!w) return; if(ok) w.location = wa(b.whatsapp||b.phone, `Hello ${b.name}, we have changed the category of your ad booking ${b.id} to: ${path}.\n\nPlease reply if this is not right.\n\nA & M Associates`); else w.close(); };
+    url="/api/admin/category"; Object.assign(body, pick); }
+  else if (act==="cancelled"){ if(!confirm(`Have you told the publisher to cancel ${open}?`)) return; url="/api/admin/release-cancelled"; }
   else if (act==="note"){ url="/api/admin/note"; body.note=$("note").value; }
   else if (act==="resend") url="/api/admin/resend";
   else if (act==="rel-email"||act==="rel-manual"){ const it = data.bookings.find(x=>x.id===open).items[+t.dataset.n], how = act==="rel-email"?"email":"manual";
@@ -282,8 +367,10 @@ $("detail").addEventListener("click",async e=>{
     return; }
   else return;
   t.disabled = true; say("Saving...","busy");
-  try { const out = await api(url,body); await refresh(); detail(); $("close").focus(); say(out.message ? out.message : out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."); } catch(x){ t.disabled=false; say(x.message,"bad"); }
+  try { const out = await api(url,body); after?.(true, out); await refresh(); detail(); $("close").focus(); say(out.message ? out.message : out.notify?.email ? `Done. Email ${out.notify.email.status}, WhatsApp ${out.notify.whatsapp.status}.` : "Done."); } catch(x){ after?.(false); t.disabled=false; say(x.message,"bad"); }
 });
 refresh();
+// not while someone is reading a booking or typing, so nothing they entered is lost
+setInterval(()=>{ if(view==="bookings" && !document.hidden && !$("dlg").open && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) refresh(); }, 60000);
 </script>
 </html>
