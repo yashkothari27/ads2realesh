@@ -177,7 +177,7 @@ $("#menu").addEventListener("click",()=>$("#menu").classList.remove("open"));
 /* ---------- booking flow: Newspaper -> Compose -> Dates -> Pay ---------- */
 const STEPS = ["Category","Newspaper","Compose","Dates","Details & pay"];
 let S, step = 0, viewMonth;
-function fresh(pre={}){ return Object.assign({type:"ct",cat:"",items:[],dates:[],text:"",enh:[],w:4,h:5,color:false,page:"inside",file:"",doc:"",fileKey:"",docKey:"",sub:"",child:"",kb:"en",name:"",phone:"",email:"",gstin:"",terms:false,id:"",_lang:"",_cityF:"",_open:""}, pre); }
+function fresh(pre={}){ return Object.assign({type:"ct",cat:"",items:[],dates:[],text:"",enh:[],w:4,h:5,color:false,page:"inside",file:"",doc:"",fileKey:"",docKey:"",sub:"",child:"",kb:"en",name:"",phone:"",waSame:true,whatsapp:"",email:"",gstin:"",terms:false,id:"",_lang:"",_cityF:"",_open:""}, pre); }
 const minDate = ()=>new Date(earliestDate()+"T00:00");
 const iso = d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const LOCALE = (()=>{ let l = document.documentElement.dataset.pageLang; try { l = l || new URLSearchParams(location.search).get("lang") || localStorage.getItem("a2r_lang"); } catch {} return l==="gu" ? "gu-IN" : l==="hi" ? "hi-IN" : "en-IN"; })();
@@ -199,6 +199,7 @@ function validate(){
  if (step===4){
   if (S.name.trim().length<2) e.name="Enter your full name.";
   if (!/^[6-9]\d{9}$/.test(S.phone)) e.phone="Enter a 10-digit Indian mobile number.";
+  if (!S.waSame && !/^[6-9]\d{9}$/.test(S.whatsapp)) e.whatsapp="Enter your 10-digit WhatsApp number.";
   if (!/^\S+@\S+\.\S+$/.test(S.email)) e.email="Enter a valid email address.";
   if (S.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(S.gstin)) e.gstin="This GSTIN format looks wrong (15 characters).";
   if (!S.terms) e.terms="Please accept the terms to continue.";
@@ -307,6 +308,8 @@ function stepHTML(){
   <tr><th>Dates</th><td>${[...S.dates].sort().map(fmt).join(", ")}</td><td><button class="btn sm" data-go="3">Edit</button></td></tr>
   </tbody></table></div>
   <div class="row2">${F("name","Full name",`<input id="name" autocomplete="name" value="${esc(S.name)}">`)}${F("phone","Mobile",`<input id="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" value="${esc(S.phone)}" placeholder="10-digit mobile">`)}</div>
+  <label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="waSame" style="width:auto;min-height:auto" ${S.waSame?"checked":""}> My WhatsApp number is the same as my mobile</label>
+  <div id="waFld" ${S.waSame?"hidden":""}>${F("whatsapp","WhatsApp number",`<input id="whatsapp" type="tel" inputmode="numeric" maxlength="10" value="${esc(S.whatsapp)}" placeholder="10-digit number">`)}</div>
   ${F("email","Email (for tracking your booking)",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="err" id="e-terms"></p>
@@ -405,6 +408,8 @@ $("#stepBox").addEventListener("input",e=>{
  if (id==="file"){ upload(t, "file", "fn", "Click to upload your artwork"); return; }
  if (["name","email"].includes(id)) S[id]=t.value.trim();
  if (id==="phone"){ t.value=t.value.replace(/\D/g,""); S.phone=t.value; }
+ if (id==="whatsapp"){ t.value=t.value.replace(/\D/g,""); S.whatsapp=t.value; }
+ if (id==="waSame"){ S.waSame=t.checked; $("#waFld").hidden=t.checked; }
  if (id==="gstin"){ S.gstin=t.value.toUpperCase().trim(); }
  if (id==="terms") S.terms=t.checked;
  refreshSide(); saveDraft();
@@ -650,7 +655,7 @@ $("#heroSearch").addEventListener("submit",e=>{ e.preventDefault(); const paper=
  $(".finder").scrollIntoView({block:"start"}); $("#fCat").focus({preventScroll:true}); });
 // resume a draft when the page is opened (or reloaded) at #book/step-N
 if (location.hash.startsWith("#book")){
- const d = store.get("a2r_draft",null);
+ const d = store.get("a2r_draft",null); if(d?.S?.items) d.S.items=d.S.items.filter(i=>P.some(p=>p.name===i.paper&&p.cities.includes(i.city)));
  S = fresh(d?.S||{}); viewMonth=minDate(); viewMonth.setDate(1);
  S.dates = S.dates.filter(k=>new Date(k+"T00:00")>=minDate());
  const want = Math.min(4, (+(location.hash.match(/step-(\d)/)||[])[1]||1)-1);
@@ -672,7 +677,7 @@ if (document.getElementById("dsPaper")){
 }
 
 /* ---------- manage booking (my/sign-in.html) ---------- */
-const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",APPROVED:"Approved. Waiting for the publish date.",REJECTED:"Not accepted. We'll contact you.",REFUNDED:"Refunded",DEMO:"Demo booking",PUBLISHED:"Published"};
+const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",APPROVED:"Approved. Waiting for the publish date.",REJECTED:"Not accepted. We'll contact you.",REFUNDED:"Refunded",DEMO:"Demo booking",PUBLISHED:"Published",EXTRA:"Extra amount paid"};
 const clipLinks = b => (b.clippings||[]).map(c=>`<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">Clipping ${esc(fmt(c.date))}</a>`).join(" ");
 async function findBooking(id,email){
  try{ const r=await fetch(`/api/booking/${encodeURIComponent(id)}?email=${encodeURIComponent(email)}`); if(r.ok) return {id,...(await r.json())}; }catch{}
@@ -692,6 +697,7 @@ function waBooking(){
   S.text ? "Ad text: " + S.text : "",
   q.req ? "Rate: please quote" : "Estimate: " + inr(q.total) + " incl. GST",
   [S.name, S.phone, S.email, S.gstin].filter(Boolean).join(" | "),
+  S.waSame ? "" : "WhatsApp: " + S.whatsapp,
   S.file || S.doc ? "I will attach: " + [S.file, S.doc].filter(Boolean).join(", ") : ""].filter(Boolean).join("\n"));
 }
 const waAbout = (what,id) => `https://wa.me/919879207132?text=${encodeURIComponent(what+" "+id)}`;
@@ -750,8 +756,9 @@ if (document.getElementById("dqForm")){
  $("#dqPaper").append(...P.map(p=>opt(p.name)));
  const f=()=>$("#dqCity").replaceChildren(...P.find(x=>x.name===$("#dqPaper").value).cities.map(c=>opt(c)));
  $("#dqPaper").addEventListener("change",f); f();
+ $("#dqSame").addEventListener("change",e=>{ $("#dqWaFld").hidden=e.target.checked; $("#dqWa").required=!e.target.checked; });
  $("#dqForm").addEventListener("submit",async e=>{ e.preventDefault(); const btn=e.target.querySelector("button"), out=$("#dqDone"); btn.disabled=true; out.textContent="";
-  try { const r = await api("/api/enquiry", {name:$("#dqName").value, phone:$("#dqPhone").value, paper:$("#dqPaper").value, city:$("#dqCity").value, text:`Section: ${$("#dqSec").value}. ${$("#dqMsg").value}`});
+  try { const r = await api("/api/enquiry", {name:$("#dqName").value, phone:$("#dqPhone").value, whatsapp:$("#dqSame").checked?"":$("#dqWa").value, paper:$("#dqPaper").value, city:$("#dqCity").value, text:`Section: ${$("#dqSec").value}. ${$("#dqMsg").value}`});
    out.textContent = `Thank you. We will call you soon. Your enquiry number is ${r.booking_id}.`; $("#dqName").value=$("#dqPhone").value=$("#dqMsg").value=""; }
   catch { out.textContent = "Couldn't send. Please call or WhatsApp +91 98792 07132."; }
   btn.disabled=false; });

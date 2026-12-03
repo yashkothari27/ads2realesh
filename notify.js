@@ -37,8 +37,9 @@ function invoiceHTML(b) {
 <h2 style="margin:24px 0 4px">${tax ? "Tax invoice" : "Payment receipt"} ${esc(b.invoice_no)}</h2>
 <p style="margin:0">Date: ${esc(new Date(b.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }))} · Booking ${esc(b.id)}${b.status === "REFUNDED" ? " · <b>REFUNDED</b>" : ""}</p>
 <p><b>Billed to</b><br>${esc(b.name)}<br>${esc(b.phone)} · ${esc(b.email)}${b.gstin ? `<br>GSTIN: ${esc(b.gstin)}` : ""}</p>
+${b.parent ? `<p><b>Supplementary invoice</b> for booking ${esc(b.parent)}, invoice ${esc(b.parent_invoice)}<br>${esc(b.reason)}</p>` : ""}
 <p><b>${esc(b.cat)}</b>${b.sub ? " › " + esc(b.sub) : ""}${b.child ? " › " + esc(b.child) : ""}<br>
-Editions: ${b.items.map(i => esc(i.paper) + ", " + esc(i.city)).join("; ")}<br>Publish dates: ${b.dates.map(esc).join(", ")}</p>
+Editions: ${b.items.map(i => esc(i.paper) + ", " + esc(i.city)).join("; ")}${b.dates.length ? "<br>Publish dates: " + b.dates.map(esc).join(", ") : ""}</p>
 ${b.text ? `<p style="border:1px solid #e7e5e4;padding:12px;white-space:pre-wrap">${esc(b.text)}</p>` : ""}
 <table style="width:100%;border-collapse:collapse">${row(tax ? "Advertisement charges<br><small>HSN/SAC 998363</small>" : "Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row(b.payment_method === "Agency credit" ? "<b>Total due</b>" : "<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
 <p style="color:#57534e">${b.payment_method === "Agency credit" ? "Billed to the agency account. Payment is due as agreed." : "Paid by " + esc(b.payment_method || "Razorpay")} · Reference ${esc(b.razorpay_payment_id)}</p>
@@ -87,7 +88,7 @@ async function deliverTo(b, subject, html, template, values) {
   const [email, whatsapp] = await Promise.all([
     run(emailOn(), () => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [b.email], subject, html })),
     run(!!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && template), () => post(`${WHATSAPP_API}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN },
-      { messaging_product: "whatsapp", to: "91" + b.phone, type: "template", template: { name: template, language: { code: env.WHATSAPP_LANG || "en" },
+      { messaging_product: "whatsapp", to: "91" + (b.whatsapp || b.phone), type: "template", template: { name: template, language: { code: env.WHATSAPP_LANG || "en" },
         components: [{ type: "body", parameters: values.map(text => ({ type: "text", text })) }] } })),
   ]);
   return { email, whatsapp };
@@ -104,9 +105,9 @@ async function sendClipping(b, n, secret) {
   const url = clipLink(b, n, secret), date = b.clippings[n].date;
   return deliverTo(b, `Booking ${b.id}: your ad published on ${date}`, `<p>Hello ${esc(b.name)},</p><p>Your ad (booking ${esc(b.id)}) was published on ${esc(date)}.</p><p><a href="${esc(url)}">View the clipping</a></p>`, env.WHATSAPP_CLIPPING_TEMPLATE, [b.name, b.id, date, url]);
 }
-const waClip = (b, n, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, your ad (booking ${b.id}) was published on ${b.clippings[n].date}. Clipping: ${clipLink(b, n, secret)}`)}`;
+const waClip = (b, n, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(`Hello ${b.name}, your ad (booking ${b.id}) was published on ${b.clippings[n].date}. Clipping: ${clipLink(b, n, secret)}`)}`;
 
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
-const waLink = (b, secret) => `https://wa.me/91${b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
+const waLink = (b, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
 module.exports = { releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

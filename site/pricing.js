@@ -3,7 +3,7 @@
    (see the `from` field). ponytail: move to a Postgres `rates` table (docs/SRS.md) once rates change often. */
 const LANGS = ["Gujarati","English"];
 const GUJARAT = ["Ahmedabad","Vadodara","Surat","Rajkot","Bhavnagar","Bhuj","All Gujarat"];
-const CITIES_ORDER = [...GUJARAT,"Mumbai","Delhi","Bengaluru","Chennai","Hyderabad","Kolkata","Pune","Jaipur","Lucknow","Chandigarh","Bhopal","Kochi","Nagpur"];
+const CITIES_ORDER = GUJARAT; // only Gujarat editions are sold
 
 /* Per paper:
    unit  "sqcm" or "colcm" (rates per column-cm are converted with colW, the column width in cm)
@@ -118,7 +118,7 @@ const P = [
    prem:{third:25},
    ed:{ "Bhuj":{line:{base:700,lines:3,extra:100,wpl:4},cd:400,da:[400,600],pg:{front:[800,1000],last:[600,850]},appt:360,
                 ov:{"Public notice":{cd:220},"Court notice":{cd:220}}} } },
-].map(p => JSON.parse(JSON.stringify({ ...p, cities: CITIES_ORDER.filter(c => p.ed[c]) }))); // the copy leaves no two entries sharing an object
+].map(p => JSON.parse(JSON.stringify({ ...p, cities: CITIES_ORDER.filter(c => p.ed[c]) }))).filter(p => p.cities.length); // the copy leaves no two entries sharing an object; no Gujarat edition, not sold
 
 const CATS = ["Name change","Matrimonial","Property","Recruitment","Obituary","Remembrance","Public notice","Court notice","Title clear notice","Finance and loans","Medical","Lost and found","Lost documents","Lost share certificate","Business","Personal and greetings","Vehicles","Education","Travel","To let","Tenders","Astrology","Retail","Services","Marriage bureau","Situation wanted","Announcement","Computers","Wedding services"];
 // categories the papers bill at their "commercial" word rate where one exists
@@ -423,4 +423,5 @@ console.assert(adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Bri
 console.assert(earliestDate(Date.parse("2026-12-03T15:59:00+05:30"))==="2026-12-04" && earliestDate(Date.parse("2026-12-03T16:00:00+05:30"))==="2026-12-05", "4 pm IST cutoff");
 console.assert(quoteAll({type:"da",cat:"Business",items:[{paper:"Gujarat Samachar",city:"Ahmedabad"}],dates:[1],w:8,h:5}).req && rateLabel(P[0],"Ahmedabad","da")==="On request", "display price is never shown");
 console.assert(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(50))==="" && /at most 50/.test(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(51))) && tooLong([{paper:"Sandesh"}],"w ".repeat(80))==="", "GS 50-word limit");
+console.assert(P.every(p=>p.cities.every(c=>GUJARAT.includes(c))), "Gujarat editions only");
 if (typeof module!=="undefined") module.exports = {tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

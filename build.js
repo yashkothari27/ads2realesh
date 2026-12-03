@@ -119,6 +119,8 @@ page("newspaper-display-booking.html", {
  <form class="box" id="dqForm"><h2 style="font-size:22px">Send your enquiry</h2>
   <label class="f" for="dqName">Your name</label><input id="dqName" autocomplete="name" required minlength="2" maxlength="100">
   <label class="f" for="dqPhone">Mobile</label><input id="dqPhone" type="tel" inputmode="numeric" autocomplete="tel-national" required pattern="[6-9][0-9]{9}" maxlength="10" title="10-digit mobile number">
+  <label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="dqSame" style="width:auto;min-height:auto" checked> My WhatsApp number is the same as my mobile</label>
+  <div id="dqWaFld" hidden><label class="f" for="dqWa">WhatsApp number</label><input id="dqWa" type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" title="10-digit number"></div>
   <label class="f" for="dqPaper">Newspaper</label><select id="dqPaper"></select>
   <label class="f" for="dqCity">City edition</label><select id="dqCity"></select>
   <label class="f" for="dqSec">Page or section</label><select id="dqSec"><option>Main news pages</option><option>City pages</option><option>Business pages</option><option>Sports pages</option><option>Weekend supplement</option></select>

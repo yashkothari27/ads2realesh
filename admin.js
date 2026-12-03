@@ -5,7 +5,7 @@ const ops = require("./ops.js");
 const { P, rateFields, rateName, applyRates } = require("./site/pricing.js");
 
 // which status the desk may move a booking to; money-related moves go through "pay" and "REFUNDED"
-const NEXT = { QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
+const NEXT = { EXTRA: ["REFUNDED"], QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
 const METHODS = ["Cash", "Bank/NEFT/RTGS", "Cheque/DD", "UPI (offline)", ops.CREDIT];
 const SENDABLE = ["APPROVED", "PUBLISHED"];
 const fails = new Map(); // ponytail: in-memory lockout; resets on restart
@@ -164,6 +164,17 @@ async function admin(req, res, url, ctx) {
     if (!note && !b.correction) return bad("Write what needs correcting.");
     if (!["QUOTE", "CREATED", "PAID", "APPROVED"].includes(b.status)) return bad("This booking can no longer be changed.");
     await apply(note ? "correction asked" : "correction closed", x => { if (note) x.correction = { note, at: new Date().toISOString(), by: me.user }; else delete x.correction; });
+  } else if (p === "/api/admin/extra") { // the price went up after payment: bill only the difference, with its own invoice number
+    const amount = Math.round(+body.amount * 100), ref = String(body.reference || "").trim().slice(0, 80), reason = String(body.reason || "").trim().slice(0, 200);
+    if (!b.paid_at || b.status === "REFUNDED" || b.parent) return bad("A second bill is only for a paid booking.");
+    if (!(amount >= 100) || !METHODS.includes(body.method) || body.method === ops.CREDIT || !ref || !reason) return bad("Enter the extra amount, method, reference and reason.");
+    const extra = { parent: b.id, parent_invoice: b.invoice_no, reason, type: b.type, cat: b.cat, sub: b.sub, child: b.child, items: b.items, dates: [], text: "", enh: [], w: b.w, h: b.h,
+      name: b.name, phone: b.phone, whatsapp: b.whatsapp, email: b.email, gstin: b.gstin, amount_paise: amount, status: "CREATED", created_at: new Date().toISOString() };
+    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = "A2R-" + crypto.randomInt(10000, 100000); } while (!(await store.insert(extra)));
+    await paid(extra.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
+    await store.modify(extra.id, x => { x.status = "EXTRA"; }); // billing only: nothing to review or release
+    await apply("second bill " + extra.id, () => {});
+    return send(res, 200, { ok: true, message: `Second bill ${extra.id} created.` });
   } else if (p === "/api/admin/edit") {
     const changed = ops.editBooking(b, body);
     await apply("edit", x => {

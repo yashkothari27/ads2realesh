@@ -89,7 +89,7 @@ const inr = p => "₹" + ((p||0)/100).toLocaleString("en-IN",{minimumFractionDig
 const when = s => s ? new Date(s).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}) : "-";
 const nice = d => new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
 const day = s => new Date(s).toLocaleDateString("en-CA"); // yyyy-mm-dd, local time
-const LABEL = {QUOTE:"Quote requested",CREATED:"Payment pending",PAID:"Paid, to review",APPROVED:"Ready to publish",PUBLISHED:"Published",REJECTED:"Rejected",REFUNDED:"Refunded"};
+const LABEL = {QUOTE:"Quote requested",CREATED:"Payment pending",PAID:"Paid, to review",APPROVED:"Ready to publish",PUBLISHED:"Published",REJECTED:"Rejected",REFUNDED:"Refunded",EXTRA:"Extra bill"};
 const ACT = {APPROVED:"Approve for publishing",PUBLISHED:"Mark published",REJECTED:"Reject",REFUNDED:"Mark refunded"};
 const EXTRA = {bold:"Bold",tick:"Tick mark",bg:"Colour background",web:"Web listing",border:"Border"};
 const badge = s => `<span class="badge ${esc(s)}">${esc(LABEL[s]||s)}</span>`;
@@ -118,7 +118,7 @@ function draw(){
   const filtered = ["q","status","from","to"].some(id=>$(id).value);
   $("clear").hidden = !filtered;
   $("rows").innerHTML = list.map(b=>`<tr data-row><td class="c-id"><button class="id" data-id="${esc(b.id)}">${esc(b.id)}</button><br><small>${when(b.created_at)}</small>${b.correction?'<br><small class="late">Waiting for correction</small>':""}</td><td class="c-who">${esc(b.name)}<br><small>${esc(b.phone)}</small></td><td class="c-ad">${esc(b.cat)}${b.sub&&b.sub!==b.cat?`<br><small>${esc(b.sub)}</small>`:""}</td>
-    <td class="c-ed">${esc(b.items[0].paper)}, ${esc(b.items[0].city)}${b.items.length>1?`<br><small>+${b.items.length-1} more</small>`:""}</td><td class="c-date nw">${nice(b.dates[0])}${b.dates.length>1?`<br><small>+${b.dates.length-1} more</small>`:""}</td><td class="c-amt num">${b.amount_paise?inr(b.amount_paise):"<small>To quote</small>"}</td><td class="c-st">${badge(b.status)}</td></tr>`).join("")
+    <td class="c-ed">${esc(b.items[0].paper)}, ${esc(b.items[0].city)}${b.items.length>1?`<br><small>+${b.items.length-1} more</small>`:""}</td><td class="c-date nw">${b.dates.length?nice(b.dates[0]):"-"}${b.dates.length>1?`<br><small>+${b.dates.length-1} more</small>`:""}</td><td class="c-amt num">${b.amount_paise?inr(b.amount_paise):"<small>To quote</small>"}</td><td class="c-st">${badge(b.status)}</td></tr>`).join("")
     || `<tr><td colspan="7" class="empty">${data.bookings.length?`<p>No bookings match these filters.</p><button type="button" data-clear>Clear filters</button>`:`<p>No bookings yet. They appear here as soon as a customer submits one.</p>`}</td></tr>`;
 }
 function detail(){
@@ -147,9 +147,14 @@ function detail(){
      ${b.clippings.map((c,n)=>`<div class="acts"><span class="field">${nice(c.date)}<small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button></div>`).join("")}
      ${publishing?`<div class="acts"><label class="field">Publish date<select id="cdate">${b.dates.map(d=>`<option value="${esc(d)}">${nice(d)}</option>`).join("")}</select></label><label class="field">Clipping (PDF, JPG, PNG)<input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png"></label></div><div class="acts"><button class="${b.status==="APPROVED"?"main":""}" data-do="clip">Upload and send clipping</button></div>`:""}</section>`:""}
    <section><h3>Advertisement</h3>${b.text?`<p class="ad">${esc(b.text)}</p>`:""}<dl>
-     ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"?row("Size",`${esc(b.w)} × ${esc(b.h)} cm${b.color?", colour":""}`):""}
+     ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"&&b.w?row("Size",`${esc(b.w)} × ${esc(b.h)} cm${b.color?", colour":""}`):""}
      ${row("Editions",b.items.map(i=>esc(i.paper+", "+i.city)).join("<br>"))}${row("Publish dates",b.dates.map(nice).join("<br>"))}${row("Extras",esc((b.enh||[]).map(x=>EXTRA[x]||x).join(", ")))}
      ${row("Artwork",file(b.fileKey,b.file))}${row("Document",file(b.docKey,b.doc))}</dl></section>
+   ${b.parent?`<section><p>Second bill for booking <strong>${esc(b.parent)}</strong> (invoice ${esc(b.parent_invoice)}): ${esc(b.reason)}</p></section>`:""}
+   ${b.paid_at&&b.status!=="REFUNDED"&&!b.parent?`<section><h3>Bill the difference</h3>
+     ${data.bookings.filter(x=>x.parent===b.id).map(x=>`<p><a href="${esc(x.invoice_url)}" target="_blank" rel="noopener">${esc(x.invoice_no)}</a>: ${inr(x.amount_paise)}, ${esc(x.reason)}${x.status==="REFUNDED"?" (refunded)":""}</p>`).join("")}
+     <p><small>Use this when the price went up after payment. Collect the money first; this issues a second numbered invoice.</small></p>
+     <div class="acts"><label class="field">Extra amount incl. GST (₹)<input id="x-amt" type="number" min="1" step="0.01" inputmode="decimal"></label><label class="field">Method<select id="x-method"><option>Cash</option><option>UPI (offline)</option><option>Bank/NEFT/RTGS</option><option>Cheque/DD</option></select></label><label class="field">Receipt / UTR no.<input id="x-ref" maxlength="80"></label><label class="field">Reason<input id="x-why" maxlength="200" placeholder="12 more words"></label><button class="main" data-do="extra">Create second bill</button></div></section>`:""}
    ${editable?`<section><h3>Send for correction</h3>${b.correction?`<p class="late">Waiting for correction since ${when(b.correction.at)}: ${esc(b.correction.note)}</p>`:""}
      <label class="field">What needs correcting?<textarea id="corr" rows="2" maxlength="500"></textarea></label>
      <div class="acts"><label class="field">New amount ₹ incl. GST (only if it changes)<input id="corr-amt" type="number" min="1" step="0.01" inputmode="decimal"></label><button data-do="correct">Send on WhatsApp</button>${b.correction?`<button data-do="corr-done">Correction received</button>`:""}</div></section>`:""}
@@ -162,7 +167,7 @@ function detail(){
      ${(b.edits||[]).map(x=>`<p><small>Edited ${when(x.at)} by ${esc(x.by)}: ${esc(Object.keys(x.was).join(", "))}</small></p>`).join("")}</section>`:""}
    ${data.agencies.length?`<section><h3>Agency account<span class="beta">Beta</span></h3><div class="acts"><label class="field">Booked by<select id="ag" ${b.payment_method==="Agency credit"&&b.paid_at?"disabled":""}><option value="">Not an agency booking</option>${data.agencies.map(a=>`<option value="${esc(a.id)}" ${a.id===b.agency?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label><button data-do="agency">Save</button></div>
      ${agency?`<p><small>${agency.discount}% agreed discount. Owes ${inr(agency.outstanding)} of a ₹${agency.limit.toLocaleString("en-IN")} limit.${pay&&b.card_paise?` To bill on credit, choose "Agency credit" above and enter ${inr(Math.round(b.card_paise*(1-agency.discount/100)))}.`:""}</small></p>`:""}</section>`:""}
-   <section><h3>Customer</h3><dl>${row("Name",esc(b.name))}${row("Mobile",`<a href="tel:+91${esc(b.phone)}">${esc(b.phone)}</a>`)}${row("Email",`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`)}${row("GSTIN",esc(b.gstin))}</dl></section>
+   <section><h3>Customer</h3><dl>${row("Name",esc(b.name))}${row("Mobile",`<a href="tel:+91${esc(b.phone)}">${esc(b.phone)}</a>`)}${row("WhatsApp",`<a href="https://wa.me/91${esc(b.whatsapp||b.phone)}" target="_blank" rel="noopener">${esc(b.whatsapp||b.phone)}</a>`)}${row("Email",`<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`)}${row("GSTIN",esc(b.gstin))}</dl></section>
    <section><h3>Payment</h3>
      ${b.amount_paise?`<div class="money">${line("Before GST",inr(b.gst.taxable))}${b.gst.igst?line("IGST",inr(b.gst.igst)):line("CGST",inr(b.gst.cgst))+line("SGST",inr(b.gst.sgst))}${line("Total",inr(b.amount_paise),"tot")}</div>`:""}
      <dl>${row("Booked",when(b.created_at))}${row("Paid",b.paid_at?`${when(b.paid_at)} · ${esc(b.payment_method||"Razorpay")}`:"Not yet")}${row("Reference",esc(b.razorpay_payment_id))}${row("Invoice",esc(b.invoice_no))}${row("Email",sent("email"))}${row("WhatsApp",sent("whatsapp"))}</dl>
@@ -247,10 +252,11 @@ $("detail").addEventListener("click",async e=>{
   else if (act==="resend") url="/api/admin/resend";
   else if (act==="rel-email"||act==="rel-manual"){ const it = data.bookings.find(x=>x.id===open).items[+t.dataset.n], how = act==="rel-email"?"email":"manual";
     if(!confirm(how==="email"?`Email the release order for ${it.paper}, ${it.city} to the publisher now?`:`Mark the release order for ${it.paper}, ${it.city} as already sent?`)) return; url="/api/admin/release"; body.n=+t.dataset.n; body.how=how; }
+  else if (act==="extra"){ body={...body, amount:$("x-amt").value, method:$("x-method").value, reference:$("x-ref").value, reason:$("x-why").value}; if(!confirm(`Issue a second invoice for ₹${body.amount} on ${open}? An invoice number can't be taken back.`)) return; url="/api/admin/extra"; }
   else if (act==="correct"){ const b=data.bookings.find(x=>x.id===open), note=$("corr").value.trim(), amt=$("corr-amt").value;
     if(!note){ say("Write what needs correcting.","bad"); $("corr").focus(); return; }
     const msg=[`Hello ${b.name}, your ad booking ${b.id} needs a correction before we can release it.`, "", `Correction needed: ${note}`, b.text?`\nYour ad:\n${b.text}`:"", amt?`\nRevised amount: ₹${amt} including GST`:"", "", "Please reply with the corrected details. A & M Associates"].join("\n");
-    window.open("https://wa.me/91"+b.phone+"?text="+encodeURIComponent(msg),"_blank","noopener"); // opened here, in the click, so it isn't blocked
+    window.open("https://wa.me/91"+(b.whatsapp||b.phone)+"?text="+encodeURIComponent(msg),"_blank","noopener"); // opened here, in the click, so it isn't blocked
     url="/api/admin/correction"; body.note=amt?`${note} (revised ₹${amt})`:note; }
   else if (act==="corr-done"){ url="/api/admin/correction"; body.note=""; }
   else if (act==="edit"){ url="/api/admin/edit"; body={...body, text:$("e-text").value, dates:$("e-dates").value, phone:$("e-phone").value, email:$("e-email").value}; if(!$("e-name").disabled){ body.name=$("e-name").value; body.gstin=$("e-gstin").value; } }

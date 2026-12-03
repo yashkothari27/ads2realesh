@@ -72,11 +72,12 @@ function checkBooking(b) {
   if (b.type !== "ct" && !(w >= 2 && w <= 33 && h >= 2 && h <= 52)) err("Invalid ad size.");
   if (String(b.name || "").trim().length < 2) err("Name is required.");
   if (!/^[6-9]\d{9}$/.test(b.phone)) err("Invalid mobile number.");
+  if (b.whatsapp && !/^[6-9]\d{9}$/.test(b.whatsapp)) err("Invalid WhatsApp number.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) err("Invalid email.");
   const clean = { type: b.type, cat: b.cat, sub: SUBCATS[b.cat] ? b.sub : "", child: (CHILDCATS[b.cat + "|" + b.sub] || []).includes(b.child) ? b.child : "", items: b.items.map(({ paper, city }) => ({ paper, city })), dates: [...new Set(b.dates)].sort(), text,
     enh: (Array.isArray(b.enh) ? b.enh : []).filter(x => ["bold", "tick", "bg", "web", "border"].includes(x) && items.some(i => offers(i.paper, x))), w, h, color: !!b.color, page: PAGES[b.page] ? b.page : "inside", file: String(b.file || "").slice(0, 200), doc: String(b.doc || "").slice(0, 200),
     fileKey: KEY_RE.test(b.fileKey || "") ? b.fileKey : "", docKey: KEY_RE.test(b.docKey || "") ? b.docKey : "",
-    name: String(b.name).trim().slice(0, 100), phone: b.phone, email: String(b.email).slice(0, 200), gstin: String(b.gstin || "").slice(0, 15) };
+    name: String(b.name).trim().slice(0, 100), phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: String(b.email).slice(0, 200), gstin: String(b.gstin || "").slice(0, 15) };
   const q = quoteAll(clean);
   // editions without a published rate turn the whole order into a quote request; nothing is charged
   return { ...clean, quote: q.req, amount_paise: q.req ? 0 : Math.round(q.total * 100) };
@@ -159,7 +160,8 @@ function checkEnquiry(b) {
   if (name.length < 2) err("Name is required.");
   if (!/^[6-9]\d{9}$/.test(b.phone)) err("Invalid mobile number.");
   if (!p || !p.cities.includes(b.city)) err("Unknown newspaper or edition.");
-  return { type: "da", cat: "Business", sub: "", child: "", items: [{ paper: p.name, city: b.city }], dates: [], text: String(b.text || "").slice(0, 700), enh: [], name, phone: b.phone, email: "", gstin: "", quote: true, amount_paise: 0, status: "QUOTE" };
+  if (b.whatsapp && !/^[6-9]\d{9}$/.test(b.whatsapp)) err("Invalid WhatsApp number.");
+  return { type: "da", cat: "Business", sub: "", child: "", items: [{ paper: p.name, city: b.city }], dates: [], text: String(b.text || "").slice(0, 700), enh: [], name, phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: "", gstin: "", quote: true, amount_paise: 0, status: "QUOTE" };
 }
 
 const routes = {
@@ -283,6 +285,8 @@ if (process.argv[2] === "--check") {
   const q1 = checkEnquiry({ name: "Test", phone: "9825000000", paper: "Gujarat Samachar", city: "Ahmedabad", amount_paise: 99 });
   assert.ok(q1.status === "QUOTE" && q1.amount_paise === 0, "an enquiry is never charged");
   assert.throws(() => checkEnquiry({ name: "Test", phone: "1", paper: "Sandesh", city: "Ahmedabad" }), /mobile/);
+  assert.equal(checkBooking({ ...b, whatsapp: "9000000002" }).whatsapp, "9000000002");
+  assert.throws(() => checkBooking({ ...b, whatsapp: "12" }), /WhatsApp/);
   const r = checkBooking({ ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] });
   assert.ok(r.quote && r.amount_paise === 0, "no rate card = quote request, not a charge");
   assert.throws(() => checkBooking({ ...b, items: [{ paper: "Sandesh", city: "Nowhere" }] }), /edition/);
@@ -302,6 +306,7 @@ if (process.argv[2] === "--check") {
   assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-04-01T10:00:00Z")), "A2R/27-28/0001");
   assert.ok(csv([{ ...b, id: "X", status: "PAID", created_at: "x", name: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`), "no spreadsheet formulas from customer text");
   { const later = { Y: { status: "PUBLISHED", paid_at: "x" } }; markPaid(later, "Y", "pay_9", "webhook"); assert.equal(later.Y.status, "PUBLISHED", "replay must not undo publishing"); }
+  assert.ok(notify.invoiceHTML({ ...b, id: "Y", invoice_no: "2", paid_at: new Date().toISOString(), dates: [], parent: "A2R-1", parent_invoice: "1", reason: "more words" }).includes("Supplementary invoice"), "second bill names the first");
   assert.equal(notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString() }).includes("HSN/SAC 998363"), !!process.env.SELLER_GSTIN, "SAC code on tax invoices only");
   assert.ok(!notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString(), name: "<script>" }).includes("<script>"));
   { const { html, text } = notify.releaseOrder({ id: "A2R-1", name: "<b>x</b>", type: "ct", cat: "To let", sub: "", child: "", dates: ["2026-11-29"], items: [{ paper: "Gujarat Samachar", city: "Ahmedabad" }], enh: [], text: "ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702" });
