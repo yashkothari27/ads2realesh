@@ -49,7 +49,7 @@ $("#langs").addEventListener("click",e=>{const b=e.target.closest("[data-lang]")
 let finderPick = "";
 function runFinder(){
  const cat=$("#fCat").value, city=$("#fCity").value, t=$("#fType").value;
- const rows = P.filter(p=>p.cities.includes(city)).map(p=>({p, q:quote({paper:p.name,city,cat,type:t,text:"w ".repeat(25),enh:[],dates:[1],w:4,h:5,color:false})})).sort((a,b)=>(a.q?a.q.sub:1e12)-(b.q?b.q.sub:1e12));
+ const rows = P.filter(p=>p.cities.includes(city)).map(p=>({p, q:shownQuote({paper:p.name,city,cat,type:t,text:"w ".repeat(10),enh:[],dates:[1],w:4,h:5,color:false})})).sort((a,b)=>(a.q?a.q.sub:1e12)-(b.q?b.q.sub:1e12));
  rows.sort((x,y)=>(y.p.name===finderPick)-(x.p.name===finderPick)); // the paper asked about comes first
  $("#fRes").innerHTML = rows.length ? rows.map(({p,q})=>`<tr${p.name===finderPick?' class="picked"':""}><td>${esc(p.name)}</td><td>${p.lang}</td><td class="num">${q?q.unitLbl:"On request"}</td><td class="num"><b>${q?inr(q.sub):"On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="${t}">${q?"Book":"Get a quote"}</button></td></tr>`).join("")
   : `<tr><td colspan="5" class="muted">No newspapers in our list publish in ${esc(city)} yet. Call us and we'll check regional papers.</td></tr>`;
@@ -119,13 +119,13 @@ $("#rcPaper").append(...P.map(p=>opt(p.name)));
 const rcFill = ()=>{ const p=P.find(x=>x.name===$("#rcPaper").value); $("#rcCity").replaceChildren(...p.cities.map(c=>opt(c))); };
 function rcRender(){
  const t=$("[name=rct]:checked").value, cat=$("#rcCat").value, p=P.find(x=>x.name===$("#rcPaper").value), city=$("#rcCity").value;
- const sample = {paper:p.name,cat,type:t,text:"w ".repeat(25),dates:[1],w:4,h:5};
- const rows = p.cities.map(c=>({c, q:quote({...sample,city:c})}));
+ const sample = {paper:p.name,cat,type:t,text:"w ".repeat(10),dates:[1],w:4,h:5};
+ const rows = p.cities.map(c=>({c, q:shownQuote({...sample,city:c})}));
  const lbl = rateLabel(p,city,t,cat), mw = minWords(p,city,cat), r = clsRule(p,city,cat);
  $("#rcOut").innerHTML = `<div class="muted sm">${esc(p.name)} · ${esc(city)} · ${esc(cat)}</div>
   <div class="big">${lbl}</div>
   <div class="muted sm">${t==="ct" ? (r ? (r.line?`${r.line.lines} lines minimum, ${inr(r.line.extra)} per extra line`:`Minimum ${mw} words`) : "Our desk confirms this rate") : "Minimum about 4 × 5 cm"} · + 5% GST · Rate card ${esc(p.from)}</div>
-  <table><thead><tr><th>Edition</th><th>${t==="ct"?"25-word ad":"4 × 5 cm"}</th><th>With GST</th></tr></thead><tbody>
+  <table><thead><tr><th>Edition</th><th>${t==="ct"?"10-word ad":"4 × 5 cm"}</th><th>With GST</th></tr></thead><tbody>
    ${rows.map(({c,q})=>`<tr${c===city?' style="font-weight:600"':""}><td>${esc(c)}</td><td class="num">${q?inr(q.sub):"On request"}</td><td class="num">${q?inr(q.total):"-"}</td></tr>`).join("")}
   </tbody></table>
   <button class="btn primary" style="width:100%;margin-top:18px" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="${t}">${lbl==="On request"?"Get a quote":"Book this ad"}</button>
@@ -190,7 +190,7 @@ function validate(){
  if (step===0){ if(!S.cat) e.cat="Choose a category."; else if(SUBCATS[S.cat] && !S.sub) e.cat="Choose a sub-category."; else if(CHILDCATS[S.cat+"|"+S.sub] && !S.child) e.cat="Choose a sub-child category."; }
  if (step===1 && !S.items.length) e.items="Pick a newspaper, then tick at least one edition.";
  if (step===2){
-  if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text,[S.sub,S.child]); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
+  if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text,[S.sub,S.child]); const long=tooLong(S.items,S.text); if(long) r.unshift(long); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
   else { if(!(S.w>=2&&S.w<=33)) e.w="Width must be 2 to 33 cm."; if(!(S.h>=2&&S.h<=52)) e.h="Height must be 2 to 52 cm."; if(!S.file&&wordCount(S.text)<3) e.file="Upload your artwork, or describe the ad so our desk can design it."; }
  }
  if (step===2 && S._uploading) e.doc = e.file = "Please wait for the upload to finish.";
@@ -277,6 +277,7 @@ function stepHTML(){
   ${ln?`<p class="hint">Type in English letters: ${ln[2]}.</p>`:""}`;
   const tr = TR_ON ? `<div class="trrow"><span class="hint">Wrote it in English? Translate to</span>${Object.entries(KB_NAMES).map(([k,[en]])=>`<button class="btn sm" data-translate="${k}" type="button">${en}</button>`).join("")}<span class="hint" id="trMsg" role="status"></span></div>` : "";
   if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
+  ${S.items.some(i=>i.paper==="Gujarat Samachar")?`<ul class="notes"><li>Kindly give appropriate spacing between words, or your ad will not be accepted.</li><li>Gujarat Samachar accepts at most 50 words in a classified ad.</li></ul>`:""}
   ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written.${mn?` You pay for at least ${mn} words.`:""} A phone number counts as one word. Our desk can write it for you free.`)}
   ${KB_NAMES[S.kb]?`<div class="sugg" id="sugg" aria-live="polite"><div class="sg-head"><span>Change to · ${KB_NAMES[S.kb][1]}</span><span id="sgTyped"></span></div><div class="sg-row" id="sgRow"><span class="hint">Start typing a word in English letters</span></div><div class="hint">Tap a spelling to use it, or keep typing</div></div>`:""}
   ${vkHTML()}
@@ -663,11 +664,10 @@ const SIZES = [["Small strip","8 × 5 cm",8,5],["Quarter column","8 × 12 cm",8,
 if (document.getElementById("dsPaper")){
  const DP=P.filter(p=>p.cities.some(c=>boxRate(p,c,"da","")!=null)); $("#dsPaper").append(...DP.map(p=>opt(p.name)));
  const fillDs=()=>{ const p=P.find(x=>x.name===$("#dsPaper").value); $("#dsCity").replaceChildren(...p.cities.map(c=>opt(c))); };
- const drawDs=()=>{ const p=$("#dsPaper").value, city=$("#dsCity").value, col=$("#dsColor").checked;
-  $("#dsTable").innerHTML = SIZES.map(([n,lbl,w,h],i)=>{ const q=quote({paper:p,city,cat:"Business",type:"da",text:"",enh:[],dates:[1],w,h,color:col});
-   return `<tr style="--d:${i}"><td><b>${n}</b><br><small class="muted">${lbl}</small></td><td class="num">${q?inr(q.sub):"On request"}</td><td class="num">${q?inr(q.total):"-"}</td><td><button class="btn sm primary" data-book="da" data-paper="${esc(p)}" data-city="${esc(city)}" data-cat="Business">Get a quote</button></td></tr>`; }).join("");
+ const drawDs=()=>{ const p=$("#dsPaper").value, city=$("#dsCity").value;
+  $("#dsTable").innerHTML = SIZES.map(([n,lbl],i)=>`<tr style="--d:${i}"><td><b>${n}</b><br><small class="muted">${lbl}</small></td><td><button class="btn sm primary" data-book="da" data-paper="${esc(p)}" data-city="${esc(city)}" data-cat="Business">Get a quote</button></td></tr>`).join("");
  };
- $("#dsPaper").addEventListener("change",()=>{fillDs();drawDs();}); $("#dsCity").addEventListener("change",drawDs); $("#dsColor").addEventListener("change",drawDs);
+ $("#dsPaper").addEventListener("change",()=>{fillDs();drawDs();}); $("#dsCity").addEventListener("change",drawDs);
  fillDs(); drawDs();
 }
 
@@ -728,7 +728,7 @@ if (document.getElementById("lookForm")){
 
 /* ---------- inner-page widgets ---------- */
 // these pages are built ahead of time; a rate changed in the admin panel is filled in here
-$$("[data-quote]").forEach(el=>{ const [paper,city,cat]=el.dataset.quote.split("|"), q=quote({paper,city,cat,type:"ct",text:"w ".repeat(25),enh:[],dates:[1]}); if(q) el.textContent=inr(q.sub); });
+$$("[data-quote]").forEach(el=>{ const [paper,city,cat]=el.dataset.quote.split("|"), q=quote({paper,city,cat,type:"ct",text:"w ".repeat(10),enh:[],dates:[1]}); if(q) el.textContent=inr(q.sub); });
 $$("[data-rate-label]").forEach(el=>{ const [name,city,cat]=el.dataset.rateLabel.split("|"), p=P.find(x=>x.name===name); if(p) el.textContent=rateLabel(p,city,"ct",cat||""); });
 // city x category: sort table
 document.querySelector("[data-sort]") && document.addEventListener("click",e=>{
@@ -750,5 +750,9 @@ if (document.getElementById("dqForm")){
  $("#dqPaper").append(...P.map(p=>opt(p.name)));
  const f=()=>$("#dqCity").replaceChildren(...P.find(x=>x.name===$("#dqPaper").value).cities.map(c=>opt(c)));
  $("#dqPaper").addEventListener("change",f); f();
- $("#dqForm").addEventListener("submit",e=>{ e.preventDefault(); openWizardAt({type:"da",cat:"Business",paper:$("#dqPaper").value,city:$("#dqCity").value,text:`Section: ${$("#dqSec").value}. `}); });
+ $("#dqForm").addEventListener("submit",async e=>{ e.preventDefault(); const btn=e.target.querySelector("button"), out=$("#dqDone"); btn.disabled=true; out.textContent="";
+  try { const r = await api("/api/enquiry", {name:$("#dqName").value, phone:$("#dqPhone").value, paper:$("#dqPaper").value, city:$("#dqCity").value, text:`Section: ${$("#dqSec").value}. ${$("#dqMsg").value}`});
+   out.textContent = `Thank you. We will call you soon. Your enquiry number is ${r.booking_id}.`; $("#dqName").value=$("#dqPhone").value=$("#dqMsg").value=""; }
+  catch { out.textContent = "Couldn't send. Please call or WhatsApp +91 98792 07132."; }
+  btn.disabled=false; });
 }

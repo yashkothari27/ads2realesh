@@ -112,33 +112,35 @@ page("newspaper-classified/rates-offer.html", {
 const DCATS = [["Appointments", "Job openings and walk-ins on the main or careers pages."], ["Retail and sales", "Store openings, festive sales and offers."], ["Education", "Admissions, results and coaching batches."], ["Property", "Project launches and site-visit drives."], ["Financial results", "Quarterly results and statutory company notices."], ["Court notices", "Summons and notices ordered by a court."], ["Obituary", "Larger tributes with a photo on the news pages."], ["Tenders", "Government and corporate tender notices."]];
 page("newspaper-display-booking.html", {
   title: "Book a Display Ad in the Newspaper | ad2release",
-  desc: "Display ads on the main news pages of Indian newspapers. Compare sizes and estimated costs, then request a quote.",
+  desc: "Display ads on the main news pages of Indian newspapers. Compare sizes, send your enquiry and we call you with the rate.",
   body: `<section class="phero"><div class="wrap split" style="align-items:center">
  <div><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <span aria-current="page">Display ads</span></nav>
-  <h1>Book a display ad on the news pages</h1><p class="lead muted">From a small strip to a full page. Tell us the paper and section and we send your rate within the working day.</p></div>
- <form class="box" id="dqForm"><h2 style="font-size:22px">Get your rate</h2>
+  <h1>Book a display ad on the news pages</h1><p class="lead muted">From a small strip to a full page. Send your enquiry and our desk will call you with the rate.</p></div>
+ <form class="box" id="dqForm"><h2 style="font-size:22px">Send your enquiry</h2>
+  <label class="f" for="dqName">Your name</label><input id="dqName" autocomplete="name" required minlength="2" maxlength="100">
+  <label class="f" for="dqPhone">Mobile</label><input id="dqPhone" type="tel" inputmode="numeric" autocomplete="tel-national" required pattern="[6-9][0-9]{9}" maxlength="10" title="10-digit mobile number">
   <label class="f" for="dqPaper">Newspaper</label><select id="dqPaper"></select>
   <label class="f" for="dqCity">City edition</label><select id="dqCity"></select>
   <label class="f" for="dqSec">Page or section</label><select id="dqSec"><option>Main news pages</option><option>City pages</option><option>Business pages</option><option>Sports pages</option><option>Weekend supplement</option></select>
-  <button class="btn primary" style="width:100%;margin-top:16px">Get my rate</button></form>
+  <label class="f" for="dqMsg">Message (optional)</label><textarea id="dqMsg" maxlength="600" rows="2"></textarea>
+  <button class="btn primary" style="width:100%;margin-top:16px">Send enquiry</button><p class="muted sm" id="dqDone" role="status"></p></form>
 </div></section>` + trust()
     + `<section><div class="wrap"><h2>Why book display ads with us</h2><div class="grid4" style="margin-top:24px">
- <div class="box"><span class="ico"><svg class="i"><use href="#i-tag"/></svg></span><h3>Know the rate first</h3><p class="muted sm">See an estimate for every size before you ask for a quote.</p></div>
+ <div class="box"><span class="ico"><svg class="i"><use href="#i-tag"/></svg></span><h3>Talk to our desk</h3><p class="muted sm">We call you, understand the ad and give you the rate.</p></div>
  <div class="box"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><h3>Card-rate pricing</h3><p class="muted sm">You pay the newspaper's rate.</p></div>
  <div class="box"><span class="ico"><svg class="i"><use href="#i-layers"/></svg></span><h3>Right page, right day</h3><p class="muted sm">We advise on page, position and day for the readers you want.</p></div>
  <div class="box"><span class="ico"><svg class="i"><use href="#i-pen"/></svg></span><h3>Design included</h3><p class="muted sm">No artwork? Our designers make it to the paper's exact size.</p></div>
 </div></div></section>`
     + `<section id="sizes" style="background:var(--soft)"><div class="wrap">
- <h2>Sizes and estimated cost</h2>
- <p class="muted">Charged per sq. cm. Page, position and colour change the rate, so these are estimates before your quote.</p>
+ <h2>Display ad sizes</h2>
+ <p class="muted">Pick a size and our desk will call you with the rate.</p>
  <div class="seg" role="group" aria-label="Ad size" id="dsTabs"><button class="segb" aria-pressed="true" data-fmt="all">All sizes</button><button class="segb" aria-pressed="false" data-fmt="full">Full page</button><button class="segb" aria-pressed="false" data-fmt="half">Half page</button><button class="segb" aria-pressed="false" data-fmt="quarter">Quarter page</button><button class="segb" aria-pressed="false" data-fmt="strip">Strips</button></div>
  <div class="split" style="margin-top:12px">
   <div class="r3" style="grid-template-columns:1fr 1fr auto;align-items:center;align-self:start">
    <div><label class="sr" for="dsPaper">Newspaper</label><select id="dsPaper"></select></div>
    <div><label class="sr" for="dsCity">Edition</label><select id="dsCity"></select></div>
-   <div class="checks"><label><input type="checkbox" id="dsColor"> Colour</label></div>
   </div>
-  <div class="tbl box"><table><thead><tr><th>Size</th><th>Before GST</th><th>With GST</th><th></th></tr></thead><tbody id="dsTable"></tbody></table></div>
+  <div class="tbl box"><table><thead><tr><th>Size</th><th></th></tr></thead><tbody id="dsTable"></tbody></table></div>
  </div>
 </div></section>`
     + `<section><div class="wrap"><h2>What display ads are used for</h2><div class="cats" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:20px">${DCATS.map(([t, d]) => `<div class="box"><h3>${t}</h3><p class="muted sm">${d}</p><button class="btn sm" data-book="da" data-cat="${t === "Appointments" ? "Recruitment" : t === "Retail and sales" ? "Retail" : t === "Financial results" ? "Public notice" : t}">Get a quote</button></div>`).join("")}</div></div></section>`
@@ -226,13 +228,13 @@ for (const city of CITIES) {
       + sec("how"),
   });
   for (const cat of CATS) {
-    const rows = papers.map(p => ({ p, q: quote({ paper: p.name, city, cat, type: "ct", text: "w ".repeat(25), enh: [], dates: [1], w: 4, h: 5 }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
+    const rows = papers.map(p => ({ p, q: quote({ paper: p.name, city, cat, type: "ct", text: "w ".repeat(10), enh: [], dates: [1], w: 4, h: 5 }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
     const priced = rows.filter(r => r.q), lo = priced[0], hi = priced[priced.length - 1];
     const lc = cat.toLowerCase();
     const g = GUIDE[cat] || GUIDE._;
     page(`newspaper/city/${cs}/${slug(cat)}.html`, {
       title: `${cat} Ads in ${city} Newspapers: Rates and Booking | ad2release`,
-      desc: `Publish a ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 25 words` : ""}, then book and pay online.`,
+      desc: `Publish a ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 10 words` : ""}, then book and pay online.`,
       body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], `${esc(cat)} ads in ${esc(city)} newspapers`,
         `Book a ${esc(lc)} ad in any of ${rows.length} papers with a ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
         `<button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Book a ${esc(lc)} ad</button><a class="btn" href="#ccRates">Compare rates</a>`)
@@ -242,9 +244,9 @@ for (const city of CITIES) {
  <div><b style="font:700 18px Outfit">We prove it ran</b><p class="muted sm" style="margin:2px 0 0">E-paper clipping on every date.</p></div>
  <div><b style="font:700 18px Outfit">Book by 4 pm</b><p class="muted sm" style="margin:2px 0 0">Most editions run it tomorrow.</p></div></div></section>`
         + `<section id="ccRates"><div class="wrap">
- <div class="head"><div><h2>${esc(cat)} ad rates in ${esc(city)}</h2><p class="muted" style="margin:0">Prices for a 25-word text ad per insertion, before GST.${["Astrology","Business","Retail","Services","Education","Computers"].includes(cat) ? " Commercial rates apply to this category where the paper has them." : ""}</p></div>
+ <div class="head"><div><h2>${esc(cat)} ad rates in ${esc(city)}</h2><p class="muted" style="margin:0">Prices for a 10-word text ad per insertion, before GST.${["Astrology","Business","Retail","Services","Education","Computers"].includes(cat) ? " Commercial rates apply to this category where the paper has them." : ""}</p></div>
   <div class="seg" role="group" aria-label="Sort newspapers"><button class="segb" aria-pressed="true" data-sort="price">Lowest price</button><button class="segb" aria-pressed="false" data-sort="reach">English first</button></div></div>
- <div class="tbl"><table><thead><tr><th>Newspaper</th><th>Language</th><th>Rate</th><th>Min. words</th><th>25-word ad</th><th></th></tr></thead><tbody id="ccTable">${rows.map(({ p, q }) => `<tr data-price="${q ? Math.round(q.sub) : 1e12}" data-lang="${p.lang}"><td><b>${esc(p.name)}</b></td><td>${p.lang}</td><td class="num" data-rate-label="${esc(p.name)}|${esc(city)}|${esc(cat)}">${rateLabel(p, city, "ct", cat)}</td><td class="num">${minWords(p, city, cat) || "-"}</td><td class="num"><b data-quote="${esc(p.name)}|${esc(city)}|${esc(cat)}">${q ? inr(q.sub) : "On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="ct">${q ? "Book" : "Get a quote"}</button></td></tr>`).join("")}</tbody></table></div>
+ <div class="tbl"><table><thead><tr><th>Newspaper</th><th>Language</th><th>Rate</th><th>Min. words</th><th>10-word ad</th><th></th></tr></thead><tbody id="ccTable">${rows.map(({ p, q }) => `<tr data-price="${q ? Math.round(q.sub) : 1e12}" data-lang="${p.lang}"><td><b>${esc(p.name)}</b></td><td>${p.lang}</td><td class="num" data-rate-label="${esc(p.name)}|${esc(city)}|${esc(cat)}">${rateLabel(p, city, "ct", cat)}</td><td class="num">${minWords(p, city, cat) || "-"}</td><td class="num"><b data-quote="${esc(p.name)}|${esc(city)}|${esc(cat)}">${q ? inr(q.sub) : "On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="ct">${q ? "Book" : "Get a quote"}</button></td></tr>`).join("")}</tbody></table></div>
  <p class="muted sm" style="margin-top:12px">Indicative rates. You see the exact price for your ad before you pay.</p>
 </div></section>`
         + `<section style="background:var(--soft)"><div class="wrap split">
@@ -259,7 +261,7 @@ for (const city of CITIES) {
  <div class="box"><h3>One booking for every paper</h3><p class="muted">Pick several ${esc(city)} newspapers in the booking form and they share one payment, one invoice and one set of dates. Not sure which to choose? Call us and we'll suggest the best mix for your budget.</p><button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Start booking</button></div>
 </div></section>`
         + faq(`${esc(cat)} ads in ${esc(city)}: questions`, [
-          [`How much does a ${esc(lc)} ad cost in ${esc(city)}?`, lo ? `A 25-word ad costs between ${inr(lo.q.sub)} and ${inr(hi.q.sub)} per insertion before GST, depending on the newspaper.` : "Rates for this category are confirmed by our desk. Request a quote and we reply within the working day."],
+          [`How much does a ${esc(lc)} ad cost in ${esc(city)}?`, lo ? `A 10-word ad costs between ${inr(lo.q.sub)} and ${inr(hi.q.sub)} per insertion before GST, depending on the newspaper.` : "Rates for this category are confirmed by our desk. Request a quote and we reply within the working day."],
           ["When is the booking deadline?", "Usually 4 pm the day before for text ads. Sunday editions close one or two days earlier, so book ahead for weekend dates."],
           [cat === "Matrimonial" || cat === "Obituary" || cat === "Remembrance" ? "Can I add a photo?" : "Can I make my ad stand out?", cat === "Matrimonial" || cat === "Obituary" || cat === "Remembrance" ? "Yes, as a boxed classified display ad charged per sq. cm. Choose Classified display in the booking form and upload the photo." : "Yes. Add bold text, a tick mark, a background colour or a border, or book a boxed ad with your logo."],
           ["Can you translate my ad?", "Yes. Write it in English and our desk translates it into Gujarati for free, and shows you the proof first."],
@@ -305,14 +307,14 @@ const GU = [
 ];
 for (const g of GU) {
   const rel = `gu/${g.file}.html`, english = `newspaper/city/ahmedabad/${g.english}.html`, subs = g.sub;
-  const rows = P.filter(p => p.cities.includes("Ahmedabad")).map(p => ({ p, q: quote({ paper: p.name, city: "Ahmedabad", cat: g.cat, type: "ct", text: "w ".repeat(25), enh: [], dates: [1] }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
+  const rows = P.filter(p => p.cities.includes("Ahmedabad")).map(p => ({ p, q: quote({ paper: p.name, city: "Ahmedabad", cat: g.cat, type: "ct", text: "w ".repeat(10), enh: [], dates: [1] }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
   const sample = sampleAd(g.cat, subs, "gu");
   const book = `<button class="btn primary" data-cat="${esc(g.cat)}" data-city="Ahmedabad">જાહેરાત બુક કરો</button><a class="btn" href="#bhav">ભાવ જુઓ</a>`;
   page(rel, {
     title: g.title + " | ad2release", desc: g.lead.replace(/\s*ઉતાવળ.*$/, ""),
     body: hero([["મુખ્ય પાનું", "index.html"], [g.h1]], esc(g.h1), esc(g.lead), book)
-      + `<section id="bhav"><div class="wrap gu-page"><div class="head"><div><h2>અમદાવાદ આવૃત્તિના ભાવ</h2><p class="muted" style="margin:0">25 શબ્દની ટેક્સ્ટ જાહેરાત, એક વાર છાપવાનો ભાવ, GST (5%) વગર.</p></div></div>
- <div class="tbl"><table><thead><tr><th>અખબાર</th><th>25 શબ્દનો ભાવ</th></tr></thead><tbody>${rows.map(({ p, q }) => `<tr><td><b>${esc(p.gu || p.name)}</b></td><td class="num"><b ${q ? `data-quote="${esc(p.name)}|Ahmedabad|${esc(g.cat)}"` : ""}>${q ? inr(q.sub) : "ફોન પર પૂછો"}</b></td></tr>`).join("")}</tbody></table></div>
+      + `<section id="bhav"><div class="wrap gu-page"><div class="head"><div><h2>અમદાવાદ આવૃત્તિના ભાવ</h2><p class="muted" style="margin:0">10 શબ્દની ટેક્સ્ટ જાહેરાત, એક વાર છાપવાનો ભાવ, GST (5%) વગર.</p></div></div>
+ <div class="tbl"><table><thead><tr><th>અખબાર</th><th>10 શબ્દનો ભાવ</th></tr></thead><tbody>${rows.map(({ p, q }) => `<tr><td><b>${esc(p.gu || p.name)}</b></td><td class="num"><b ${q ? `data-quote="${esc(p.name)}|Ahmedabad|${esc(g.cat)}"` : ""}>${q ? inr(q.sub) : "ફોન પર પૂછો"}</b></td></tr>`).join("")}</tbody></table></div>
  <p class="muted sm" style="margin-top:12px">ચૂકવતા પહેલાં તમારી જાહેરાતનો ચોક્કસ ભાવ દેખાશે.</p></div></section>`
       + `<section style="background:var(--soft)"><div class="wrap split gu-page"><div><h2>શું તૈયાર રાખવું</h2><ul>${g.need.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
  <div class="box"><h3>બુક કરવાની રીત</h3><ol><li>શ્રેણી અને અખબાર પસંદ કરો.</li><li>જાહેરાત ગુજરાતી કે અંગ્રેજીમાં લખો.</li><li>છાપવાની તારીખ પસંદ કરો.</li><li>UPI, કાર્ડ કે નેટબેંકિંગથી ચૂકવો.</li></ol>${book.split("<a ")[0]}</div></div></section>`

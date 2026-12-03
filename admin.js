@@ -159,11 +159,17 @@ async function admin(req, res, url, ctx) {
     }
     await paid(b.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
     await apply("payment", () => {});
+  } else if (p === "/api/admin/correction") { // the desk asked the customer to fix the ad (empty note = sorted)
+    const note = String(body.note || "").trim().slice(0, 500);
+    if (!note && !b.correction) return bad("Write what needs correcting.");
+    if (!["QUOTE", "CREATED", "PAID", "APPROVED"].includes(b.status)) return bad("This booking can no longer be changed.");
+    await apply(note ? "correction asked" : "correction closed", x => { if (note) x.correction = { note, at: new Date().toISOString(), by: me.user }; else delete x.correction; });
   } else if (p === "/api/admin/edit") {
     const changed = ops.editBooking(b, body);
     await apply("edit", x => {
       x.edits = [...(x.edits || []), { at: new Date().toISOString(), by: me.user, was: Object.fromEntries(Object.keys(changed).map(k => [k, x[k] ?? ""])) }];
       Object.assign(x, changed);
+      delete x.correction;
       if (changed.text !== undefined) for (const r of x.releases || []) r.stale = true; // the paper has the old wording
     });
     const resend = (b.releases || []).length && (changed.text !== undefined || changed.dates);

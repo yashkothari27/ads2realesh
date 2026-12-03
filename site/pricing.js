@@ -49,7 +49,7 @@ function TOI_EDITIONS(){
 }
 const P = [
  { name:"Gujarat Samachar", gu:"ગુજરાત સમાચાર", lang:"Gujarati", unit:"colcm", colW:3.9, from:"24 Sep 2023",
-   enh:{web:{words:7}}, only:["web"],
+   enh:{web:{words:7}}, only:["web"], maxWords:50,
    prem:{front:100,last:50,third:25},
    ed:{ "Ahmedabad":{w:40,c:120,min:10,cdPkg:[{w:4,h:3,price:8280}],da:[2760,4320],appt:3400,
           ov:{"Title clear notice":{line:{base:120,lines:1,extra:120,cpl:23}},"Court notice":{cc:480},
@@ -131,6 +131,11 @@ const ENH = [["bold","Bold text",15],["tick","Star, tick, heart or arrow",10],["
 // a paper with "only" prints no other extra
 const offers = (name, id) => { const p = P.find(x=>x.name===name); return !!p && (!p.only || p.only.includes(id)); };
 const CUTOFF_DAYS = 1, CUTOFF_HOUR = 16, GST = 0.05;
+// a paper with "maxWords" refuses a longer classified text ad
+function tooLong(items, text){
+ for (const it of items || []) { const p = P.find(x=>x.name===it.paper), n = wordCount(String(text||"")); if (p && p.maxWords && n > p.maxWords) return `${p.name} accepts at most ${p.maxWords} words. Your ad has ${n}.`; }
+ return "";
+}
 function earliestDate(now = Date.now()){ const d = new Date(now + 330*60e3); d.setUTCDate(d.getUTCDate() + CUTOFF_DAYS + (d.getUTCHours() >= CUTOFF_HOUR ? 1 : 0)); return d.toISOString().slice(0,10); }
 
 /* rates changed in the admin panel, as {"Sandesh|ed.Ahmedabad.w": 28}. Only numbers already on the card can change. */
@@ -194,11 +199,13 @@ function boxRate(p, city, type, cat, page = "inside", color = false){
 
 /* short label like "₹40/word", "₹850 for 5 lines", "₹475/sq. cm" or "On request" */
 function rateLabel(p, city, type = "ct", cat = ""){
+ if (type === "da") return "On request";
  if (type === "ct") { const r = clsRule(p, city, cat); return !r ? "On request" : r.line ? `${inr(r.line.base)} for ${r.line.lines} lines` : r.wp ? `${inr(r.wp.base)} for ${r.wp.words} words` : `${inr(r.w)}/word`; }
  const r = boxRate(p, city, type, cat); return r == null ? "On request" : `${inr(r)}/sq. cm`;
 }
 /* cheapest edition's label, for lists ("from ₹6/word") */
 function fromLabel(p, type = "ct"){
+ if (type === "da") return "Rate on request";
  const opts = p.cities.map(c => ({ c, v: type === "ct" ? (r => r ? (r.line ? r.line.base : r.wp ? r.wp.base : r.w) : null)(clsRule(p, c, "")) : boxRate(p, c, type, "") })).filter(x => x.v != null);
  if (!opts.length) return "Rate on request";
  const best = opts.reduce((a, b) => a.v <= b.v ? a : b);
@@ -257,9 +264,10 @@ function quote(s){
 }
 
 // every selected edition; req = some editions need a quote, so the order can't be charged online yet
+const shownQuote = s => s.type==="da" ? null : quote(s);
 function quoteAll(s){
  if(!s.items || !s.items.length) return null;
- const qs = s.items.map(it=>({...it, q:quote({...s, paper:it.paper, city:it.city})}));
+ const qs = s.items.map(it=>({...it, q:shownQuote({...s, paper:it.paper, city:it.city})}));
  const priced = qs.filter(x=>x.q), req = priced.length < qs.length;
  const per = priced.reduce((a,x)=>a+x.q.per,0), n=Math.max(1,s.dates.length), sub=per*n, gst=sub*GST;
  return {qs, per, perGst:per*(1+GST), n, sub, gst, total:sub+gst, req};
@@ -413,4 +421,6 @@ console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",t
 console.assert(!offers("Gujarat Samachar","bold") && offers("Gujarat Samachar","web") && offers("Sandesh","bold"), "GS prints website/email only");
 console.assert(adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Brides wanted","Patel"]).length===0 && adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Brides wanted","Other communities"]).length===1, "listed caste is enough");
 console.assert(earliestDate(Date.parse("2026-12-03T15:59:00+05:30"))==="2026-12-04" && earliestDate(Date.parse("2026-12-03T16:00:00+05:30"))==="2026-12-05", "4 pm IST cutoff");
-if (typeof module!=="undefined") module.exports = {earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+console.assert(quoteAll({type:"da",cat:"Business",items:[{paper:"Gujarat Samachar",city:"Ahmedabad"}],dates:[1],w:8,h:5}).req && rateLabel(P[0],"Ahmedabad","da")==="On request", "display price is never shown");
+console.assert(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(50))==="" && /at most 50/.test(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(51))) && tooLong([{paper:"Sandesh"}],"w ".repeat(80))==="", "GS 50-word limit");
+if (typeof module!=="undefined") module.exports = {tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

@@ -1,7 +1,7 @@
 // The desk's rules: due dates, releases to publishers, booking edits, staff, agencies and the GST report.
 // Plain functions over booking objects, so server.js --check can test them without a network.
 const crypto = require("node:crypto");
-const { P, quoteAll, wordCount, adRules } = require("./site/pricing.js");
+const { P, quoteAll, wordCount, adRules, tooLong } = require("./site/pricing.js");
 const { gstSplit } = require("./notify.js");
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -57,6 +57,7 @@ function editBooking(b, input, now = Date.now()) {
     const text = String(input.text).slice(0, 1200);
     if (b.type === "ct" && wordCount(text) < 3) throw bad("Ad text is too short.");
     if (b.type === "ct" && text !== b.text) { const problem = adRules(b.cat, text)[0]; if (problem) throw bad(problem); }
+    if (b.type === "ct" && text !== b.text && tooLong(b.items, text)) throw bad(tooLong(b.items, text));
     take("text", text);
   }
   if (input.dates != null) {

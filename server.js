@@ -10,7 +10,7 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
 const PORT = +process.env.PORT || 3000;
@@ -65,6 +65,7 @@ function checkBooking(b) {
   for (const d of b.dates) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < min) err("A selected date is past the booking cutoff.");
   const text = String(b.text || "").slice(0, 1200);
   if (b.type === "ct" && wordCount(text) < 3) err("Ad text is too short.");
+  if (b.type === "ct" && tooLong(b.items, text)) err(tooLong(b.items, text));
   if (b.type === "ct") { const bad = adRules(b.cat, text, [b.sub, b.child]); if (bad.length) err(bad[0]); } // same wording rules as the form
   if (REQUIRED_DOCS[b.cat] && !KEY_RE.test(b.docKey || "")) err(`${REQUIRED_DOCS[b.cat]} is required for this notice. Upload it again.`);
   const w = +b.w, h = +b.h;
@@ -151,7 +152,22 @@ async function translate({ text, lang = "gu" }) {
 // path only, so it works on whatever address the customer is using
 const invoiceUrl = b => `/invoice/${b.id}?t=${notify.token(b.id, SECRET)}`;
 
+// a display ad enquiry: no price, the desk calls back. It shows in the admin panel as a quote request.
+function checkEnquiry(b) {
+  const err = m => { throw Object.assign(new Error(m), { status: 400 }); };
+  const name = String(b?.name || "").trim().slice(0, 100), p = P.find(x => x.name === b?.paper);
+  if (name.length < 2) err("Name is required.");
+  if (!/^[6-9]\d{9}$/.test(b.phone)) err("Invalid mobile number.");
+  if (!p || !p.cities.includes(b.city)) err("Unknown newspaper or edition.");
+  return { type: "da", cat: "Business", sub: "", child: "", items: [{ paper: p.name, city: b.city }], dates: [], text: String(b.text || "").slice(0, 700), enh: [], name, phone: b.phone, email: "", gstin: "", quote: true, amount_paise: 0, status: "QUOTE" };
+}
+
 const routes = {
+  "POST /api/enquiry": async body => {
+    const booking = { ...checkEnquiry(body), created_at: new Date().toISOString() };
+    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); booking.id = newId(); } while (!(await store.insert(booking)));
+    return { booking_id: booking.id };
+  },
   "POST /api/transliterate": transliterate,
   "POST /api/translate": translate,
   "POST /api/features": async () => ({ translate: !!INDICTRANS_URL }), // the page hides what isn't set up
@@ -264,6 +280,9 @@ if (process.argv[2] === "--check") {
   const d = new Date(); d.setDate(d.getDate() + 5); const day = d.toISOString().slice(0, 10);
   const b = checkBooking({ type: "ct", cat: "Property", sub: "For rent", child: "Flat", items: [{ paper: "Sandesh", city: "Ahmedabad" }], dates: [day], text: "FOR RENT flat in Bopal near BRTS call 9825041736 w w w", name: "Test User", phone: "9876543210", email: "a@b.in" });
   assert.equal(b.amount_paise, 31500, "server price must match the page (12 words × ₹25 + 5% GST)");
+  const q1 = checkEnquiry({ name: "Test", phone: "9825000000", paper: "Gujarat Samachar", city: "Ahmedabad", amount_paise: 99 });
+  assert.ok(q1.status === "QUOTE" && q1.amount_paise === 0, "an enquiry is never charged");
+  assert.throws(() => checkEnquiry({ name: "Test", phone: "1", paper: "Sandesh", city: "Ahmedabad" }), /mobile/);
   const r = checkBooking({ ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] });
   assert.ok(r.quote && r.amount_paise === 0, "no rate card = quote request, not a charge");
   assert.throws(() => checkBooking({ ...b, items: [{ paper: "Sandesh", city: "Nowhere" }] }), /edition/);
