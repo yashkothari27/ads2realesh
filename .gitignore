@@ -23,3 +23,6 @@ qa/
 # Vercel settings file with keys
 env.vercel
 *.vercel.env
+
+# screenshots from local test runs
+/*.png
