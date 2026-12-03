@@ -38,7 +38,7 @@ function invoiceHTML(b) {
 <p style="margin:0">Date: ${esc(new Date(b.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }))} · Booking ${esc(b.id)}${b.status === "REFUNDED" ? " · <b>REFUNDED</b>" : ""}</p>
 <p><b>Billed to</b><br>${esc(b.name)}<br>${esc(b.phone)} · ${esc(b.email)}${b.gstin ? `<br>GSTIN: ${esc(b.gstin)}` : ""}</p>
 ${b.parent ? `<p><b>Supplementary invoice</b> for booking ${esc(b.parent)}, invoice ${esc(b.parent_invoice)}<br>${esc(b.reason)}</p>` : ""}
-<p><b>${esc(b.cat)}</b>${b.sub ? " › " + esc(b.sub) : ""}${b.child ? " › " + esc(b.child) : ""}<br>
+<p><b>${esc(b.cat)}</b>${b.sub ? " › " + esc(b.sub) : ""}${b.child ? " › " + esc(b.child) : ""}${b.area ? " › " + esc(b.area) : ""}<br>
 Editions: ${b.items.map(i => esc(i.paper) + ", " + esc(i.city)).join("; ")}${b.dates.length ? "<br>Publish dates: " + b.dates.map(esc).join(", ") : ""}</p>
 ${b.text ? `<p style="border:1px solid #e7e5e4;padding:12px;white-space:pre-wrap">${esc(b.text)}</p>` : ""}
 <table style="width:100%;border-collapse:collapse">${row(tax ? "Advertisement charges<br><small>HSN/SAC 998363</small>" : "Advertisement charges", rupees(g.taxable))}${g.igst ? row("IGST 5%", rupees(g.igst)) : row("CGST 2.5%", rupees(g.cgst)) + row("SGST 2.5%", rupees(g.sgst))}${row(b.payment_method === "Agency credit" ? "<b>Total due</b>" : "<b>Total paid</b>", `<b>${rupees(b.amount_paise)}</b>`)}</table>
@@ -54,7 +54,7 @@ function releaseOrder(b, items = b.items) {
     const q = quote({ ...b, paper, city, dates: [1] });
     const size = b.type === "ct" ? "" : `${b.w} × ${b.h} cm${b.color ? ", colour" : ""}`;
     const extras = (b.enh || []).filter(x => offers(paper, x));
-    const rows = [["Order No.", b.id], ["Client Name", b.name], ["Publication", paper], ["Edition", city], ["Category", [b.cat, b.sub, b.child].filter(Boolean).join(" › ")],
+    const rows = [["Order No.", b.id], ["Client Name", b.name], ["Publication", paper], ["Edition", city], ["Category", [b.cat, b.sub, b.child, b.area].filter(Boolean).join(" › ")],
       ["Date of Insertion", b.dates.map(insertionDate).join("; ")], ...(size ? [["Size", size]] : []), ...(extras.length ? [["Extras", extras.join(", ")]] : []), ...(b.file ? [["Artwork", b.file + " (attach it)"]] : []), ["Classified Matter", "Mentioned Below"]];
     const rate = !q ? "Rate: to be confirmed" : `${b.type === "ct" ? "Total words : " : "Rate : "}${q.unitLbl} = ${rupees(Math.round(q.per * 100))} per insertion, before GST`;
     return { rows, rate };
@@ -98,6 +98,10 @@ async function send(b, secret) {
   return deliverTo(b, `Booking ${b.id}: your ${env.SELLER_GSTIN ? "invoice" : "receipt"}`, invoiceHTML(b) + `<p><a href="${esc(url)}">Open or print it</a></p>`, env.WHATSAPP_TEMPLATE, [b.name, b.id, rupees(b.amount_paise), url]);
 }
 
+async function sendRejected(b) {
+  return deliverTo(b, `Booking ${b.id}: not accepted`, `<p>Hello ${esc(b.name)},</p><p>Your ad booking ${esc(b.id)} was not accepted.</p><p>Reason: ${esc(b.reject_reason)}</p>${b.paid_at ? "<p>Our desk will contact you about your payment.</p>" : ""}`);
+}
+
 // published clippings: a private link per clipping, n = its position in b.clippings
 const clipPath = (b, n, secret) => `/clipping/${b.id}/${n}?t=${token(`${b.id}/clip/${n}`, secret)}`;
 const clipLink = (b, n, secret) => base() + clipPath(b, n, secret);
@@ -110,4 +114,4 @@ const waClip = (b, n, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

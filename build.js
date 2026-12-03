@@ -201,7 +201,7 @@ const POL = (h, items) => `<h2 style="font-size:22px;margin-top:32px">${h}</h2>`
 page("refund-policy.html", {
   title: "Refund Policy | ad2release",
   desc: "When you can cancel a newspaper ad booking with ad2release, when you get a refund, and how long it takes.",
-  body: hero([["Home", "index.html"], ["Refund policy"]], "Refund policy", "How cancellations and refunds work for ads booked through ad2release. Last updated 13 October 2026.", "")
+  body: hero([["Home", "index.html"], ["Refund policy"]], "Refund policy", "How cancellations and refunds work for ads booked through ad2release. Last updated 3 December 2026.", "")
    + `<section><div class="wrap" style="max-width:820px">`
    + POL("Before you book", "We book your ad with the newspaper on your behalf. Once the newspaper has received and processed it, the paper treats it as final, so it can no longer be changed, cancelled or refunded except in the cases below.")
    + POL("Cancelling or changing a booking", ["You can cancel or change a booking only until we have sent it to the newspaper.", "Cancellations you ask for carry a 15% cancellation charge on the booking amount.", "Email us with your booking ID as early as possible. Changes to size, edition or date can change the price."])
@@ -213,6 +213,50 @@ page("refund-policy.html", {
    + POL("How to ask for a refund", ["Email a.massociates82@gmail.com with your booking ID, the reason, your payment receipt and the booking confirmation.", "We check the request against this policy and reply by email, including whether the 15% charge applies."])
    + POL("When the money reaches you", ["Approved refunds go back to the original payment method within 7 to 10 working days. Your bank may take a little longer to show it.", "Full refunds are paid without any deduction.", "For cancellations you ask for, payment-gateway fees that are not returned to us may be deducted.", "Failed or duplicate payments are reversed on the payment gateway's and your bank's timelines."])
    + POL("Contact", "Email a.massociates82@gmail.com or call +91 98792 07132. Our desk is open Monday to Saturday, 10 am to 7 pm.")
+   + POL("Terms", `This policy is part of our <a href="terms.html">terms and conditions</a>.`)
+   + `</div></section>`,
+});
+
+/* ---- terms and conditions (have a lawyer review before launch) ---- */
+page("terms.html", {
+  title: "Terms and Conditions | ad2release",
+  desc: "The terms that apply when you book a newspaper ad with ad2release.",
+  body: hero([["Home", "index.html"], ["Terms and conditions"]], "Terms and conditions", "The terms that apply when you use ad2release or book an ad. Last updated 3 December 2026.", "")
+   + `<section><div class="wrap" style="max-width:820px">`
+   + POL("Who we are", "ad2release is run by A &amp; M Associates (Mahesh Vijayvargiya), GSTIN 24AEOPV8911M1ZP. We book advertisements with newspapers on your behalf. We do not own the newspapers. By using this site or booking an ad you accept these terms.")
+   + POL("Who can book", "You must be 18 or older and able to enter into a contract. If you book for a business or another person, you confirm that you are authorised to do so.")
+   + POL("How a booking works", ["A booking is a request. It is confirmed once we receive full payment and the newspaper accepts the ad.", "The newspaper decides what it publishes. It may refuse, move or reschedule an ad under its own rules, deadlines and space.", "A page, position or date is not guaranteed unless we confirm it in writing.", "Check the category, text, design, edition and dates before you pay."])
+   + POL("Your ad", ["What you submit must be true, lawful and yours to use, including any photo, logo or design.", "We do not accept false or misleading claims, fraudulent money schemes, hateful, obscene or defamatory content, illegal goods or services, or advertising that the law bans or restricts.", "Property, finance, medical, education and recruitment ads must carry the registrations and disclosures the law requires.", "We will ask you before making any change that alters the meaning of your ad.", "Names, numbers and addresses printed in your ad become public."])
+   + POL("Documents", "Some ads, such as name change and public notices, need supporting documents. We may ask for identity proof or other papers. We do not send the ad until we have them, which can move the publishing date. You confirm that every document is genuine.")
+   + POL("Price and payment", ["You pay in full, in advance, in Indian Rupees. GST is charged as shown before you pay.", "Rates can change. The price shown when you confirm applies to that booking.", "If we showed a wrong price by mistake, we contact you first. You can pay the correct price or cancel for a full refund.", "Payments are handled by our payment gateway. We do not store your card or bank details."])
+   + POL("Cancellation, refunds and printing mistakes", `Our <a href="refund-policy.html">refund policy</a> applies and is part of these terms.`)
+   + POL("Your information", "We use your details to process the booking, check documents, issue the invoice and help you. We share what is needed with the newspaper and the payment gateway, and where the law requires it. We do not sell your personal data. We may contact you about your booking by phone, email, SMS or WhatsApp. To see, correct or delete your details, email us.")
+   + POL("Limits of our responsibility", ["We do not promise any response, sale or other result from an ad.", "We do not verify the claims made in advertisers' ads.", "We are not liable for indirect loss, such as lost profit or opportunity.", "Our total liability for a booking is limited to the amount you paid for it.", "We are not liable for delays caused by events outside our control, such as natural disasters, strikes, government orders or a suspended edition. We offer the next available date or a refund.", "Nothing here removes rights you have under consumer protection law."])
+   + POL("Your responsibility", "You agree to cover claims, losses and costs that arise from your ad content, your documents or your breaking these terms.")
+   + POL("Misuse", "Do not try to break into the site, disrupt it, collect data from it by automated means or pretend to be someone else. We may refuse or cancel bookings for misuse, unlawful content or forged documents.")
+   + POL("Law and changes", "Indian law applies, and the courts of Gujarat have jurisdiction, without affecting your right to approach a consumer commission. We may update these terms; the terms in force when you book apply to that booking.")
+   + POL("Complaints and contact", "Email a.massociates82@gmail.com or call +91 98792 07132. Our desk is open Monday to Saturday, 10 am to 7 pm.")
+   + `</div></section>`,
+});
+
+/* ---- privacy policy: must match what the code collects; have a lawyer review before launch ---- */
+page("privacy-policy.html", {
+  title: "Privacy Policy | ad2release",
+  desc: "What ad2release collects when you book a newspaper ad, who receives it and what you can ask us to do.",
+  body: hero([["Home", "index.html"], ["Privacy policy"]], "Privacy policy", "What we collect, why, and who receives it. Last updated 3 December 2026.", "")
+   + `<section><div class="wrap" style="max-width:820px">`
+   + POL("Who we are", "ad2release is run by A &amp; M Associates (Mahesh Vijayvargiya), GSTIN 24AEOPV8911M1ZP. Read this with our <a href=\"terms.html\">terms and conditions</a>.")
+   + POL("What we collect", ["Your name, mobile number, WhatsApp number if different, and email address.", "Your ad: text, artwork, category, newspapers, editions and dates.", "Your GSTIN, if you give it for the invoice.", "Documents or proof that some ads need, such as an affidavit or court order.", "Payment status, method and reference. Card, UPI and bank details are entered with our payment gateway; we do not store them.", "What you send us when you ask for help or a quote.", "Your internet (IP) address, used to limit abuse of the site."])
+   + POL("Why we use it", "To book and publish your ad, check documents, take payment and make refunds, issue invoices, tell you about your booking, answer you, prevent misuse and meet our legal duties. We use it with your consent or where the law allows.")
+   + POL("Your ad becomes public", "Anything printed in your ad, such as a name, phone number, address or photo, is published in the newspaper and its e-paper. We cannot withdraw it after publication. Have permission before including another person's details.")
+   + POL("Who receives it", ["The newspapers you book.", "Razorpay, for payments.", "Services that store our data and files, host the site, and send our email and WhatsApp messages.", "Google, when you use the typing tool for Indian languages: the words you type are sent to its Input Tools service. Our pages also load fonts from Google.", "Government or legal authorities, when the law requires it.", "We do not sell your personal data."])
+   + POL("Storage in your browser", "We use your browser's local storage to remember your language, theme and an unfinished booking. Clearing your browser data removes them. The payment gateway may set its own cookies.")
+   + POL("How long we keep it", "We keep booking, invoice, payment and document records as long as needed for your booking and as tax, accounting and other laws require.")
+   + POL("Security", "We take reasonable steps to protect your data and limit who can see it. No website or system is completely secure.")
+   + POL("Your choices", "You can ask to see, correct or delete your data, or withdraw consent. We may need to confirm who you are, and may have to keep records the law requires. Withdrawing consent can stop us completing a booking. You may also complain to the Data Protection Board of India.")
+   + POL("Children", "Our service is for people aged 18 and over.")
+   + POL("Changes", "We post changes on this page with a new date.")
+   + POL("Contact and complaints", "Email a.massociates82@gmail.com or call +91 98792 07132. Our desk is open Monday to Saturday, 10 am to 7 pm.")
    + `</div></section>`,
 });
 

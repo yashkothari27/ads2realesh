@@ -80,7 +80,8 @@ function editBooking(b, input, now = Date.now()) {
   return next;
 }
 // what today's card would charge for the booking as it now stands, in paise; null if a paper is on request
-const cardPrice = b => { const q = quoteAll(b); return !q || q.req ? null : Math.round(q.total * 100); };
+const cardPrice = b => { if (b.parent || !b.dates?.length) return null; const q = quoteAll(b); // a second bill or an enquiry has no card price
+  return !q || q.req ? null : Math.round(q.total * 100); };
 
 /* ---------- staff accounts ---------- */
 const USERNAME = /^[a-z0-9._-]{3,30}$/;

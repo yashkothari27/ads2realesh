@@ -1,6 +1,6 @@
 // Admin dashboard: sign-in page (user "admin", password ADMIN_PASSWORD), then a signed session cookie. Use only over HTTPS when hosted.
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const { releaseOrder, sendRelease, gstSplit, waLink, link, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
+const { releaseOrder, sendRelease, gstSplit, waLink, link, sendRejected, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
 const ops = require("./ops.js");
 const { P, rateFields, rateName, applyRates } = require("./site/pricing.js");
 
@@ -57,7 +57,7 @@ const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'"
 function csv(list, owner = false) {
   const head = ["Booking ID", "Invoice no", "Status", "Booked on", "Paid on", "Name", "Mobile", "Email", "GSTIN", "Category", "Editions", "Publish dates", "Taxable", "CGST", "SGST", "IGST", "Total", "Method", "Payment reference", "Ad text", ...(owner ? ["Publisher cost", "Margin before GST"] : [])];
   const rows = list.map(b => { const g = gstSplit(b.amount_paise, b.gstin), r = n => (n / 100).toFixed(2);
-    return [b.id, b.invoice_no, b.status, b.created_at, b.paid_at, b.name, b.phone, b.email, b.gstin, [b.cat, b.sub, b.child].filter(Boolean).join(" > "), b.items.map(i => `${i.paper} (${i.city})`).join("; "), b.dates.join("; "),
+    return [b.id, b.invoice_no, b.status, b.created_at, b.paid_at, b.name, b.phone, b.email, b.gstin, [b.cat, b.sub, b.child, b.area].filter(Boolean).join(" > "), b.items.map(i => `${i.paper} (${i.city})`).join("; "), b.dates.join("; "),
       r(g.taxable), r(g.cgst), r(g.sgst), r(g.igst), r(b.amount_paise), b.payment_method || (b.paid_at ? "Razorpay" : ""), b.razorpay_payment_id, b.text,
       ...(owner ? [b.cost_paise == null ? "" : r(b.cost_paise), b.cost_paise == null || !b.paid_at ? "" : r(g.taxable - b.cost_paise)] : [])]; });
   return table([head, ...rows]);
@@ -146,7 +146,10 @@ async function admin(req, res, url, ctx) {
   const apply = (action, change) => store.modify(b.id, x => { change(x); x.history = [...(x.history || []), entry(action, x.status)]; });
   if (p === "/api/admin/status") {
     if (!NEXT[b.status]?.includes(body.status) || (body.status === "PAID" && !b.paid_at)) return bad(`Can't change ${b.status} to ${body.status}.`);
-    await apply("status", x => { x.status = body.status; });
+    const reason = String(body.reason || "").trim().slice(0, 300);
+    if (body.status === "REJECTED" && !reason) return bad("Write why the booking is rejected.");
+    await apply("status", x => { x.status = body.status; if (body.status === "REJECTED") x.reject_reason = reason; });
+    if (body.status === "REJECTED" && b.email) await sendRejected({ ...b, reject_reason: reason }); // enquiries have no email
   } else if (p === "/api/admin/pay") { // cash, bank transfer, or a quote the customer accepted and paid
     const amount = Math.round(+body.amount * 100), ref = String(body.reference || "").trim().slice(0, 80);
     if (b.paid_at || !["CREATED", "QUOTE"].includes(b.status)) return bad("This booking can't take a payment.");
@@ -166,9 +169,10 @@ async function admin(req, res, url, ctx) {
     await apply(note ? "correction asked" : "correction closed", x => { if (note) x.correction = { note, at: new Date().toISOString(), by: me.user }; else delete x.correction; });
   } else if (p === "/api/admin/extra") { // the price went up after payment: bill only the difference, with its own invoice number
     const amount = Math.round(+body.amount * 100), ref = String(body.reference || "").trim().slice(0, 80), reason = String(body.reason || "").trim().slice(0, 200);
-    if (!b.paid_at || b.status === "REFUNDED" || b.parent) return bad("A second bill is only for a paid booking.");
+    if (!b.paid_at || ["REFUNDED", "REJECTED"].includes(b.status) || b.parent) return bad("A second bill is only for a paid booking that isn't rejected or refunded.");
     if (!(amount >= 100) || !METHODS.includes(body.method) || body.method === ops.CREDIT || !ref || !reason) return bad("Enter the extra amount, method, reference and reason.");
-    const extra = { parent: b.id, parent_invoice: b.invoice_no, reason, type: b.type, cat: b.cat, sub: b.sub, child: b.child, items: b.items, dates: [], text: "", enh: [], w: b.w, h: b.h,
+    if ((await list()).some(x => x.parent === b.id && x.razorpay_payment_id === ref && x.status !== "REFUNDED")) return bad("A second bill with this reference already exists.");
+    const extra = { parent: b.id, parent_invoice: b.invoice_no, reason, type: b.type, cat: b.cat, sub: b.sub, child: b.child, area: b.area, items: b.items, dates: [], text: "", enh: [], w: b.w, h: b.h,
       name: b.name, phone: b.phone, whatsapp: b.whatsapp, email: b.email, gstin: b.gstin, amount_paise: amount, status: "CREATED", created_at: new Date().toISOString() };
     let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = "A2R-" + crypto.randomInt(10000, 100000); } while (!(await store.insert(extra)));
     await paid(extra.id, ref, "admin", { amount_paise: amount, payment_method: body.method });

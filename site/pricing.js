@@ -120,7 +120,7 @@ const P = [
                 ov:{"Public notice":{cd:220},"Court notice":{cd:220}}} } },
 ].map(p => JSON.parse(JSON.stringify({ ...p, cities: CITIES_ORDER.filter(c => p.ed[c]) }))).filter(p => p.cities.length); // the copy leaves no two entries sharing an object; no Gujarat edition, not sold
 
-const CATS = ["Name change","Matrimonial","Property","Recruitment","Obituary","Remembrance","Public notice","Court notice","Title clear notice","Finance and loans","Medical","Lost and found","Lost documents","Lost share certificate","Business","Personal and greetings","Vehicles","Education","Travel","To let","Tenders","Astrology","Retail","Services","Marriage bureau","Situation wanted","Announcement","Computers","Wedding services"];
+const CATS = ["Name change","Matrimonial","Property","Recruitment","Obituary","Remembrance","Public notice","Court notice","Title clear notice","Finance and loans","Medical","Lost and found","Lost documents","Lost share certificate","Business","Personal and greetings","Vehicles","Education","Travel","To let","Tenders","Astrology","Retail","Services","Marriage bureau","Situation wanted","Announcement","Computers","Wedding services","Sale","Purchase"];
 // categories the papers bill at their "commercial" word rate where one exists
 // business categories: business, tours and travels, astrology, finance, loans, medical, education, hotel for sale
 const COMMERCIAL = new Set(["Business","Travel","Astrology","Finance and loans","Medical","Education"]);
@@ -287,7 +287,7 @@ const AD_GUIDE = {
 const SUBCATS = {
  "Property": ["For sale","For rent","Required on rent","Required on sale","Commercial property","Plot / land"],
  "To let": ["Residential","Commercial","PG / hostel"],
- "Recruitment": ["Situation vacant","Walk-in interview","Part-time / work from home","Teachers and education jobs","Drivers and security"],
+ "Recruitment": ["Architects & Professionals","Business and Consultancy","Call Centres / Tele Caller","Computers","Education","Engineers","Marketing & Sales","Medical","Services","Technical","Wanted"],
  "Matrimonial": ["Brides wanted","Grooms wanted","Patel","Brahmin","Jain / Vania","Other communities","Second marriage","NRI"],
  "Name change": ["Name change","Name change for passport","Name change (gazette)","Spelling correction","Surname change after marriage"],
  "Obituary": ["Besnu (prayer meeting)","Uthamna","Shraddhanjali","Death notice"],
@@ -298,16 +298,19 @@ const SUBCATS = {
  "Business": ["Business offers","Franchise","Hotel for sale","Partnership"],
  "Travel": ["Tour packages","Taxi and car rental","Hotels and resorts"],
  "Education": ["Admissions","Coaching and tuition","Results"],
- "Vehicles": ["Cars for sale","Two-wheelers","Commercial vehicles"],
+ "Vehicles": ["Cars for sale","Two-wheelers","Commercial vehicles","Wanted to buy","Vehicle rentals","Repairs and accessories","Driving school"],
  "Finance and loans": ["Loans","Investment"],
  "Medical": ["Clinics and hospitals","Ayurveda and wellness"],
  "Astrology": ["Astrology","Vastu"],
- "Personal and greetings": ["Birthday","Anniversary","Congratulations"],
+ "Personal and greetings": ["Birthday","Anniversary","Congratulations","New born","Retirement"],
+ "Services": ["Computer services","Medical services","Entertainment","Packers and movers","Home and repair","Other services"],
+ "Announcement": ["Events","Inauguration","General announcement"],
+ "Sale": ["Household items","Electronics and electricals","Furniture","Machinery","Building material","Animals and pets","Other items"],
+ "Purchase": ["Household items","Electronics and electricals","Furniture","Machinery","Computers","Animals and pets","Other items"],
 };
 // sub-child categories (optional third level), keyed "Category|Sub-category"
 const PROP_KINDS = ["Flat","Bungalow","Tenement","Row house","Penthouse","Shop","Office","Showroom","Plot","Agricultural land"];
 const COMMUNITIES = ["Patel","Brahmin","Jain / Vania","Lohana","Rajput","Prajapati","Other communities","Caste no bar"];
-const GENDER = ["Male","Female","Male or female"];
 const CHILDCATS = {
  "Property|For sale": PROP_KINDS, "Property|For rent": PROP_KINDS, "Property|Required on rent": PROP_KINDS, "Property|Required on sale": PROP_KINDS,
  "Property|Commercial property": ["Shop","Office","Showroom","Godown / warehouse","Industrial shed"],
@@ -316,7 +319,9 @@ const CHILDCATS = {
  "Matrimonial|Brides wanted": COMMUNITIES, "Matrimonial|Grooms wanted": COMMUNITIES,
  "Matrimonial|Patel": ["Brides wanted","Grooms wanted"], "Matrimonial|Brahmin": ["Brides wanted","Grooms wanted"], "Matrimonial|Jain / Vania": ["Brides wanted","Grooms wanted"],
  "Matrimonial|Other communities": ["Brides wanted","Grooms wanted"], "Matrimonial|Second marriage": ["Brides wanted","Grooms wanted"], "Matrimonial|NRI": ["Brides wanted","Grooms wanted"],
- "Recruitment|Situation vacant": GENDER, "Recruitment|Walk-in interview": GENDER, "Recruitment|Part-time / work from home": GENDER, "Recruitment|Teachers and education jobs": GENDER, "Recruitment|Drivers and security": GENDER,
+ "Recruitment|Services": ["Cook","Driver","Gym / Yoga / Aerobic Instructor","Hotel / Restaurants","Maid Servant","Peon / Helper"],
+ "Recruitment|Wanted": ["Accountant / Finance","Administration","Beautician","Fresher / Trainee","Hotel Staff","HR & Placement","HRD &Administrative","Import / Export","Jewelry Designers","Managers","Office Staff","Other Vacancies","Part Times Jobs","Receptionists &Tel. Operators","Security","Steno & Typist","Teacher / Professors","Technician","Work From Home"],
+ "Recruitment|Computers": ["Computers & Hardware","Data Entry Operators","Designers","IT Professional"],
  "Vehicles|Cars for sale": ["New","Used"], "Vehicles|Two-wheelers": ["New","Used"], "Vehicles|Commercial vehicles": ["New","Used"],
  "Education|Admissions": ["School","College","Professional courses"], "Education|Coaching and tuition": ["School tuition","Competitive exams","Languages and skills"],
  "Travel|Tour packages": ["Domestic","International","Pilgrimage"],
@@ -396,6 +401,16 @@ function adSamples(cat, sub){
  if (cat==="Property" || cat==="To let") return AD_SAMPLES["Property|"+(cat==="To let"?"For rent":sub)] || [];
  return AD_SAMPLES[cat] || [];
 }
+// property areas, as Divya Bhaskar's booking desk lists them
+const AREAS = {
+ "Ahmedabad": "Ambawadi,Amraiwadi,Ashram Road,Aslali,Bakrol,Bapunagar,Bhadaj,Bhuyangdev,Bhuyangdev - Sola,Bodakdev,Bopal,CG Road,Chandkheda,Chandlodia,Changodar - Bavla Road,CTM,Danilimda,Ellisbridge,Gandhinagar,Ghatlodia,Ghodasar,Ghuma,Gomtipur,Gota,Hansol,Hathijan,Isanpur,Jivraj - Vejalpur,Juhapura,Kathwada,Makarba,Maninagar,Meghaninagar,Memnagar,Motera,Naranpura,Naroda,Narol,Navrangpura,New CG Road,Nikol,Odhav,Paldi,Rakhial,Ranip,Sabarmati,Sanand,Sarkhej,Satellite,Science City,SG Highway,Shahalam,Shahibaug,Shela,Shilaj,Sindhu Bhavan,Sola,SP Ring Road,Thaltej,Vadaj,Vaishnodevi,Vasna,Vastral,Vastrapur,Vatva,Vejalpur,City Area,Others".split(","),
+ "Vadodara": "Aajwa Road,Akota,Alkapuri,Anya,Atladara,Chhani,City,Elorapark,Fatehgunj,Gorwa,Gotri,Harni Road,Karelibaug,Lalbaugh,Makarpura,Manjalpur,Nizampura,Old Padra Road,Pratapnagar,Race Course,Sama,Sayajigunj,Subhanpura,Tandalja,Tarsali Road,Vasana Road,Vishwamitri,Waghodiya Road,Warsiya,Others".split(","),
+};
+// the areas to choose from: property ads in an edition we have a list for
+function areasFor(cat, items){
+ if (cat!=="Property") return [];
+ return [...new Set((items||[]).flatMap(i=>AREAS[i.city]||[]))];
+}
 function sampleAd(cat, sub, lang){
  if (lang==="gu") return sampleAdGu(cat, sub);
  if (cat==="Name change") return NAME_CHANGE_TEMPLATE;
@@ -450,7 +465,7 @@ function adRules(cat, text, picked = []){ // picked: sub-category and sub-child 
   if (/all purposes|affidavit|notari[sz]ed/.test(t) || GU.ncBad.test(t)) err.push("Leave out \"for all purposes\", the affidavit date and \"notarized\".");
    }
  if (/\[[^\]]*\]/.test(t)) err.push("Replace the [brackets] with your details.");
- if (/\d\s?x{4,}/.test(t)) err.push("Replace XXXXXXXX with your phone number.");
+ if (/\d\s?x{4,}|x{8,}/.test(t)) err.push("Replace XXXXXXXX with your phone number.");
  return err;
 }
 console.assert(wordCount("ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702")===14, "agency order: 14 words");
@@ -487,6 +502,7 @@ console.assert(earliestDate(Date.parse("2026-12-03T15:59:00+05:30"))==="2026-12-
 console.assert(quoteAll({type:"da",cat:"Business",items:[{paper:"Gujarat Samachar",city:"Ahmedabad"}],dates:[1],w:8,h:5}).req && rateLabel(P[0],"Ahmedabad","da")==="On request", "display price is never shown");
 console.assert(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(50))==="" && /at most 50/.test(tooLong([{paper:"Gujarat Samachar"}],"w ".repeat(51))) && tooLong([{paper:"Sandesh"}],"w ".repeat(80))==="", "GS 50-word limit");
 console.assert(P.every(p=>p.cities.every(c=>GUJARAT.includes(c))), "Gujarat editions only");
+console.assert(areasFor("Property",[{city:"Ahmedabad"}]).includes("Bopal") && areasFor("Property",[{city:"Vadodara"}]).includes("Alkapuri") && !areasFor("Property",[{city:"Surat"}]).length && !areasFor("Business",[{city:"Ahmedabad"}]).length, "property areas by edition");
 for (const [k,v] of Object.entries(AD_SAMPLES)) for (const s of v) { const [cat,sub] = k.split("|"), filled = s.replace("98XXXXXXXX","9825012345"), words = wordCount(s);
  console.assert(adRules(cat,filled,[sub]).length===0 && words<=50 && adRules(cat,s,[sub]).length===1, "sample ad passes the rules once the number is filled: "+s); }
-if (typeof module!=="undefined") module.exports = {adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+if (typeof module!=="undefined") module.exports = {AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

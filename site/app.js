@@ -177,7 +177,7 @@ $("#menu").addEventListener("click",()=>$("#menu").classList.remove("open"));
 /* ---------- booking flow: Newspaper -> Compose -> Dates -> Pay ---------- */
 const STEPS = ["Category","Newspaper","Compose","Dates","Details & pay"];
 let S, step = 0, viewMonth;
-function fresh(pre={}){ return Object.assign({type:"ct",cat:"",items:[],dates:[],text:"",enh:[],w:4,h:5,color:false,page:"inside",file:"",doc:"",fileKey:"",docKey:"",sub:"",child:"",kb:"en",name:"",phone:"",waSame:true,whatsapp:"",email:"",gstin:"",terms:false,id:"",_lang:"",_cityF:"",_open:""}, pre); }
+function fresh(pre={}){ return Object.assign({type:"ct",cat:"",items:[],dates:[],text:"",enh:[],w:4,h:5,color:false,page:"inside",file:"",doc:"",fileKey:"",docKey:"",sub:"",child:"",kb:"en",name:"",area:"",phone:"",waSame:true,whatsapp:"",email:"",gstin:"",terms:false,id:"",_lang:"",_cityF:"",_open:""}, pre); }
 const minDate = ()=>new Date(earliestDate()+"T00:00");
 const iso = d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const LOCALE = (()=>{ let l = document.documentElement.dataset.pageLang; try { l = l || new URLSearchParams(location.search).get("lang") || localStorage.getItem("a2r_lang"); } catch {} return l==="gu" ? "gu-IN" : l==="hi" ? "hi-IN" : "en-IN"; })();
@@ -190,6 +190,7 @@ function validate(){
  if (step===0){ if(!S.cat) e.cat="Choose a category."; else if(SUBCATS[S.cat] && !S.sub) e.cat="Choose a sub-category."; else if(CHILDCATS[S.cat+"|"+S.sub] && !S.child) e.cat="Choose a sub-child category."; }
  if (step===1 && !S.items.length) e.items="Pick a newspaper, then tick at least one edition.";
  if (step===2){
+  { const a=areasFor(S.cat,S.items); if(a.length && !a.includes(S.area)) e.area="Choose the area of the property."; }
   if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text,[S.sub,S.child]); const long=tooLong(S.items,S.text); if(long) r.unshift(long); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
   else { if(!(S.w>=2&&S.w<=33)) e.w="Width must be 2 to 33 cm."; if(!(S.h>=2&&S.h<=52)) e.h="Height must be 2 to 52 cm."; if(!S.file&&wordCount(S.text)<3) e.file="Upload your artwork, or describe the ad so our desk can design it."; }
  }
@@ -277,7 +278,9 @@ function stepHTML(){
   const kb = `<div class="seg kbsw" role="group" aria-label="Typing language"><button class="segb" data-kb="en" aria-pressed="${!ln}">English</button>${Object.entries(KB_NAMES).map(([k,[,own]])=>`<button class="segb" data-kb="${k}" aria-pressed="${S.kb===k}" lang="${k}">${own}</button>`).join("")}</div>
   ${ln?`<p class="hint">Type in English letters: ${ln[2]}.</p>`:""}`;
   const tr = TR_ON ? `<div class="trrow"><span class="hint">Wrote it in English? Translate to</span>${Object.entries(KB_NAMES).map(([k,[en]])=>`<button class="btn sm" data-translate="${k}" type="button">${en}</button>`).join("")}<span class="hint" id="trMsg" role="status"></span></div>` : "";
-  if (S.type==="ct") return `<h3>Write your ad</h3>${help}${docF}${kb}
+  const as = areasFor(S.cat,S.items), cities = [...new Set(S.items.map(i=>i.city))].filter(c=>AREAS[c]);
+  const areaF = as.length ? F("area","Area of the property",`<select id="area"><option value="">Choose the area</option>${cities.map(c=>`<optgroup label="${c}" data-noi18n>${AREAS[c].map(a=>`<option ${S.area===a?"selected":""}>${a}</option>`).join("")}</optgroup>`).join("")}</select>`) : "";
+  if (S.type==="ct") return `<h3>Write your ad</h3>${areaF}${help}${docF}${kb}
   ${S.items.some(i=>i.paper==="Gujarat Samachar")?`<ul class="notes"><li>Kindly give appropriate spacing between words, or your ad will not be accepted.</li><li>Gujarat Samachar accepts at most 50 words in a classified ad.</li></ul>`:""}
   ${adSamples(S.cat,S.sub).length?`<details data-keep="_smpOpen" ${S._smpOpen?"open":""}><summary class="btn sm">See ad samples</summary><ul class="samples">${adSamples(S.cat,S.sub).map((s,i)=>`<li><span data-noi18n>${esc(s)}</span><button class="btn sm" type="button" data-sample="${i}">Copy</button></li>`).join("")}</ul></details>`:""}
   ${F("text","Ad text",`<textarea id="text" maxlength="800" placeholder="e.g. FOR RENT 2BHK flat, Satellite, near BRTS, semi-furnished. Call 98xxxxxxxx">${esc(S.text)}</textarea>`,`<span id="wc">${wordCount(S.text)}</span> words written.${mn?` You pay for at least ${mn} words.`:""} A phone number counts as one word, and so does each symbol (+ ★ ✓). Our desk can write it for you free.`)}
@@ -291,7 +294,7 @@ function stepHTML(){
   <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}">`,"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="2" max="52" step="1" value="${S.h}">`)}</div>
   <div class="row2">${S.type==="da"?F("page","Page",`<select id="page">${Object.entries(PAGES).map(([k,v])=>`<option value="${k}" ${S.page===k?"selected":""}>${v}</option>`).join("")}</select>`,"Front +100%, last +50%, third +25% on most papers"):"<div></div>"}<div class="checks" style="align-self:center"><label><input type="checkbox" id="color" ${S.color?"checked":""}> Colour ad</label></div></div>
   ${F("file","Artwork (JPG, PNG or PDF, up to 10 MB)",`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="fn">${S.file?esc(S.file):"Click to upload your artwork"}</span><input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="sr"></label>`)}
-  ${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${vkHTML()}${tr}`; }
+  ${areaF}${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${vkHTML()}${tr}`; }
  case 3: { const m=viewMonth, md=minDate(); const days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(); const lead=(m.getDay()+6)%7;
   let cells=["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<span class="dh">${d}</span>`).join("")+"<span></span>".repeat(lead);
   for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); cells+=`<button data-date="${k}" ${dt<md?"disabled":""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}">${d}</button>`;}
@@ -302,7 +305,7 @@ function stepHTML(){
   ${S.dates.length?`<p class="sm"><b>Selected:</b> ${[...S.dates].sort().map(fmt).join(", ")}</p>`:""}`; }
  case 4: { const q=quoteAll(S); return `<h3>Review and pay</h3>
   <div class="tbl"><table><tbody>
-  <tr><th>Format</th><td>${TYPES[S.type].n} · ${esc(S.cat)}${S.sub?" · "+esc(S.sub):""}${S.child?" · "+esc(S.child):""}</td><td><button class="btn sm" data-go="0">Edit</button></td></tr>
+  <tr><th>Format</th><td>${TYPES[S.type].n} · ${esc(S.cat)}${S.sub?" · "+esc(S.sub):""}${S.child?" · "+esc(S.child):""}${areasFor(S.cat,S.items).includes(S.area)?" · "+esc(S.area):""}</td><td><button class="btn sm" data-go="0">Edit</button></td></tr>
   <tr><th>Editions</th><td>${S.items.map(it=>`${esc(it.paper)}, ${esc(it.city)}`).join("<br>")}</td><td><button class="btn sm" data-go="1">Edit</button></td></tr>
   <tr><th>${S.type==="ct"?"Ad text":"Size"}</th><td>${S.type==="ct"?esc(S.text):`${S.w} × ${S.h} cm${S.color?", colour":""}${S.file?"<br>"+esc(S.file):""}`}</td><td><button class="btn sm" data-go="2">Edit</button></td></tr>
   ${S.doc?`<tr><th>Document</th><td>${esc(S.doc)}</td><td><button class="btn sm" data-go="2">Edit</button></td></tr>`:""}
@@ -313,7 +316,7 @@ function stepHTML(){
   <div id="waFld" ${S.waSame?"hidden":""}>${F("whatsapp","WhatsApp number",`<input id="whatsapp" type="tel" inputmode="numeric" maxlength="10" value="${esc(S.whatsapp)}" placeholder="10-digit number">`)}</div>
   ${F("email","Email (for tracking your booking)",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
-  <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="err" id="e-terms"></p>
+  <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="sm" style="margin:4px 0 0;display:flex;gap:16px;flex-wrap:wrap"><a href="/terms.html" target="_blank" rel="noopener">Terms and conditions</a><a href="/refund-policy.html" target="_blank" rel="noopener">Refund policy</a><a href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a></p><p class="err" id="e-terms"></p>
   ${NO_SERVER?`<p class="muted sm">Online payment isn't available yet. Send your booking on WhatsApp and our desk will confirm the price and payment.</p>`:q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
  case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--soft),var(--accent-2),var(--soft));background-size:200% 100%"></div><span class="eyebrow">Hang on. Don't close this tab.</span><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p></div>`;
  case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. Published clippings appear on the Track booking page.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
@@ -395,6 +398,7 @@ $("#stepBox").addEventListener("input",e=>{
  if (id==="cat"){S.cat=t.value; S.sub=""; S.child=""; render(); return;}
  if (id==="sub"){S.sub=t.value; S.child=""; render(); return;}
  if (id==="child"){S.child=t.value; saveDraft(); return;}
+ if (id==="area"){S.area=t.value; saveDraft(); return;}
  if (t.dataset.ed){ const it={paper:S._open,city:t.dataset.ed}; S.items = t.checked?[...S.items,it]:S.items.filter(i=>key(i)!==key(it)); render(); return; }
  if (e.isTrusted && id==="text" && KB_NAMES[S.kb] && /[\s.,;:!?)\-\/]$/.test(t.value.slice(0, t.selectionStart))){
   const pos=t.selectionStart, before=t.value.slice(0,pos), m=before.match(/([A-Za-z]+)([\s.,;:!?)\-\/])$/);
@@ -692,7 +696,7 @@ var NO_SERVER = false; // var: render() may read it before this line runs
 function waBooking(){
  const q = quoteAll(S);
  return "https://wa.me/919879207132?text=" + encodeURIComponent(["New ad booking",
-  [TYPES[S.type].n, S.cat, S.sub, S.child].filter(Boolean).join(" / "),
+  [TYPES[S.type].n, S.cat, S.sub, S.child, areasFor(S.cat,S.items).includes(S.area)?S.area:""].filter(Boolean).join(" / "),
   "Editions: " + S.items.map(i=>i.paper+", "+i.city).join("; "),
   "Dates: " + [...S.dates].sort().join(", "),
   S.type==="ct" ? "" : `Size: ${S.w} x ${S.h} cm${S.color?", colour":""}`,

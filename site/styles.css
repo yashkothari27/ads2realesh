@@ -381,7 +381,7 @@ header :focus-visible { outline-color: var(--color-on-band); }
 .head { margin-bottom: var(--space-2xl); }
 .head h2, .fmt-head h2 { margin-bottom: var(--space-md); }
 .head p, .fmt-head p { max-width: 52ch; margin: 0; font-size: var(--text-lead); color: var(--color-ink-2); }
-#categories > .wrap, #faq > .wrap, #how > .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: var(--gap-columns); align-items: start; }
+#categories > .wrap, #faq > .wrap:has(> .head), #how > .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: var(--gap-columns); align-items: start; }
 #categories .head, #faq .head, #how .head { margin: 0; }
 #categories .head { grid-row: span 2; }
 #how .head .btn { margin-top: var(--space-md); }
@@ -481,7 +481,7 @@ footer .base { display: flex; justify-content: space-between; flex-wrap: wrap; g
 @media (max-width: 60rem) {
   .wrap.hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "lead" "form" "ticks" "scene"; }
   .hero .scene { justify-self: center; margin-top: var(--space-xl); aspect-ratio: 5 / 6; max-width: 440px; }
-  #categories > .wrap, #faq > .wrap, #how > .wrap, .ct, .fc { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-xl); }
+  #categories > .wrap, #faq > .wrap:has(> .head), #how > .wrap, .ct, .fc { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-xl); }
   #categories .head { grid-row: auto; }
   .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid4, .notices, footer .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -754,7 +754,8 @@ footer address{flex-basis:100%;order:3;font-style:normal;max-width:65ch}
 /* easy tapping on phones */
 .help a,.cal button,a[data-open="track"],.topbar a{min-height:40px;display:inline-flex;align-items:center}
 .cal button{justify-content:center}
-.top a,footer a{min-height:40px;display:inline-flex;align-items:center}
+.top a{min-height:40px;display:inline-flex;align-items:center}
+footer a{min-height:40px;display:flex;align-items:center}
 
 .helpbar{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 48px;max-width:960px;margin:0 auto 32px;padding:16px;border-radius:14px;background:#fff;color:#1c1917}
 .helpbar a,footer .helpbar a{display:flex;align-items:center;gap:12px;color:#1c1917;overflow-wrap:anywhere}
@@ -762,3 +763,4 @@ footer address{flex-basis:100%;order:3;font-style:normal;max-width:65ch}
 .helpbar .i{width:28px;height:28px;flex:none}
 .notes{margin:10px 0;padding:10px 12px 10px 30px;border-left:4px solid var(--accent);background:var(--soft);border-radius:8px;font-size:14px}
 .samples{list-style:none;margin:10px 0;padding:0;max-height:320px;overflow:auto;display:grid;gap:8px}.samples li{display:flex;gap:12px;align-items:start;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:14px}.samples .btn{flex:none}
+#faq h2 + details { margin-top: var(--space-md); }

@@ -10,7 +10,7 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
 const PORT = +process.env.PORT || 3000;
@@ -60,6 +60,11 @@ function checkBooking(b) {
   if (CHILDCATS[b.cat + "|" + b.sub] && !CHILDCATS[b.cat + "|" + b.sub].includes(b.child)) err("Choose a sub-child category.");
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 50) err("Choose at least one edition.");
   for (const it of b.items) { const p = P.find(x => x.name === it?.paper); if (!p || !p.cities.includes(it.city)) err("Unknown newspaper or edition."); }
+  if (new Set(b.items.map(i => i.paper + "|" + i.city)).size !== b.items.length) err("The same edition is chosen twice.");
+  const gstin = String(b.gstin || "").trim().toUpperCase();
+  if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) err("This GSTIN format looks wrong.");
+  const areas = areasFor(b.cat, b.items);
+  if (areas.length && !areas.includes(b.area)) err("Choose the area of the property.");
   const min = earliestDate();
   if (!Array.isArray(b.dates) || !b.dates.length || b.dates.length > 60) err("Pick at least one date.");
   for (const d of b.dates) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < min) err("A selected date is past the booking cutoff.");
@@ -74,10 +79,10 @@ function checkBooking(b) {
   if (!/^[6-9]\d{9}$/.test(b.phone)) err("Invalid mobile number.");
   if (b.whatsapp && !/^[6-9]\d{9}$/.test(b.whatsapp)) err("Invalid WhatsApp number.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) err("Invalid email.");
-  const clean = { type: b.type, cat: b.cat, sub: SUBCATS[b.cat] ? b.sub : "", child: (CHILDCATS[b.cat + "|" + b.sub] || []).includes(b.child) ? b.child : "", items: b.items.map(({ paper, city }) => ({ paper, city })), dates: [...new Set(b.dates)].sort(), text,
+  const clean = { area: areas.length ? b.area : "", type: b.type, cat: b.cat, sub: SUBCATS[b.cat] ? b.sub : "", child: (CHILDCATS[b.cat + "|" + b.sub] || []).includes(b.child) ? b.child : "", items: b.items.map(({ paper, city }) => ({ paper, city })), dates: [...new Set(b.dates)].sort(), text,
     enh: (Array.isArray(b.enh) ? b.enh : []).filter(x => ["bold", "tick", "bg", "web", "border"].includes(x) && items.some(i => offers(i.paper, x))), w, h, color: !!b.color, page: PAGES[b.page] ? b.page : "inside", file: String(b.file || "").slice(0, 200), doc: String(b.doc || "").slice(0, 200),
     fileKey: KEY_RE.test(b.fileKey || "") ? b.fileKey : "", docKey: KEY_RE.test(b.docKey || "") ? b.docKey : "",
-    name: String(b.name).trim().slice(0, 100), phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: String(b.email).slice(0, 200), gstin: String(b.gstin || "").slice(0, 15) };
+    name: String(b.name).trim().slice(0, 100), phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: String(b.email).slice(0, 200), gstin };
   const q = quoteAll(clean);
   // editions without a published rate turn the whole order into a quote request; nothing is charged
   return { ...clean, quote: q.req, amount_paise: q.req ? 0 : Math.round(q.total * 100) };
@@ -280,13 +285,16 @@ const server = http.createServer(serve);
 if (process.argv[2] === "--check") {
   const assert = require("node:assert");
   const d = new Date(); d.setDate(d.getDate() + 5); const day = d.toISOString().slice(0, 10);
-  const b = checkBooking({ type: "ct", cat: "Property", sub: "For rent", child: "Flat", items: [{ paper: "Sandesh", city: "Ahmedabad" }], dates: [day], text: "FOR RENT flat in Bopal near BRTS call 9825041736 w w w", name: "Test User", phone: "9876543210", email: "a@b.in" });
+  const b = checkBooking({ area: "Bopal", type: "ct", cat: "Property", sub: "For rent", child: "Flat", items: [{ paper: "Sandesh", city: "Ahmedabad" }], dates: [day], text: "FOR RENT flat in Bopal near BRTS call 9825041736 w w w", name: "Test User", phone: "9876543210", email: "a@b.in" });
   assert.equal(b.amount_paise, 31500, "server price must match the page (12 words × ₹25 + 5% GST)");
   const q1 = checkEnquiry({ name: "Test", phone: "9825000000", paper: "Gujarat Samachar", city: "Ahmedabad", amount_paise: 99 });
   assert.ok(q1.status === "QUOTE" && q1.amount_paise === 0, "an enquiry is never charged");
   assert.throws(() => checkEnquiry({ name: "Test", phone: "1", paper: "Sandesh", city: "Ahmedabad" }), /mobile/);
   assert.equal(checkBooking({ ...b, whatsapp: "9000000002" }).whatsapp, "9000000002");
   assert.throws(() => checkBooking({ ...b, whatsapp: "12" }), /WhatsApp/);
+  assert.throws(() => checkBooking({ ...b, items: [b.items[0], b.items[0]] }), /twice/);
+  assert.throws(() => checkBooking({ ...b, gstin: "27junk" }), /GSTIN/);
+  assert.throws(() => checkBooking({ ...b, area: "" }), /area/);
   const r = checkBooking({ ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] });
   assert.ok(r.quote && r.amount_paise === 0, "no rate card = quote request, not a charge");
   assert.throws(() => checkBooking({ ...b, items: [{ paper: "Sandesh", city: "Nowhere" }] }), /edition/);

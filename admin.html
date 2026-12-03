@@ -146,16 +146,17 @@ function detail(){
    ${publishing||b.clippings.length?`<section><h3>Published clippings</h3>
      ${b.clippings.map((c,n)=>`<div class="acts"><span class="field">${nice(c.date)}<small>${c.notify?`Email ${esc(c.notify.email.status)}, WhatsApp ${esc(c.notify.whatsapp.status)}`:""}</small></span><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">View</a><a class="btn" href="${esc(c.wa_url)}" target="_blank" rel="noopener">Send on WhatsApp</a><button data-do="reclip" data-n="${n}">Send again</button></div>`).join("")}
      ${publishing?`<div class="acts"><label class="field">Publish date<select id="cdate">${b.dates.map(d=>`<option value="${esc(d)}">${nice(d)}</option>`).join("")}</select></label><label class="field">Clipping (PDF, JPG, PNG)<input id="cfile" type="file" accept=".pdf,.jpg,.jpeg,.png"></label></div><div class="acts"><button class="${b.status==="APPROVED"?"main":""}" data-do="clip">Upload and send clipping</button></div>`:""}</section>`:""}
+   ${b.status==="REJECTED"&&b.reject_reason?`<section><p class="late">Rejected: ${esc(b.reject_reason)}</p><div class="acts"><button data-do="tellreject">Tell the customer on WhatsApp</button></div></section>`:""}
    <section><h3>Advertisement</h3>${editable?`${b.correction?`<p class="late">Waiting for correction since ${when(b.correction.at)}: ${esc(b.correction.note)}</p>`:""}
      <textarea id="e-text" rows="4" maxlength="1200" aria-label="Ad text">${esc(b.text)}</textarea>
      <div class="acts"><button data-do="savetext">Save corrected ad</button></div>
      <div class="acts"><label class="field">Ask the customer: what needs correcting?<input id="corr" maxlength="500"></label><label class="field">New amount ₹ incl. GST (only if it changes)<input id="corr-amt" type="number" min="1" step="0.01" inputmode="decimal"></label><button data-do="correct">Send on WhatsApp</button>${b.correction?`<button data-do="corr-done">Correction received</button>`:""}</div>`
      :b.text?`<p class="ad">${esc(b.text)}</p>`:""}<dl>
-     ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"&&b.w?row("Size",`${esc(b.w)} × ${esc(b.h)} cm${b.color?", colour":""}`):""}
+     ${row("Category",esc([b.cat,b.sub,b.child].filter(Boolean).join(" › ")))}${row("Area",esc(b.area))}${row("Format",esc({ct:"Text classified",cd:"Classified display",da:"Display"}[b.type]||b.type))}${b.type!=="ct"&&b.w?row("Size",`${esc(b.w)} × ${esc(b.h)} cm${b.color?", colour":""}`):""}
      ${row("Editions",b.items.map(i=>esc(i.paper+", "+i.city)).join("<br>"))}${row("Publish dates",b.dates.map(nice).join("<br>"))}${row("Extras",esc((b.enh||[]).map(x=>EXTRA[x]||x).join(", ")))}
      ${row("Artwork",file(b.fileKey,b.file))}${row("Document",file(b.docKey,b.doc))}</dl></section>
    ${b.parent?`<section><p>Second bill for booking <strong>${esc(b.parent)}</strong> (invoice ${esc(b.parent_invoice)}): ${esc(b.reason)}</p></section>`:""}
-   ${b.paid_at&&b.status!=="REFUNDED"&&!b.parent?`<section><h3>Bill the difference</h3>
+   ${b.paid_at&&!["REFUNDED","REJECTED"].includes(b.status)&&!b.parent?`<section><h3>Bill the difference</h3>
      ${data.bookings.filter(x=>x.parent===b.id).map(x=>`<p><a href="${esc(x.invoice_url)}" target="_blank" rel="noopener">${esc(x.invoice_no)}</a>: ${inr(x.amount_paise)}, ${esc(x.reason)}${x.status==="REFUNDED"?" (refunded)":""}</p>`).join("")}
      <p><small>Use this when the price went up after payment. Collect the money first; this issues a second numbered invoice.</small></p>
      <div class="acts"><label class="field">Extra amount incl. GST (₹)<input id="x-amt" type="number" min="1" step="0.01" inputmode="decimal"></label><label class="field">Method<select id="x-method"><option>Cash</option><option>UPI (offline)</option><option>Bank/NEFT/RTGS</option><option>Cheque/DD</option></select></label><label class="field">Receipt / UTR no.<input id="x-ref" maxlength="80"></label><label class="field">Reason<input id="x-why" maxlength="200" placeholder="12 more words"></label><button class="main" data-do="extra">Create second bill</button></div></section>`:""}
@@ -246,13 +247,17 @@ $("rows").addEventListener("click",e=>{
   const btn = e.target.closest("tr")?.querySelector("[data-id]"); if(btn) openBooking(btn.dataset.id); });
 $("detail").addEventListener("click",async e=>{
   const t = e.target.closest("button"); if(!t) return; const act = t.dataset.do, status = t.dataset.status; let url, body = {id:open};
-  if (status){ if(["REJECTED","REFUNDED"].includes(status) && !confirm(`Mark ${open} as ${status.toLowerCase()}?${status==="REFUNDED"?" This only records it. Send the money back in Razorpay.":""}`)) return; url="/api/admin/status"; body.status=status; }
+  const tellRejected = (b, why) => window.open("https://wa.me/91"+(b.whatsapp||b.phone)+"?text="+encodeURIComponent([`Hello ${b.name}, your ad booking ${b.id} was not accepted.`, "", `Reason: ${why}`, b.paid_at?"Our desk will contact you about your payment.":"", "", "A & M Associates"].join("\n")),"_blank","noopener");
+  if (act==="tellreject"){ const b=data.bookings.find(x=>x.id===open); tellRejected(b, b.reject_reason); return; }
+  if (status==="REJECTED"){ const why=(prompt(`Reject ${open}? Write the reason. It is sent to the customer on WhatsApp.`)||"").trim(); if(!why) return;
+    tellRejected(data.bookings.find(x=>x.id===open), why); url="/api/admin/status"; body.status=status; body.reason=why; } // opened in the click, so it isn't blocked
+  else if (status){ if(["REFUNDED"].includes(status) && !confirm(`Mark ${open} as ${status.toLowerCase()}?${status==="REFUNDED"?" This only records it. Send the money back in Razorpay.":""}`)) return; url="/api/admin/status"; body.status=status; }
   else if (act==="pay"){ body = {...body, amount:$("amt").value, method:$("method").value, reference:$("ref").value}; if(!confirm(`Record ₹${body.amount} received for ${open}?`)) return; url="/api/admin/pay"; }
   else if (act==="note"){ url="/api/admin/note"; body.note=$("note").value; }
   else if (act==="resend") url="/api/admin/resend";
   else if (act==="rel-email"||act==="rel-manual"){ const it = data.bookings.find(x=>x.id===open).items[+t.dataset.n], how = act==="rel-email"?"email":"manual";
     if(!confirm(how==="email"?`Email the release order for ${it.paper}, ${it.city} to the publisher now?`:`Mark the release order for ${it.paper}, ${it.city} as already sent?`)) return; url="/api/admin/release"; body.n=+t.dataset.n; body.how=how; }
-  else if (act==="extra"){ body={...body, amount:$("x-amt").value, method:$("x-method").value, reference:$("x-ref").value, reason:$("x-why").value}; if(!confirm(`Issue a second invoice for ₹${body.amount} on ${open}? An invoice number can't be taken back.`)) return; url="/api/admin/extra"; }
+  else if (act==="extra"){ body={...body, amount:$("x-amt").value, method:$("x-method").value, reference:$("x-ref").value, reason:$("x-why").value}; if(!confirm(`Issue a second invoice for ₹${body.amount} on ${open}? An invoice number can't be taken back.`)) return; url="/api/admin/extra"; t.disabled=true; setTimeout(()=>t.disabled=false,8000); } // no double invoice from a double tap
   else if (act==="savetext"){ url="/api/admin/edit"; body.text=$("e-text").value; }
   else if (act==="correct"){ const b=data.bookings.find(x=>x.id===open), note=$("corr").value.trim(), amt=$("corr-amt").value;
     if(!note){ say("Write what needs correcting.","bad"); $("corr").focus(); return; }
