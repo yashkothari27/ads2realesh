@@ -56,7 +56,7 @@ function editBooking(b, input, now = Date.now()) {
   if (input.text != null) {
     const text = String(input.text).slice(0, 1200);
     if (b.type === "ct" && wordCount(text) < 3) throw bad("Ad text is too short.");
-    if (b.type === "ct" && text !== b.text) { const problem = adRules(b.cat, text)[0]; if (problem) throw bad(problem); }
+    if (b.type === "ct" && text !== b.text) { const problem = adRules(b.cat, text, [b.sub, b.child])[0]; if (problem) throw bad(problem); }
     if (b.type === "ct" && text !== b.text && tooLong(b.items, text)) throw bad(tooLong(b.items, text));
     take("text", text);
   }
