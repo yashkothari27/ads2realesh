@@ -65,6 +65,16 @@ summary.btn{list-style:none}summary.btn::-webkit-details-marker{display:none}.ro
 .nums th,.nums td{padding:8px 12px;text-align:right;white-space:nowrap}.nums th:first-child,.nums td:first-child{text-align:left}
 #note2{font-size:14px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Brutal, matching the public site: poster stock, black rules, square corners, yellow only as a fill */
+:root{--bg:#f8f7f2;--card:#f8f7f2;--raise:#eeede6;--ink:#050503;--line:#050503;--edge:#050503;--accent:#050503;--link:#050503;--pop:#f1e40a;--pop-ink:#050503}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0c09;--card:#0d0c09;--raise:#1b1a15;--ink:#f3f2ec;--line:#8a887f;--edge:#f3f2ec;--accent:#f3f2ec;--link:#f3f2ec}}
+*{border-radius:0!important}
+h1,h2{font-weight:900;text-transform:uppercase}
+.top{border-bottom:3px solid var(--edge)}.stat,.wrap,.panel,.due section{border:2px solid var(--edge)}
+button:hover,.btn:hover,tbody tr[data-row]:hover,.tabs button[aria-current=page]{background:var(--pop);color:var(--pop-ink)}
+button.main:hover,button.main:hover:hover{background:var(--pop);border-color:var(--edge);color:var(--pop-ink);filter:none}
+tbody tr[data-row]:hover :is(td,small,.id){color:var(--pop-ink)}
+:focus-visible{outline-color:#6b6a12}
 </style>
 <header class="top"><div><div class="brand"><h1>Bookings</h1><small id="channels"></small></div>
 <a class="btn" href="/api/admin/export.csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg>Download CSV</a>

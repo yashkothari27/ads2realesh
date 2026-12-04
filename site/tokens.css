@@ -65,3 +65,17 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; --color-paper: oklch(14.5% 0.004 286); --color-paper-2: oklch(18% 0.005 286); --color-paper-3: oklch(25% 0.007 286); --color-card: oklch(18.5% 0.005 286); --color-ink: oklch(96% 0.002 286); --color-ink-2: oklch(84% 0.005 286); --color-muted: oklch(72% 0.01 286); --color-rule: oklch(28% 0.007 286); --color-accent: oklch(70% 0.17 25); --color-accent-ink: oklch(18% 0.04 25); --color-focus: oklch(70% 0.17 25); --color-accent-soft: oklch(28% 0.06 25); --color-band: oklch(11% 0.008 260); --color-error: oklch(72% 0.15 25); --color-success: oklch(72% 0.12 150); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-paper: oklch(14.5% 0.004 286); --color-paper-2: oklch(18% 0.005 286); --color-paper-3: oklch(25% 0.007 286); --color-card: oklch(18.5% 0.005 286); --color-ink: oklch(96% 0.002 286); --color-ink-2: oklch(84% 0.005 286); --color-muted: oklch(72% 0.01 286); --color-rule: oklch(28% 0.007 286); --color-accent: oklch(70% 0.17 25); --color-accent-ink: oklch(18% 0.04 25); --color-focus: oklch(70% 0.17 25); --color-accent-soft: oklch(28% 0.06 25); --color-band: oklch(11% 0.008 260); --color-error: oklch(72% 0.15 25); --color-success: oklch(72% 0.12 150); } }
+
+/* Brutal: poster stock, black structure, one yellow that only fills. Last block wins. */
+:root{
+ --color-paper:oklch(97.5% 0.006 95);--color-paper-2:oklch(94% 0.007 95);--color-paper-3:oklch(89.5% 0.008 95);--color-card:oklch(97.5% 0.006 95);
+ --color-ink:oklch(10% 0.006 95);--color-ink-2:oklch(18% 0.006 95);--color-muted:oklch(40% 0.008 95);--color-rule:oklch(10% 0.006 95);
+ --color-accent:oklch(10% 0.006 95);--color-accent-ink:oklch(97.5% 0.006 95);--color-accent-soft:oklch(90% 0.19 105);--color-focus:oklch(48% 0.1 110);
+ --color-band:oklch(10% 0.006 95);--color-on-band:oklch(97.5% 0.006 95);--color-accent-on-band:oklch(90% 0.19 105);
+ --color-pop:oklch(90% 0.19 105);--color-pop-ink:oklch(10% 0.006 95);
+ --font-display:"Libre Franklin","Noto Sans Gujarati","Noto Sans Devanagari",ui-sans-serif,system-ui,sans-serif;--font-body:var(--font-display);
+ --radius-card:0px;--radius-input:0px;--radius-pill:0px;--shadow-card:none;--shadow-lift:none;--rule-bar:3px;--card-line:3px solid var(--color-rule);--field-line:var(--color-ink);
+}
+:root[data-theme="dark"]{--color-paper:oklch(15% 0.006 95);--color-paper-2:oklch(19% 0.007 95);--color-paper-3:oklch(26% 0.008 95);--color-card:oklch(15% 0.006 95);--color-ink:oklch(96% 0.006 95);--color-ink-2:oklch(88% 0.006 95);--color-muted:oklch(72% 0.008 95);--color-rule:oklch(96% 0.006 95);--color-accent:oklch(96% 0.006 95);--color-accent-ink:oklch(10% 0.006 95);--color-accent-soft:oklch(34% 0.07 105);--color-focus:oklch(90% 0.19 105);--color-band:oklch(8% 0.004 95);--color-on-band:oklch(96% 0.006 95);}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--color-paper:oklch(15% 0.006 95);--color-paper-2:oklch(19% 0.007 95);--color-paper-3:oklch(26% 0.008 95);--color-card:oklch(15% 0.006 95);--color-ink:oklch(96% 0.006 95);--color-ink-2:oklch(88% 0.006 95);--color-muted:oklch(72% 0.008 95);--color-rule:oklch(96% 0.006 95);--color-accent:oklch(96% 0.006 95);--color-accent-ink:oklch(10% 0.006 95);--color-accent-soft:oklch(34% 0.07 105);--color-focus:oklch(90% 0.19 105);--color-band:oklch(8% 0.004 95);--color-on-band:oklch(96% 0.006 95);}}
+:root{--color-wait:oklch(70% 0.15 75)}
