@@ -4,7 +4,7 @@ const fs = require("node:fs"), path = require("node:path");
 const { P, CATS, CITIES_ORDER, GUJARAT, quote, inr, rateLabel, fromLabel, minWords, sampleAd } = require("./site/pricing.js");
 
 const SITE = path.join(__dirname, "site");
-const SITE_URL = "https://www.ad2release.com"; // ponytail: set to the real domain before launch
+const SITE_URL = "https://ads2print.vercel.app"; // ponytail: set to the real domain before launch
 const src = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
 const mOpen = src.match(/<main\b[^>]*>/); if (!mOpen) throw new Error("index.html has no <main>");
 const head = src.slice(0, mOpen.index), main = src.slice(mOpen.index + mOpen[0].length, src.indexOf("</main>")), tail = src.slice(src.indexOf("</main>") + 7);
