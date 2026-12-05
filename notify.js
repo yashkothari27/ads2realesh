@@ -87,6 +87,9 @@ async function sendRelease(b, item, to, attachments) {
     subject: `${name} - ADS - Order ${b.id} - ${item.paper}, ${item.city}`, html: releaseOrder(b, [item]).html, ...(attachments.length ? { attachments } : {}) });
 }
 
+const sendCode = (to, code) => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [to],
+  subject: `${code} is your Ads2AM code`, html: `<p>Your Ads2AM verification code is <b>${esc(code)}</b>. It works for 30 minutes.</p><p>If you didn't ask for it, ignore this email.</p>` });
+
 // returns what happened on each channel; never throws, so a mail outage can't break a payment or an upload
 async function deliverTo(b, subject, html, template, values) {
   const at = new Date().toISOString();
@@ -130,4 +133,4 @@ const waClip = (b, n, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { sellerName, letterhead, sendCategory, sendRefunded, sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { sendCode, emailOn, sellerName, letterhead, sendCategory, sendRefunded, sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

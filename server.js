@@ -178,7 +178,30 @@ function checkEnquiry(b) {
   return { type: "da", cat: "Business", sub: "", child: "", items: [{ paper: p.name, city: b.city }], dates: [], text: String(b.text || "").slice(0, 700), enh: [], name, phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: "", gstin: "", quote: true, amount_paise: 0, status: "QUOTE" };
 }
 
+// Email code before payment, on only when email is set up. The token is signed, so nothing is stored.
+// ponytail: send and guess counts are per server instance; move them into the database if abused
+const otpSends = new Map(), otpTries = new Map();
+const otpSign = (email, exp, code) => hmac(SECRET, `otp|${email.toLowerCase()}|${exp}|${code}`);
+function checkOtp(email, code, token, now = Date.now()) {
+  const [exp, sig] = String(token || "").split(".");
+  const tries = (otpTries.get(sig) || 0) + 1; otpTries.set(sig, tries);
+  if (!(+exp > now) || tries > 5) throw Object.assign(new Error("Your email code has expired. Send a new one."), { status: 400 });
+  if (!safeEq(otpSign(email, exp, String(code || "").trim()), sig || "")) throw Object.assign(new Error("Wrong email code. Check the email and try again."), { status: 400 });
+  otpTries.set(sig, tries - 1); // a right code doesn't use up a guess
+}
+
 const routes = {
+  "POST /api/otp": async ({ email }) => {
+    if (!notify.emailOn()) return { off: true };
+    email = String(email || "").trim().slice(0, 200);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid email.");
+    const key = email.toLowerCase(), now = Date.now(), recent = (otpSends.get(key) || []).filter(t => now - t < 10 * 60e3);
+    if (recent.length >= 3) throw Object.assign(new Error("Too many codes sent. Wait 10 minutes and try again."), { status: 429 });
+    otpSends.set(key, [...recent, now]);
+    const code = String(crypto.randomInt(1e6)).padStart(6, "0"), exp = now + 30 * 60e3;
+    await notify.sendCode(email, code);
+    return { token: `${exp}.${otpSign(email, exp, code)}` };
+  },
   "POST /api/enquiry": async body => {
     const booking = { ...checkEnquiry(body), created_at: new Date().toISOString() };
     let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); booking.id = newId(); } while (!(await store.insert(booking)));
@@ -186,7 +209,7 @@ const routes = {
   },
   "POST /api/transliterate": transliterate,
   "POST /api/translate": translate,
-  "POST /api/features": async () => ({ translate: !!INDICTRANS_URL }), // the page hides what isn't set up
+  "POST /api/features": async () => ({ translate: !!INDICTRANS_URL, otp: notify.emailOn() }), // the page hides what isn't set up
   "POST /api/upload-url": async body => {
     const slot = uploadSlot(body || {});
     return files ? { ...slot, url: await files.uploadUrl(slot.key) } : slot;
@@ -194,6 +217,7 @@ const routes = {
   "POST /api/order": async body => {
     const checked = checkBooking(body);
     if (!checked.quote && !LIVE && process.env.VERCEL && !process.env.ALLOW_DEMO) throw Object.assign(new Error("Online payment isn't set up yet. Please contact us to book."), { status: 503 });
+    if (notify.emailOn()) checkOtp(checked.email, body.otp, body.otpToken);
     const booking = { ...checked, status: checked.quote ? "QUOTE" : "CREATED", created_at: new Date().toISOString() };
     let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); booking.id = newId(); } while (!(await store.insert(booking)));
     const id = booking.id;
@@ -306,6 +330,11 @@ if (process.argv[2] === "--check") {
   assert.ok(q1.status === "QUOTE" && q1.amount_paise === 0, "an enquiry is never charged");
   assert.throws(() => checkEnquiry({ name: "Test", phone: "1", paper: "Sandesh", city: "Ahmedabad" }), /mobile/);
   assert.equal(checkBooking({ ...b, whatsapp: "9000000002" }).whatsapp, "9000000002");
+  const exp = Date.now() + 60e3, tok = `${exp}.${otpSign("A@b.in", exp, "123456")}`;
+  checkOtp("a@b.in", "123456", tok);
+  assert.throws(() => checkOtp("a@b.in", "000000", tok), /Wrong/);
+  assert.throws(() => checkOtp("x@b.in", "123456", tok), /Wrong/);
+  assert.throws(() => checkOtp("a@b.in", "123456", tok, exp + 1), /expired/);
   assert.throws(() => checkBooking({ ...b, whatsapp: "12" }), /WhatsApp/);
   assert.throws(() => checkBooking({ ...b, items: [b.items[0], b.items[0]] }), /twice/);
   assert.throws(() => checkBooking({ ...b, gstin: "27junk" }), /GSTIN/);

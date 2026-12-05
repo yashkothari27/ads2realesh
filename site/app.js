@@ -202,6 +202,7 @@ function validate(){
   if (!/^[6-9]\d{9}$/.test(S.phone)) e.phone="Enter a 10-digit Indian mobile number.";
   if (!S.waSame && !/^[6-9]\d{9}$/.test(S.whatsapp)) e.whatsapp="Enter your 10-digit WhatsApp number.";
   if (!/^\S+@\S+\.\S+$/.test(S.email)) e.email="Enter a valid email address.";
+  if (OTP_ON && !NO_SERVER && !/^\d{6}$/.test(S.otp||"")) e.otp="Enter the 6-digit code sent to your email.";
   if (S.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(S.gstin)) e.gstin="This GSTIN format looks wrong (15 characters).";
   if (!S.terms) e.terms="Please accept the terms to continue.";
  }
@@ -315,6 +316,7 @@ function stepHTML(){
   <label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="waSame" style="width:auto;min-height:auto" ${S.waSame?"checked":""}> My WhatsApp number is the same as my mobile</label>
   <div id="waFld" ${S.waSame?"hidden":""}>${F("whatsapp","WhatsApp number",`<input id="whatsapp" type="tel" inputmode="numeric" maxlength="10" value="${esc(S.whatsapp)}" placeholder="10-digit number">`)}</div>
   ${F("email","Email (for tracking your booking)",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
+  ${OTP_ON&&!NO_SERVER?`${F("otp","Email code",`<input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${esc(S.otp||"")}" placeholder="6-digit code">`)}<p class="sm"><button type="button" class="btn sm" id="otpSend">Send code to my email</button> <span id="otpMsg" role="status"></span></p>`:""}
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="sm" style="margin:4px 0 0;display:flex;gap:16px;flex-wrap:wrap"><a href="/terms.html" target="_blank" rel="noopener">Terms and conditions</a><a href="/refund-policy.html" target="_blank" rel="noopener">Refund policy</a><a href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a></p><p class="err" id="e-terms"></p>
   ${NO_SERVER?`<p class="muted sm">Online payment isn't available yet. Send your booking on WhatsApp and our desk will confirm the price and payment.</p>`:q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
@@ -417,6 +419,7 @@ $("#stepBox").addEventListener("input",e=>{
  if (id==="phone"){ t.value=t.value.replace(/\D/g,""); S.phone=t.value; }
  if (id==="whatsapp"){ t.value=t.value.replace(/\D/g,""); S.whatsapp=t.value; }
  if (id==="waSame"){ S.waSame=t.checked; $("#waFld").hidden=t.checked; }
+ if (id==="otp"){ t.value=t.value.replace(/\D/g,""); S.otp=t.value; }
  if (id==="gstin"){ S.gstin=t.value.toUpperCase().trim(); }
  if (id==="terms") S.terms=t.checked;
  refreshSide(); saveDraft();
@@ -433,6 +436,16 @@ async function go(dir){
  }
  step = Math.max(0,Math.min(4,step+dir)); render(); $(".wz-body").scrollTop=0; $(".wz").scrollTop=0;
 }
+
+document.addEventListener("click", async e => {
+ if (e.target.id!=="otpSend") return;
+ const btn=e.target, say=m=>{ const el=$("#otpMsg"); if(el) el.textContent=m; };
+ if (!/^\S+@\S+\.\S+$/.test(S.email)) return say("Enter a valid email address.");
+ btn.disabled=true;
+ try { S.otpToken=(await api("/api/otp",{email:S.email})).token; saveDraft(); say("Code sent. Check your inbox and spam folder."); }
+ catch (err) { say(err.message); }
+ btn.disabled=false;
+});
 
 /* ---------- payment: server creates the Razorpay order and verifies the signature ---------- */
 const api = async (url, body) => { const r = await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||"Something went wrong. Please try again."); return j; };
@@ -623,7 +636,7 @@ function toGujarati(word){
  return out;
 }
 function closeWizard(){ $("#wiz").close(); }
-if (location.protocol!=="file:") fetch("/api/features",{method:"POST"}).then(r=>{ if(r.status===404){ NO_SERVER=true; if($("#wiz").open) render(); } return r.json(); }).then(f=>{ TR_ON=!!f.translate; }).catch(()=>{});
+if (location.protocol!=="file:") fetch("/api/features",{method:"POST"}).then(r=>{ if(r.status===404){ NO_SERVER=true; if($("#wiz").open) render(); } return r.json(); }).then(f=>{ OTP_ON=!!f.otp; TR_ON=!!f.translate; }).catch(()=>{});
 $("#wiz").addEventListener("close",()=>history.replaceState(null,"",location.pathname+location.search));
 $("#wiz").addEventListener("cancel",e=>{ if(step===5) e.preventDefault(); });
 $("#next").onclick=()=>go(1); $("#back").onclick=()=>go(-1); $("#wzClose").onclick=()=>{ if(step!==5) closeWizard(); };
@@ -694,6 +707,7 @@ async function findBooking(id,email){
 }
 const TONE={PAID:"good",APPROVED:"good",PUBLISHED:"good",CREATED:"wait",QUOTE:"wait",REJECTED:"bad"};
 var NO_SERVER = false; // var: render() may read it before this line runs
+var OTP_ON = false; // true when the server can email codes
 function waBooking(){
  const q = quoteAll(S);
  return "https://wa.me/919879207132?text=" + encodeURIComponent(["New ad booking",
