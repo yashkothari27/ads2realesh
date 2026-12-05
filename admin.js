@@ -1,6 +1,6 @@
 // Admin dashboard: sign-in page (user "admin", password ADMIN_PASSWORD), then a signed session cookie. Use only over HTTPS when hosted.
 const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-const { releaseOrder, sendRelease, gstSplit, waLink, link, sendRejected, sendRefunded, sendCategory, emailOn, whatsappOn, clipPath, sendClipping, waClip } = require("./notify.js");
+const { releaseOrder, sendRelease, gstSplit, waLink, link, sendRejected, sendRefunded, sendCategory, emailOn, whatsappOn, clipPath, sendClipping, waClip, sellerName, letterhead } = require("./notify.js");
 const ops = require("./ops.js");
 const { P, CATS, SUBCATS, CHILDCATS, REQUIRED_DOCS, adRules, areasFor, rateFields, rateName, applyRates } = require("./site/pricing.js");
 
@@ -202,7 +202,7 @@ async function admin(req, res, url, ctx) {
     if (!(amount >= 100) || !METHODS.includes(body.method) || body.method === ops.CREDIT || !ref || !reason) return bad("Enter the extra amount, method, reference and reason.");
     if ((await list()).some(x => x.parent === b.id && x.razorpay_payment_id === ref && x.status !== "REFUNDED")) return bad("A second bill with this reference already exists.");
     const extra = difference(b, amount, reason);
-    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = "A2R-" + crypto.randomInt(10000, 100000); } while (!(await store.insert(extra)));
+    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = String(crypto.randomInt(10000, 100000)); } while (!(await store.insert(extra)));
     await paid(extra.id, ref, "admin", { amount_paise: amount, payment_method: body.method });
     await store.modify(extra.id, x => { x.status = "EXTRA"; }); // billing only: nothing to review or release
     await apply("second bill " + extra.id, () => {});
@@ -244,7 +244,7 @@ async function admin(req, res, url, ctx) {
     if (!reason) return bad("Write what changed.");
     if (!(amount >= 100) || amount > 1e9) return bad(`The new total must be more than ₹${(already / 100).toFixed(2)} already paid. If the price went down, refund in Razorpay.`);
     const extra = difference(b, amount, reason);
-    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = "A2R-" + crypto.randomInt(10000, 100000); } while (!(await store.insert(extra)));
+    let tries = 0; do { if (++tries > 20) throw new Error("No free booking ID."); extra.id = String(crypto.randomInt(10000, 100000)); } while (!(await store.insert(extra)));
     let link;
     try {
       link = await ctx.gateway("/payment_links", { amount, currency: "INR", reference_id: extra.id, description: `Difference for booking ${b.id}`, notes: { booking_id: extra.id },
@@ -317,11 +317,12 @@ function statementHTML(agency, s) {
   const rows = (list, f) => list.map(x => `<tr>${f(x).map((v, i, all) => `<td style="${i === all.length - 1 ? right : cell}">${esc(v)}</td>`).join("")}</tr>`).join("") || `<tr><td style="${cell}" colspan="5">None</td></tr>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Statement ${esc(s.month)} · ${esc(agency.name)}</title>
 <body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:720px;margin:32px auto;padding:0 16px;overflow-wrap:anywhere">
-<h1 style="margin:0;font-size:22px">${esc(process.env.SELLER_NAME || "ads2print")}</h1><p style="margin:4px 0;color:#57534e">${esc(process.env.SELLER_ADDRESS || "")}${process.env.SELLER_GSTIN ? "<br>GSTIN: " + esc(process.env.SELLER_GSTIN) : ""}</p>
+${letterhead("top")}
+<p style="margin:0"><b>${esc(sellerName())}</b>${process.env.SELLER_GSTIN ? "<br>GSTIN: " + esc(process.env.SELLER_GSTIN) : ""}</p>
 <h2 style="font-size:18px">Account statement, ${esc(s.month)} (not a tax invoice)</h2><p><b>${esc(agency.name)}</b><br>${esc(agency.phone)}${agency.gstin ? " · GSTIN " + esc(agency.gstin) : ""}</p>
 <h3>Ads billed</h3><table style="width:100%;border-collapse:collapse">${rows(s.lines, l => [l.date, l.invoice, l.id, l.client, r(l.paise)])}</table>
 <h3>Payments received</h3><table style="width:100%;border-collapse:collapse">${rows(s.payments, x => [x.at.slice(0, 10), x.reference, r(x.paise)])}</table>
-<p>Billed this month: <b>${r(s.billed)}</b><br>Received this month: <b>${r(s.paid)}</b><br>Total outstanding today: <b>${r(s.outstanding)}</b></p></body></html>`;
+<p>Billed this month: <b>${r(s.billed)}</b><br>Received this month: <b>${r(s.paid)}</b><br>Total outstanding today: <b>${r(s.outstanding)}</b></p>${letterhead("foot")}</body></html>`;
 }
 
 module.exports = { admin, csv, NEXT, session, validSession };

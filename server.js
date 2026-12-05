@@ -1,4 +1,4 @@
-// ads2print server: static site + Razorpay payments. Node 18+, no dependencies.
+// Ads2AM server: static site + Razorpay payments. Node 18+, no dependencies.
 // Run:  RAZORPAY_KEY_ID=rzp_test_xxx RAZORPAY_KEY_SECRET=xxx RAZORPAY_WEBHOOK_SECRET=xxx node server.js
 // Without keys it runs in demo mode (bookings are saved, no money is taken).
 // Uploads (documents, artwork) go to Google Cloud Storage when GCS_BUCKET and a service account are set:
@@ -122,7 +122,7 @@ async function paid(id, paymentId, via, patch) {
   if (late && booking.email) await notify.sendRejected(booking);
   return booking;
 }
-const newId = () => "A2R-" + crypto.randomInt(10000, 100000);
+const newId = () => String(crypto.randomInt(10000, 100000));
 
 /* ---------- Gujarati: Google transliteration (typing) and IndicTrans2 (whole ad) ---------- */
 const tcache = new Map(); // ponytail: in-memory cache of word suggestions; fine for one process
@@ -135,7 +135,7 @@ async function transliterate({ word, lang = "gu" }) {
   const w = String(word || "").trim();
   if (!/^[A-Za-z]{1,40}$/.test(w)) throw Object.assign(new Error("Send one English-letter word."), { status: 400 });
   const ck = lang + ":" + w; if (tcache.has(ck)) return { word: w, options: corrected(lang, w, tcache.get(ck)) };
-  const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=${lang}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=ads2print`, { signal: AbortSignal.timeout(4000) });
+  const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=${lang}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=Ads2AM`, { signal: AbortSignal.timeout(4000) });
   const j = await r.json();
   const options = j[0] === "SUCCESS" && j[1]?.[0]?.[1] ? j[1][0][1].slice(0, 5) : [];
   if (tcache.size > 5000) tcache.clear(); tcache.set(ck, options);
@@ -339,11 +339,14 @@ if (process.argv[2] === "--check") {
   assert.notEqual(numbers("call 9825041736"), numbers("call 9825041737"));
   assert.deepEqual(notify.gstSplit(31500, "", "24ABCDE1234F1Z5"), { taxable: 30000, cgst: 750, sgst: 750, igst: 0 });
   assert.deepEqual(notify.gstSplit(31500, "27ABCDE1234F1Z5", "24ABCDE1234F1Z5"), { taxable: 30000, cgst: 0, sgst: 0, igst: 1500 });
-  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-03-31T10:00:00Z")), "A2R/26-27/0008");
-  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-04-01T10:00:00Z")), "A2R/27-28/0001");
+  assert.equal(invoiceNo({ a: { invoice_no: "26-27/W/007" } }, new Date("2027-03-31T10:00:00Z")), "26-27/W/008");
+  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-03-31T10:00:00Z")), "26-27/W/001", "the new series starts at 001");
+  assert.equal(invoiceNo({ a: { invoice_no: "26-27/W/007" } }, new Date("2027-04-01T10:00:00Z")), "27-28/W/001");
   assert.ok(csv([{ ...b, id: "X", status: "PAID", created_at: "x", name: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`), "no spreadsheet formulas from customer text");
   { const later = { Y: { status: "PUBLISHED", paid_at: "x" } }; markPaid(later, "Y", "pay_9", "webhook"); assert.equal(later.Y.status, "PUBLISHED", "replay must not undo publishing"); }
   assert.ok(notify.invoiceHTML({ ...b, id: "Y", invoice_no: "2", paid_at: new Date().toISOString(), dates: [], parent: "A2R-1", parent_invoice: "1", reason: "more words" }).includes("Supplementary invoice"), "second bill names the first");
+  { const bill = notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString() });
+    assert.ok(bill.includes("/letterhead-top.jpg") && bill.includes("/letterhead-foot.jpg") && bill.includes("A &amp; M Associates (") && !/Mahesh/i.test(bill), "bill on the letterhead, website in the brackets"); }
   assert.equal(notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString() }).includes("HSN/SAC 998363"), !!process.env.SELLER_GSTIN, "SAC code on tax invoices only");
   assert.ok(!notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString(), name: "<script>" }).includes("<script>"));
   { const { html, text } = notify.releaseOrder({ id: "A2R-1", name: "<b>x</b>", type: "ct", cat: "To let", sub: "", child: "", dates: ["2026-11-29"], items: [{ paper: "Gujarat Samachar", city: "Ahmedabad" }], enh: [], text: "ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702" });
@@ -391,7 +394,7 @@ if (process.argv[2] === "--check") {
   // ponytail: on Vercel each instance reads the rates once, so a rate change takes effect as instances restart
   const loaded = store.getSetting("rates").then(c => { RATES.changes = c || {}; applyRates(RATES.changes); })
     .catch(e => console.error("rates: using the printed card.", e.message));
-  if (require.main === module) loaded.finally(() => server.listen(PORT, () => console.log(`ads2print on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
+  if (require.main === module) loaded.finally(() => server.listen(PORT, () => console.log(`Ads2AM on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
   // imported by api/index.js (Vercel). Without a database it serves the pages only, and the page offers WhatsApp instead.
   else module.exports = async (req, res) => {
     if (!SUPABASE && /^\/(api|admin|invoice|clipping)(\/|\?|$)/.test(req.url)) { res.writeHead(404); return res.end("Not found"); }

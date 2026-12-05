@@ -2,7 +2,7 @@
  * paper: oklch(97.5% 0.006 95) · accent: oklch(90% 0.19 105) · display: Libre Franklin 900 · body: Libre Franklin · hero: Counter (kept by request) · nav: edge-aligned · footer: index columns · signature: the classified cut out of the page
  * axes: light/grotesk-heavy/chromatic-yellow · posture: committed · job: book · v2.0.0 */
 /* Hallmark · waive 56 · the second sticky head sits inside the booking dialog's own scroll box */
-/* Hallmark · reworded "© ads2print · A & M Associates" to "© ads2print, A & M Associates" · 63 names it */
+/* Hallmark · reworded "© Ads2AM · A & M Associates" to "© Ads2AM, A & M Associates" · 63 names it */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V3 · weakest: V, one project only; changed hero, format, category and step compositions */
 /* Hallmark · copy: verbatim · translations in i18n-text.js are keyed on the English wording */
 /* Hallmark · waive 80 · newspaper sheet and cut-out in the hero are the page's kept signature · the classified being cut out is the product being sold */
@@ -880,3 +880,13 @@ footer h2.fh{text-transform:none;letter-spacing:0;font-size:var(--text-md)}
 /* no bookings for these papers (NO_BOOKING in pricing.js): logo and rates stay, booking does not */
 button[data-paper="Indian Express"],button[data-paper="Akila"],button[data-paper="Phulchhab"],button[data-paper="Kutchmitra"]{display:none!important}
 a[data-paper="Indian Express"],a[data-paper="Akila"],a[data-paper="Phulchhab"],a[data-paper="Kutchmitra"]{pointer-events:none;cursor:default}
+/* advertisement disclaimer: English, Gujarati, Hindi */
+footer .disc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-block:var(--space-xl);border:var(--card-line);border-color:var(--color-on-band);font-size:var(--text-sm);line-height:1.6}
+footer .disc p{margin:0;padding:var(--space-md);max-width:none}
+footer .disc p+p{border-left:var(--rule-hair) solid var(--color-on-band)}
+@media (max-width:60rem){footer .disc{grid-template-columns:minmax(0,1fr)}footer .disc p+p{border-left:0;border-top:var(--rule-hair) solid var(--color-on-band)}}
+/* booking status screens: everything on one centre line, evenly spaced */
+.done h3,.done p{margin-inline:auto;max-width:56ch}
+.done h3{margin-block:0 var(--space-sm);font-size:var(--text-xl)}
+.done p{margin-block:0 var(--space-sm)}
+.done p:last-child{margin-bottom:0}

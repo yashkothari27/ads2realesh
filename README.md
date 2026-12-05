@@ -1,4 +1,4 @@
-# ads2print
+# Ads2AM
 
 Newspaper ad booking site: classified, display and legal notices.
 
@@ -19,7 +19,7 @@ The server only signs the link (PDF, JPG or PNG, up to 10 MB) and stores the fil
    Never commit the key; keep it outside this folder.
 3. Allow the browser to upload (CORS), with your real domain:
    ```
-   echo '[{"origin":["https://ads2print.vercel.app"],"method":["PUT"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]' > cors.json
+   echo '[{"origin":["https://ads2am.com"],"method":["PUT"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]' > cors.json
    gcloud storage buckets update gs://ad2release-uploads --cors-file=cors.json
    ```
 4. Start the server with:

@@ -318,8 +318,8 @@ function stepHTML(){
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="sm" style="margin:4px 0 0;display:flex;gap:16px;flex-wrap:wrap"><a href="/terms.html" target="_blank" rel="noopener">Terms and conditions</a><a href="/refund-policy.html" target="_blank" rel="noopener">Refund policy</a><a href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a></p><p class="err" id="e-terms"></p>
   ${NO_SERVER?`<p class="muted sm">Online payment isn't available yet. Send your booking on WhatsApp and our desk will confirm the price and payment.</p>`:q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
- case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--soft),var(--accent-2),var(--soft));background-size:200% 100%"></div><span class="eyebrow">Hang on. Don't close this tab.</span><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p></div>`;
- case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}. Published clippings appear on the Track booking page.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
+ case 5: return `<div class="done"><div class="skel" style="width:60px;height:60px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(90deg,var(--color-paper-3),var(--color-pop),var(--color-paper-3));background-size:200% 100%"></div><h3>Confirming your payment</h3><p class="muted">We're checking with the bank and reserving your space with the newspapers. This takes a few seconds.</p><p><b>Hang on. Don't close this tab.</b></p></div>`;
+ case 6: return `<div class="done"><div class="ico"><svg class="i" style="stroke:currentColor"><use href="#i-check"/></svg></div><h3>${S.quote?"Quote request received":"Booking received"}</h3><p class="muted">Your booking ID</p><p class="bid">${S.id}</p><p class="muted">Keep this ID: with your email it shows your booking status. Our desk verifies the ad and releases it to ${S.items.length>1?S.items.length+" editions":esc(S.items[0].paper)}.</p>${S.invoiceUrl?`<p><a class="btn primary" href="${esc(S.invoiceUrl)}" target="_blank" rel="noopener">View invoice</a> <a class="btn" href="https://wa.me/?text=${encodeURIComponent("Booking "+S.id+" invoice: "+location.origin+S.invoiceUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a></p>`:""}</div>`;
  }
 }
 function sideHTML(){
@@ -447,7 +447,7 @@ async function pay(){
  if (o.demo || o.quote) { S.quote = !!o.quote; return o.booking_id; }
  if (!window.Razorpay) await loadScript("https://checkout.razorpay.com/v1/checkout.js");
  const res = await new Promise((ok,no)=>{
-  const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"ads2print", description:`Booking ${o.booking_id}`, prefill:o.prefill, config:{display:{hide:[{method:"paylater"}],preferences:{show_default_blocks:true}}}, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
+  const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"A & M Associates", description:`Ads2AM booking ${o.booking_id}`, prefill:o.prefill, config:{display:{hide:[{method:"paylater"}],preferences:{show_default_blocks:true}}}, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
    handler: ok, modal:{ ondismiss:()=>no(new Error("Payment cancelled. You haven't been charged.")) } });
   // no "payment.failed" reject: the popup stays open for a retry, and a successful retry must still reach the handler
   $("#wiz").close(); // a modal <dialog> sits above every z-index and would cover Razorpay's popup
@@ -459,7 +459,7 @@ async function pay(){
 }
 function localDemo(){
  S.quote = quoteAll(S).req;
- const id = "A2R-" + String(Math.floor(10000+Math.random()*89999)), all = store.get("a2r_bookings",{});
+ const id = String(Math.floor(10000+Math.random()*89999)), all = store.get("a2r_bookings",{});
  all[id] = {items:S.items,dates:S.dates,total:quoteAll(S).total,status:"DEMO",email:S.email}; store.set("a2r_bookings",all); return id;
 }
 function finishBooking(id){
