@@ -1,7 +1,7 @@
 // Invoices, and sending them by email (Resend) and WhatsApp (Meta WhatsApp Cloud API). No dependencies.
 //   PUBLIC_URL=https://www.your-domain.com   (used in the links customers receive)
 //   SELLER_NAME, SELLER_ADDRESS, SELLER_PHONE, SELLER_EMAIL, SELLER_GSTIN   (without a GSTIN the document is a payment receipt, not a tax invoice)
-//   RESEND_API_KEY, MAIL_FROM="ad2release <billing@your-domain.com>"
+//   RESEND_API_KEY, MAIL_FROM="ads2print <billing@your-domain.com>"
 //   WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_TEMPLATE (approved template with 4 body values: name, booking ID, amount, invoice link)
 //   WHATSAPP_CLIPPING_TEMPLATE (approved template with 4 body values: name, booking ID, publish date, clipping link)
 const crypto = require("node:crypto");
@@ -32,7 +32,7 @@ function invoiceHTML(b) {
   const row = (k, v) => `<tr><td style="padding:8px 0;border-bottom:1px solid #e7e5e4">${k}</td><td style="padding:8px 0;border-bottom:1px solid #e7e5e4;text-align:right">${v}</td></tr>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tax ? "Invoice" : "Receipt"} ${esc(b.invoice_no)}</title>
 <body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:640px;margin:32px auto;padding:0 16px;overflow-wrap:anywhere">
-<h1 style="margin:0">${esc(env.SELLER_NAME || "ad2release")}</h1>
+<h1 style="margin:0">${esc(env.SELLER_NAME || "ads2print")}</h1>
 <p style="margin:4px 0;color:#57534e">${esc(env.SELLER_ADDRESS || "")}${[env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).length ? "<br>" + esc([env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).join(" · ")) : ""}${tax ? `<br>GSTIN: ${esc(env.SELLER_GSTIN)}` : ""}</p>
 <h2 style="margin:24px 0 4px">${tax ? "Tax invoice" : "Payment receipt"} ${esc(b.invoice_no)}</h2>
 <p style="margin:0">Date: ${esc(new Date(b.paid_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }))} · Booking ${esc(b.id)}${b.status === "REFUNDED" ? " · <b>REFUNDED</b>" : ""}</p>
@@ -59,7 +59,7 @@ function releaseOrder(b, items = b.items) {
     const rate = !q ? "Rate: to be confirmed" : `${b.type === "ct" ? "Total words : " : "Rate : "}${q.unitLbl} = ${rupees(Math.round(q.per * 100))} per insertion, before GST`;
     return { rows, rate };
   });
-  const sign = [env.SELLER_NAME || "ad2release", env.SELLER_ADDRESS, [env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).join(" | "), env.SELLER_GSTIN ? "GST : " + env.SELLER_GSTIN : ""].filter(Boolean);
+  const sign = [env.SELLER_NAME || "ads2print", env.SELLER_ADDRESS, [env.SELLER_PHONE, env.SELLER_EMAIL].filter(Boolean).join(" | "), env.SELLER_GSTIN ? "GST : " + env.SELLER_GSTIN : ""].filter(Boolean);
   const cell = "border:1px solid #000;padding:6px 8px;vertical-align:top;text-align:left";
   const html = `<div style="font:14px/1.5 Arial,sans-serif;color:#000;background:#fff">` + orders.map(o =>
     `<table style="border-collapse:collapse;margin:0 0 12px">${o.rows.map(([k, v]) => `<tr><td style="${cell}">${k}</td><td style="${cell};font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>
@@ -76,7 +76,7 @@ async function post(url, headers, body) {
 
 // the release order for one edition, with the customer's files, to that publisher
 async function sendRelease(b, item, to, attachments) {
-  const name = (env.SELLER_NAME || "ad2release").split(" (")[0];
+  const name = (env.SELLER_NAME || "ads2print").split(" (")[0];
   await post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [to], ...(env.SELLER_EMAIL ? { reply_to: env.SELLER_EMAIL, cc: [env.SELLER_EMAIL] } : {}),
     subject: `${name} - ADS - Order ${b.id} - ${item.paper}, ${item.city}`, html: releaseOrder(b, [item]).html, ...(attachments.length ? { attachments } : {}) });
 }

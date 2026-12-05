@@ -72,7 +72,7 @@ const CL_FAQ = [
 
 /* ---- classified booking ---- */
 page("newspaper-classified/ad-booking.html", {
-  title: "Book a Classified Ad in Any Newspaper | ad2release",
+  title: "Book a Classified Ad in Any Newspaper | ads2print",
   desc: "Book text and boxed classified ads in 100+ Indian newspapers. Pick a category, write your ad, choose dates and pay online.",
   body: hero([["Home", "index.html"], ["Classified ads"]], "Book a classified ad in any newspaper",
     "Text and boxed classifieds in English and regional papers, at the newspaper's own card rate.",
@@ -100,7 +100,7 @@ page("newspaper-classified/ad-booking.html", {
 
 /* ---- rates & offers ---- */
 page("newspaper-classified/rates-offer.html", {
-  title: "Newspaper Classified Ad Rates and Offers | ad2release",
+  title: "Newspaper Classified Ad Rates and Offers | ads2print",
   desc: "Check classified ad rates by newspaper, edition and category. Prices are per edition, before GST.",
   body: hero([["Home", "index.html"], ["Classified ads", "newspaper-classified/ad-booking.html"], ["Rates and offers"]], "Classified ad rates and offers",
     "Choose a format, category, newspaper and edition to see the rate. Book several editions in one order.",
@@ -111,7 +111,7 @@ page("newspaper-classified/rates-offer.html", {
 /* ---- display booking ---- */
 const DCATS = [["Appointments", "Job openings and walk-ins on the main or careers pages."], ["Retail and sales", "Store openings, festive sales and offers."], ["Education", "Admissions, results and coaching batches."], ["Property", "Project launches and site-visit drives."], ["Financial results", "Quarterly results and statutory company notices."], ["Court notices", "Summons and notices ordered by a court."], ["Obituary", "Larger tributes with a photo on the news pages."], ["Tenders", "Government and corporate tender notices."]];
 page("newspaper-display-booking.html", {
-  title: "Book a Display Ad in the Newspaper | ad2release",
+  title: "Book a Display Ad in the Newspaper | ads2print",
   desc: "Display ads on the main news pages of Indian newspapers. Compare sizes, send your enquiry and we call you with the rate.",
   body: `<section class="phero"><div class="wrap split" style="align-items:center">
  <div><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <span aria-current="page">Display ads</span></nav>
@@ -165,7 +165,7 @@ page("newspaper-display-booking.html", {
 
 /* ---- sign in ---- */
 page("my/sign-in.html", {
-  title: "Manage Your Booking | ad2release",
+  title: "Manage Your Booking | ads2print",
   desc: "Find your newspaper ad booking with its ID and email. Check status, download invoices and manage dates.",
   body: `<section class="phero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> / <span aria-current="page">My bookings</span></nav>
  <h1>Manage your booking</h1><p class="lead muted">No password needed. Find your booking with its ID and the email you used.</p></div></section>
@@ -196,12 +196,12 @@ const GUIDE = {
   "Lost documents": ["Mention the document type, number if known, and where it was lost.", "Banks and registries often ask for the notice in two papers.", "Attach the police complaint number if you have one.", "Keep the clipping for your application."],
   "Tenders": ["Tender notices are charged at a special rate.", "Check the publication date against the tender's opening date.", "Most departments require both an English and a regional paper.", "Send the exact approved text. We do not edit tender wording."],
 };
-/* ---- refund policy (business terms set by ad2release; have a lawyer review before launch) ---- */
+/* ---- refund policy (business terms set by ads2print; have a lawyer review before launch) ---- */
 const POL = (h, items) => `<h2 style="font-size:22px;margin-top:32px">${h}</h2>` + (Array.isArray(items) ? `<ul class="ticks" style="display:grid;gap:8px">${items.map(i => `<li><svg class="i"><use href="#i-check"/></svg><span>${i}</span></li>`).join("")}</ul>` : `<p class="muted">${items}</p>`);
 page("refund-policy.html", {
-  title: "Refund Policy | ad2release",
-  desc: "When you can cancel a newspaper ad booking with ad2release, when you get a refund, and how long it takes.",
-  body: hero([["Home", "index.html"], ["Refund policy"]], "Refund policy", "How cancellations and refunds work for ads booked through ad2release. Last updated 3 December 2026.", "")
+  title: "Refund Policy | ads2print",
+  desc: "When you can cancel a newspaper ad booking with ads2print, when you get a refund, and how long it takes.",
+  body: hero([["Home", "index.html"], ["Refund policy"]], "Refund policy", "How cancellations and refunds work for ads booked through ads2print. Last updated 3 December 2026.", "")
    + `<section><div class="wrap" style="max-width:820px">`
    + POL("Before you book", "We book your ad with the newspaper on your behalf. Once the newspaper has received and processed it, the paper treats it as final, so it can no longer be changed, cancelled or refunded except in the cases below.")
    + POL("Cancelling or changing a booking", ["You can cancel or change a booking only until we have sent it to the newspaper.", "Cancellations you ask for carry a 15% cancellation charge on the booking amount.", "Email us with your booking ID as early as possible. Changes to size, edition or date can change the price."])
@@ -219,11 +219,11 @@ page("refund-policy.html", {
 
 /* ---- terms and conditions (have a lawyer review before launch) ---- */
 page("terms.html", {
-  title: "Terms and Conditions | ad2release",
-  desc: "The terms that apply when you book a newspaper ad with ad2release.",
-  body: hero([["Home", "index.html"], ["Terms and conditions"]], "Terms and conditions", "The terms that apply when you use ad2release or book an ad. Last updated 3 December 2026.", "")
+  title: "Terms and Conditions | ads2print",
+  desc: "The terms that apply when you book a newspaper ad with ads2print.",
+  body: hero([["Home", "index.html"], ["Terms and conditions"]], "Terms and conditions", "The terms that apply when you use ads2print or book an ad. Last updated 3 December 2026.", "")
    + `<section><div class="wrap" style="max-width:820px">`
-   + POL("Who we are", "ad2release is run by A &amp; M Associates (Mahesh Vijayvargiya), GSTIN 24AEOPV8911M1ZP. We book advertisements with newspapers on your behalf. We do not own the newspapers. By using this site or booking an ad you accept these terms.")
+   + POL("Who we are", "ads2print is run by A &amp; M Associates (Mahesh Vijayvargiya), GSTIN 24AEOPV8911M1ZP. We book advertisements with newspapers on your behalf. We do not own the newspapers. By using this site or booking an ad you accept these terms.")
    + POL("Who can book", "You must be 18 or older and able to enter into a contract. If you book for a business or another person, you confirm that you are authorised to do so.")
    + POL("How a booking works", ["A booking is a request. It is confirmed once we receive full payment and the newspaper accepts the ad.", "The newspaper decides what it publishes. It may refuse, move or reschedule an ad under its own rules, deadlines and space.", "A page, position or date is not guaranteed unless we confirm it in writing.", "Check the category, text, design, edition and dates before you pay."])
    + POL("Your ad", ["What you submit must be true, lawful and yours to use, including any photo, logo or design.", "We do not accept false or misleading claims, fraudulent money schemes, hateful, obscene or defamatory content, illegal goods or services, or advertising that the law bans or restricts.", "Property, finance, medical, education and recruitment ads must carry the registrations and disclosures the law requires.", "We will ask you before making any change that alters the meaning of your ad.", "Names, numbers and addresses printed in your ad become public."])
@@ -241,11 +241,11 @@ page("terms.html", {
 
 /* ---- privacy policy: must match what the code collects; have a lawyer review before launch ---- */
 page("privacy-policy.html", {
-  title: "Privacy Policy | ad2release",
-  desc: "What ad2release collects when you book a newspaper ad, who receives it and what you can ask us to do.",
+  title: "Privacy Policy | ads2print",
+  desc: "What ads2print collects when you book a newspaper ad, who receives it and what you can ask us to do.",
   body: hero([["Home", "index.html"], ["Privacy policy"]], "Privacy policy", "What we collect, why, and who receives it. Last updated 3 December 2026.", "")
    + `<section><div class="wrap" style="max-width:820px">`
-   + POL("Who we are", "ad2release is run by A &amp; M Associates (Mahesh Vijayvargiya), GSTIN 24AEOPV8911M1ZP. Read this with our <a href=\"terms.html\">terms and conditions</a>.")
+   + POL("Who we are", "ads2print is run by A &amp; M Associates (Mahesh Vijayvargiya), GSTIN 24AEOPV8911M1ZP. Read this with our <a href=\"terms.html\">terms and conditions</a>.")
    + POL("What we collect", ["Your name, mobile number, WhatsApp number if different, and email address.", "Your ad: text, artwork, category, newspapers, editions and dates.", "Your GSTIN, if you give it for the invoice.", "Documents or proof that some ads need, such as an affidavit or court order.", "Payment status, method and reference. Card, UPI and bank details are entered with our payment gateway; we do not store them.", "What you send us when you ask for help or a quote.", "Your internet (IP) address, used to limit abuse of the site."])
    + POL("Why we use it", "To book and publish your ad, check documents, take payment and make refunds, issue invoices, tell you about your booking, answer you, prevent misuse and meet our legal duties. We use it with your consent or where the law allows.")
    + POL("Your ad becomes public", "Anything printed in your ad, such as a name, phone number, address or photo, is published in the newspaper and its e-paper. We cannot withdraw it after publication. Have permission before including another person's details.")
@@ -263,18 +263,18 @@ page("privacy-policy.html", {
 /* ---- about and contact ---- */
 const ADDRESS = "E/146, 1st floor, SUMEL-11, above Torrent Power Office, near Namaste Circle, Shahibaug, Ahmedabad 380 004";
 page("about.html", {
-  title: "About Us | ad2release",
-  desc: "ad2release books newspaper ads across Gujarat. Run by A & M Associates, Ahmedabad.",
+  title: "About Us | ads2print",
+  desc: "ads2print books newspaper ads across Gujarat. Run by A & M Associates, Ahmedabad.",
   body: hero([["Home", "index.html"], ["About us"]], "About us", "Newspaper ad booking for classified, display and legal notices across Gujarat.", "")
    + `<section><div class="wrap" style="max-width:820px">`
-   + POL("Who we are", "ad2release is run by A &amp; M Associates (Mahesh Vijayvargiya), Ahmedabad. GSTIN 24AEOPV8911M1ZP.")
+   + POL("Who we are", "ads2print is run by A &amp; M Associates (Mahesh Vijayvargiya), Ahmedabad. GSTIN 24AEOPV8911M1ZP.")
    + POL("What we do", ["Book text classified, classified display and display ads.", "Cover Gujarati and English newspapers across Gujarat.", "Help you write your ad and check the documents a notice needs."])
    + POL("Talk to us", `See our <a href="contact.html">contact details</a>.`)
    + `</div></section>`,
 });
 page("contact.html", {
-  title: "Contact Us | ad2release",
-  desc: "Call, email, WhatsApp or visit ad2release in Shahibaug, Ahmedabad.",
+  title: "Contact Us | ads2print",
+  desc: "Call, email, WhatsApp or visit ads2print in Shahibaug, Ahmedabad.",
   body: hero([["Home", "index.html"], ["Contact"]], "Contact", "Our desk is open Monday to Saturday, 10 am to 7 pm.", "")
    + `<section><div class="wrap" style="max-width:820px">`
    + POL("Phone and WhatsApp", `<a href="tel:+919879207132">+91 98792 07132</a> · <a href="https://wa.me/919879207132">Open WhatsApp</a>`)
@@ -287,7 +287,7 @@ page("contact.html", {
 for (const city of CITIES) {
   const papers = P.filter(p => p.cities.includes(city)), cs = slug(city);
   page(`newspaper/city/${cs}/index.html`, {
-    title: `Newspaper Ads in ${city}: Rates and Booking | ad2release`,
+    title: `Newspaper Ads in ${city}: Rates and Booking | ads2print`,
     desc: `Book classified and display ads in ${papers.length} newspapers published in ${city}. Compare rates and book online.`,
     body: hero([["Home", "index.html"], ["Cities", "index.html#cities"], [city]], `Newspaper ads in ${esc(city)}`,
       `${papers.length} newspapers publish a ${esc(city)} edition. Pick what you want to announce to compare rates.`,
@@ -302,7 +302,7 @@ for (const city of CITIES) {
     const lc = cat.toLowerCase();
     const g = GUIDE[cat] || GUIDE._;
     page(`newspaper/city/${cs}/${slug(cat)}.html`, {
-      title: `${cat} Ads in ${city} Newspapers: Rates and Booking | ad2release`,
+      title: `${cat} Ads in ${city} Newspapers: Rates and Booking | ads2print`,
       desc: `Publish a ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 10 words` : ""}, then book and pay online.`,
       body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], `${esc(cat)} ads in ${esc(city)} newspapers`,
         `Book a ${esc(lc)} ad in any of ${rows.length} papers with a ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
@@ -380,7 +380,7 @@ for (const g of GU) {
   const sample = sampleAd(g.cat, subs, "gu");
   const book = `<button class="btn primary" data-cat="${esc(g.cat)}" data-city="Ahmedabad">જાહેરાત બુક કરો</button><a class="btn" href="#bhav">ભાવ જુઓ</a>`;
   page(rel, {
-    title: g.title + " | ad2release", desc: g.lead.replace(/\s*ઉતાવળ.*$/, ""),
+    title: g.title + " | ads2print", desc: g.lead.replace(/\s*ઉતાવળ.*$/, ""),
     body: hero([["મુખ્ય પાનું", "index.html"], [g.h1]], esc(g.h1), esc(g.lead), book)
       + `<section id="bhav"><div class="wrap gu-page"><div class="head"><div><h2>અમદાવાદ આવૃત્તિના ભાવ</h2><p class="muted" style="margin:0">10 શબ્દની ટેક્સ્ટ જાહેરાત, એક વાર છાપવાનો ભાવ, GST (5%) વગર.</p></div></div>
  <div class="tbl"><table><thead><tr><th>અખબાર</th><th>10 શબ્દનો ભાવ</th></tr></thead><tbody>${rows.map(({ p, q }) => `<tr><td><b>${esc(p.gu || p.name)}</b></td><td class="num"><b ${q ? `data-quote="${esc(p.name)}|Ahmedabad|${esc(g.cat)}"` : ""}>${q ? inr(q.sub) : "ફોન પર પૂછો"}</b></td></tr>`).join("")}</tbody></table></div>

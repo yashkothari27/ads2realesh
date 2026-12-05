@@ -447,7 +447,7 @@ async function pay(){
  if (o.demo || o.quote) { S.quote = !!o.quote; return o.booking_id; }
  if (!window.Razorpay) await loadScript("https://checkout.razorpay.com/v1/checkout.js");
  const res = await new Promise((ok,no)=>{
-  const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"ad2release", description:`Booking ${o.booking_id}`, prefill:o.prefill, config:{display:{hide:[{method:"paylater"}],preferences:{show_default_blocks:true}}}, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
+  const rz = new Razorpay({ key:o.key_id, order_id:o.order_id, amount:o.amount, currency:"INR", name:"ads2print", description:`Booking ${o.booking_id}`, prefill:o.prefill, config:{display:{hide:[{method:"paylater"}],preferences:{show_default_blocks:true}}}, theme:{color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
    handler: ok, modal:{ ondismiss:()=>no(new Error("Payment cancelled. You haven't been charged.")) } });
   // no "payment.failed" reject: the popup stays open for a retry, and a successful retry must still reach the handler
   $("#wiz").close(); // a modal <dialog> sits above every z-index and would cover Razorpay's popup

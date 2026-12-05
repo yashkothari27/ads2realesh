@@ -1,4 +1,4 @@
-# ad2release
+# ads2print
 
 Newspaper ad booking site: classified, display and legal notices.
 

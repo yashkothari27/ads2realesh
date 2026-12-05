@@ -317,7 +317,7 @@ function statementHTML(agency, s) {
   const rows = (list, f) => list.map(x => `<tr>${f(x).map((v, i, all) => `<td style="${i === all.length - 1 ? right : cell}">${esc(v)}</td>`).join("")}</tr>`).join("") || `<tr><td style="${cell}" colspan="5">None</td></tr>`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Statement ${esc(s.month)} · ${esc(agency.name)}</title>
 <body style="font:15px/1.5 system-ui,sans-serif;color:#1c1917;background:#fff;max-width:720px;margin:32px auto;padding:0 16px;overflow-wrap:anywhere">
-<h1 style="margin:0;font-size:22px">${esc(process.env.SELLER_NAME || "ad2release")}</h1><p style="margin:4px 0;color:#57534e">${esc(process.env.SELLER_ADDRESS || "")}${process.env.SELLER_GSTIN ? "<br>GSTIN: " + esc(process.env.SELLER_GSTIN) : ""}</p>
+<h1 style="margin:0;font-size:22px">${esc(process.env.SELLER_NAME || "ads2print")}</h1><p style="margin:4px 0;color:#57534e">${esc(process.env.SELLER_ADDRESS || "")}${process.env.SELLER_GSTIN ? "<br>GSTIN: " + esc(process.env.SELLER_GSTIN) : ""}</p>
 <h2 style="font-size:18px">Account statement, ${esc(s.month)} (not a tax invoice)</h2><p><b>${esc(agency.name)}</b><br>${esc(agency.phone)}${agency.gstin ? " · GSTIN " + esc(agency.gstin) : ""}</p>
 <h3>Ads billed</h3><table style="width:100%;border-collapse:collapse">${rows(s.lines, l => [l.date, l.invoice, l.id, l.client, r(l.paise)])}</table>
 <h3>Payments received</h3><table style="width:100%;border-collapse:collapse">${rows(s.payments, x => [x.at.slice(0, 10), x.reference, r(x.paise)])}</table>

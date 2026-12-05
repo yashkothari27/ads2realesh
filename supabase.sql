@@ -1,4 +1,4 @@
--- ad2release storage. Safe to run again. Only the server (service key) can reach any of it.
+-- ads2print storage. Safe to run again. Only the server (service key) can reach any of it.
 create table if not exists public.bookings (
   id text primary key,
   data jsonb not null,

@@ -1,4 +1,4 @@
-// ad2release server: static site + Razorpay payments. Node 18+, no dependencies.
+// ads2print server: static site + Razorpay payments. Node 18+, no dependencies.
 // Run:  RAZORPAY_KEY_ID=rzp_test_xxx RAZORPAY_KEY_SECRET=xxx RAZORPAY_WEBHOOK_SECRET=xxx node server.js
 // Without keys it runs in demo mode (bookings are saved, no money is taken).
 // Uploads (documents, artwork) go to Google Cloud Storage when GCS_BUCKET and a service account are set:
@@ -135,7 +135,7 @@ async function transliterate({ word, lang = "gu" }) {
   const w = String(word || "").trim();
   if (!/^[A-Za-z]{1,40}$/.test(w)) throw Object.assign(new Error("Send one English-letter word."), { status: 400 });
   const ck = lang + ":" + w; if (tcache.has(ck)) return { word: w, options: corrected(lang, w, tcache.get(ck)) };
-  const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=${lang}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=ad2release`, { signal: AbortSignal.timeout(4000) });
+  const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(w)}&itc=${lang}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=ads2print`, { signal: AbortSignal.timeout(4000) });
   const j = await r.json();
   const options = j[0] === "SUCCESS" && j[1]?.[0]?.[1] ? j[1][0][1].slice(0, 5) : [];
   if (tcache.size > 5000) tcache.clear(); tcache.set(ck, options);
@@ -391,7 +391,7 @@ if (process.argv[2] === "--check") {
   // ponytail: on Vercel each instance reads the rates once, so a rate change takes effect as instances restart
   const loaded = store.getSetting("rates").then(c => { RATES.changes = c || {}; applyRates(RATES.changes); })
     .catch(e => console.error("rates: using the printed card.", e.message));
-  if (require.main === module) loaded.finally(() => server.listen(PORT, () => console.log(`ad2release on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
+  if (require.main === module) loaded.finally(() => server.listen(PORT, () => console.log(`ads2print on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
   // imported by api/index.js (Vercel). Without a database it serves the pages only, and the page offers WhatsApp instead.
   else module.exports = async (req, res) => {
     if (!SUPABASE && /^\/(api|admin|invoice|clipping)(\/|\?|$)/.test(req.url)) { res.writeHead(404); return res.end("Not found"); }
