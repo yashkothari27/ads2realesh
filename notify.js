@@ -87,8 +87,22 @@ async function sendRelease(b, item, to, attachments) {
     subject: `${name} - ADS - Order ${b.id} - ${item.paper}, ${item.city}`, html: releaseOrder(b, [item]).html, ...(attachments.length ? { attachments } : {}) });
 }
 
+// Email clients ignore stylesheets and SVG, so: tables, inline styles and a text wordmark (yellow only fills).
+const codeHTML = code => {
+  const cell = "padding:20px 24px;border-top:3px solid #050503;";
+  return `<div style="display:none;max-height:0;overflow:hidden">Your code is ${esc(code)}. It works for 30 minutes.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f7f2;font-family:Arial,Helvetica,sans-serif;color:#050503"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;border:3px solid #050503;background:#ffffff;text-align:left">
+<tr><td style="padding:18px 24px;font-size:24px;font-weight:900">ADS<span style="background:#f1e40a;padding:0 7px;margin:0 3px">2</span>AM</td></tr>
+<tr><td style="${cell}"><div style="font-size:22px;font-weight:900;text-transform:uppercase;line-height:1.15">Verify your email</div>
+<p style="margin:10px 0 0;font-size:15px;line-height:1.5">Enter this code on the booking page to continue to payment.</p></td></tr>
+<tr><td align="center" style="${cell}background:#f1e40a;font-size:38px;font-weight:900;letter-spacing:8px">${esc(code)}</td></tr>
+<tr><td style="${cell}font-size:14px;line-height:1.5">The code works for <b>30 minutes</b>. Never share it with anyone.<br>If you didn't ask for it, you can ignore this email.</td></tr>
+<tr><td style="${cell}background:#050503;color:#f3f2ec;font-size:13px;line-height:1.6">Need help? Call or WhatsApp <a href="tel:+919879207132" style="color:#f3f2ec">+91 98792 07132</a><br>10 am to 7 pm, Monday to Saturday<br><a href="https://ads2am.com" style="color:#f3f2ec">ads2am.com</a> by A &amp; M Associates, Ahmedabad</td></tr>
+</table></td></tr></table>`;
+};
 const sendCode = (to, code) => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [to],
-  subject: `${code} is your Ads2AM code`, html: `<p>Your Ads2AM verification code is <b>${esc(code)}</b>. It works for 30 minutes.</p><p>If you didn't ask for it, ignore this email.</p>` });
+  subject: `${code} is your Ads2AM code`, html: codeHTML(code), text: `Your Ads2AM code is ${code}. It works for 30 minutes. If you didn't ask for it, ignore this email.` });
 
 // returns what happened on each channel; never throws, so a mail outage can't break a payment or an upload
 async function deliverTo(b, subject, html, template, values) {
@@ -133,4 +147,4 @@ const waClip = (b, n, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=
 // opens WhatsApp with the message already written; works without any API setup (a person presses send)
 const waLink = (b, secret) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(`Hello ${b.name}, booking ${b.id} for ${rupees(b.amount_paise)} is confirmed. Invoice: ${link(b, secret)}`)}`;
 
-module.exports = { sendCode, emailOn, sellerName, letterhead, sendCategory, sendRefunded, sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };
+module.exports = { codeHTML, sendCode, emailOn, sellerName, letterhead, sendCategory, sendRefunded, sendRejected, releaseOrder, sendRelease, clipPath, sendClipping, waClip, gstSplit, invoiceHTML, send, link, token, waLink, emailOn, whatsappOn };

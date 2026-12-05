@@ -194,7 +194,7 @@ const routes = {
   "POST /api/otp": async ({ email }) => {
     if (!notify.emailOn()) return { off: true };
     email = String(email || "").trim().slice(0, 200);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid email.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw Object.assign(new Error("Invalid email."), { status: 400 });
     const key = email.toLowerCase(), now = Date.now(), recent = (otpSends.get(key) || []).filter(t => now - t < 10 * 60e3);
     if (recent.length >= 3) throw Object.assign(new Error("Too many codes sent. Wait 10 minutes and try again."), { status: 429 });
     otpSends.set(key, [...recent, now]);
