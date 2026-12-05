@@ -165,7 +165,7 @@ if ("IntersectionObserver" in window) { const near=new Set(), seen=new Intersect
  $$("main input,main select,main textarea,main form button").forEach(el=>seen.observe(el)); }
 
 /* newspaper strip: each paper's own logo (sources: logo/newspapers.md). Without a script the names stay as text. */
-const PAPER_LOGOS = {"Gujarat Samachar":["gujarat-samachar",655,96],"Sandesh":["sandesh",324,96],"Divya Bhaskar":["divya-bhaskar",519,96],"Times of India":["times-of-india",1195,85],"Indian Express":["indian-express",960,96],"Financial Express":["financial-express",819,96],"Navgujarat Samay":["navgujarat-samay",490,96],"Akila":["akila",158,96],"Phulchhab":["phulchhab",344,96],"Kutchmitra":["kutchmitra",329,96]}; // paper: [file, width, height]
+const PAPER_LOGOS = {"Gujarat Samachar":["gujarat-samachar",655,96],"Sandesh":["sandesh",324,96],"Divya Bhaskar":["divya-bhaskar",288,117],"Times of India":["times-of-india",540,196],"Indian Express":["indian-express",960,96],"Financial Express":["financial-express",819,96],"Navgujarat Samay":["navgujarat-samay",490,96],"Akila":["akila",158,96],"Phulchhab":["phulchhab",344,96],"Kutchmitra":["kutchmitra",329,96]}; // paper: [file, width, height]
 const LOGO_DIR = new URL("papers/", document.currentScript.src);
 $$(".tm-track > a[data-paper]").forEach(el => { const [file,w,h] = PAPER_LOGOS[el.dataset.paper] || []; if (!file) return;
  const img = new Image(w, h); img.alt = el.dataset.paper; img.loading = "lazy"; img.src = new URL(file + ".png", LOGO_DIR); el.replaceChildren(img); el.classList.add("logo-chip"); });
@@ -256,7 +256,7 @@ function stepHTML(){
    </div>
   </div>`; }
  case 1: { const open = P.find(x=>x.name===S._open);
-  const list = P.filter(x=>(!S._lang||x.lang===S._lang)&&(!S._cityF||x.cities.includes(S._cityF))&&paperHit(x,S._paperQ));
+  const list = P.filter(x=>bookable(x.name)&&(!S._lang||x.lang===S._lang)&&(!S._cityF||x.cities.includes(S._cityF))&&paperHit(x,S._paperQ));
   return `<h3>Choose newspapers and editions</h3>
   <div class="seg" role="group" aria-label="Ad format">${Object.entries(TYPES).map(([k,t])=>`<button class="segb" aria-pressed="${S.type===k}" data-set="type" data-v="${k}"><svg class="i"><use href="#${t.ico}"/></svg>${t.n}</button>`).join("")}</div>
   <div class="r3" style="margin-top:4px">
@@ -630,7 +630,7 @@ $("#next").onclick=()=>go(1); $("#back").onclick=()=>go(-1); $("#wzClose").oncli
 
 function openWizardAt(pre={}){
  // editions that are no longer on the card are dropped
- const it = pre.items ? pre.items.filter(i=>P.some(p=>p.name===i.paper && p.cities.includes(i.city))) : pre.paper && pre.city ? [{paper:pre.paper,city:pre.city}] : [];
+ const it = pre.items ? pre.items.filter(i=>bookable(i.paper)&&P.some(p=>p.name===i.paper && p.cities.includes(i.city))) : pre.paper && pre.city ? [{paper:pre.paper,city:pre.city}] : [];
  S = fresh({...pre, items:it, _open: pre.paper||""}); delete S.paper; delete S.city;
  viewMonth=minDate(); viewMonth.setDate(1); step = 0;
  render(); $("#wiz").showModal();
@@ -642,6 +642,7 @@ document.addEventListener("click",e=>{
  if (b.dataset.close!==undefined){ b.closest("dialog").close(); return; }
  if (b.dataset.open){ e.preventDefault(); $("#"+b.dataset.open).showModal(); return; }
  e.preventDefault();
+ if (b.dataset.paper && !bookable(b.dataset.paper)) return;
  const pre = {};
  if (b.dataset.book) pre.type=b.dataset.book;
  if (b.dataset.type) pre.type=b.dataset.type;
@@ -662,7 +663,7 @@ $("#heroSearch").addEventListener("submit",e=>{ e.preventDefault(); const paper=
  $(".finder").scrollIntoView({block:"start"}); $("#fCat").focus({preventScroll:true}); });
 // resume a draft when the page is opened (or reloaded) at #book/step-N
 if (location.hash.startsWith("#book")){
- const d = store.get("a2r_draft",null); if(d?.S?.items) d.S.items=d.S.items.filter(i=>P.some(p=>p.name===i.paper&&p.cities.includes(i.city)));
+ const d = store.get("a2r_draft",null); if(d?.S?.items) d.S.items=d.S.items.filter(i=>bookable(i.paper)&&P.some(p=>p.name===i.paper&&p.cities.includes(i.city)));
  S = fresh(d?.S||{}); viewMonth=minDate(); viewMonth.setDate(1);
  S.dates = S.dates.filter(k=>new Date(k+"T00:00")>=minDate());
  const want = Math.min(4, (+(location.hash.match(/step-(\d)/)||[])[1]||1)-1);
@@ -674,7 +675,7 @@ if (location.hash.startsWith("#book")){
 /* ---------- display ad sizes (newspaper-display-booking.html) ---------- */
 const SIZES = [["Small strip","8 × 5 cm",8,5],["Quarter column","8 × 12 cm",8,12],["Eighth page","16 × 13 cm",16,13],["Quarter page","16 × 25 cm",16,25],["Half page","33 × 25 cm",33,25],["Full page","33 × 50 cm",33,50]];
 if (document.getElementById("dsPaper")){
- const DP=P.filter(p=>p.cities.some(c=>boxRate(p,c,"da","")!=null)); $("#dsPaper").append(...DP.map(p=>opt(p.name)));
+ const DP=P.filter(p=>bookable(p.name)&&p.cities.some(c=>boxRate(p,c,"da","")!=null)); $("#dsPaper").append(...DP.map(p=>opt(p.name)));
  const fillDs=()=>{ const p=P.find(x=>x.name===$("#dsPaper").value); $("#dsCity").replaceChildren(...p.cities.map(c=>opt(c))); };
  const drawDs=()=>{ const p=$("#dsPaper").value, city=$("#dsCity").value;
   $("#dsTable").innerHTML = SIZES.map(([n,lbl],i)=>`<tr style="--d:${i}"><td><b>${n}</b><br><small class="muted">${lbl}</small></td><td><button class="btn sm primary" data-book="da" data-paper="${esc(p)}" data-city="${esc(city)}" data-cat="Business">Get a quote</button></td></tr>`).join("");
@@ -761,7 +762,7 @@ if (document.getElementById("dsTabs")){
 }
 // display: hero quote form opens booking prefilled
 if (document.getElementById("dqForm")){
- $("#dqPaper").append(...P.map(p=>opt(p.name)));
+ $("#dqPaper").append(...P.filter(p=>bookable(p.name)).map(p=>opt(p.name)));
  const f=()=>$("#dqCity").replaceChildren(...P.find(x=>x.name===$("#dqPaper").value).cities.map(c=>opt(c)));
  $("#dqPaper").addEventListener("change",f); f();
  $("#dqSame").addEventListener("change",e=>{ $("#dqWaFld").hidden=e.target.checked; $("#dqWa").required=!e.target.checked; });

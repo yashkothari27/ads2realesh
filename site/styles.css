@@ -877,3 +877,6 @@ footer h2.fh{text-transform:none;letter-spacing:0;font-size:var(--text-md)}
 .helpbar :focus-visible{outline-color:var(--color-pop-ink)}
 :root{--card-line:var(--rule-bar) solid var(--color-rule)}
 .csearch input{border:0!important}
+/* no bookings for these papers (NO_BOOKING in pricing.js): logo and rates stay, booking does not */
+button[data-paper="Indian Express"],button[data-paper="Akila"],button[data-paper="Phulchhab"],button[data-paper="Kutchmitra"]{display:none!important}
+a[data-paper="Indian Express"],a[data-paper="Akila"],a[data-paper="Phulchhab"],a[data-paper="Kutchmitra"]{pointer-events:none;cursor:default}

@@ -108,7 +108,7 @@ const P = [
    enh:{bold:{pct:10}, tick:{flat:50}},
    ed:{ "Mumbai":{wp:{base:265,words:20,extra:10},cd:90},
         "Delhi":{wp:{base:185,words:20,extra:10},cd:50} } },
- { name:"Navgujarat Samay", gu:"નવગુજરાત સમય", lang:"Gujarati", unit:"sqcm", colW:3.17, from:"rate on request", ed:{ "Ahmedabad":{} } },
+ { name:"Navgujarat Samay", gu:"નવગુજરાત સમય", lang:"Gujarati", unit:"sqcm", colW:3.17, from:"5 Dec 2026", ed:{ "Ahmedabad":{w:25,min:10} } },
  { name:"Akila", gu:"અકિલા", lang:"Gujarati", unit:"colcm", colW:3.9, from:"1 Jul 2015",
    ed:{ "Rajkot":{da:[140,null],pg:{front:[260,365],last:[210,295],third:[175,null]},
                   ov:{"Court notice":{cd:110},"Public notice":{cd:110}}} } },
@@ -234,6 +234,9 @@ function sizePrice(list, w, h){
 }
 /* ---------- pricing (single source of truth; server must recompute) ---------- */
 // one paper + edition; returns null when this combination is priced on request
+/* listed with their rates, but we do not take bookings for these (also hidden in styles.css) */
+const NO_BOOKING = ["Indian Express","Akila","Phulchhab","Kutchmitra"];
+const bookable = name => !NO_BOOKING.includes(name);
 function quote(s){
  const p = P.find(x=>x.name===s.paper); if(!p) return null;
  const city = s.city || p.cities[0], n = Math.max(1, (s.dates||[]).length);
@@ -494,7 +497,8 @@ console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"cd",
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Astrology",type:"ct",text:"w",dates:[1]}).sub===950, "DB business rate ₹95");
 console.assert(quote({paper:"Times of India",city:"Mumbai",cat:"Property",type:"ct",text:"x",dates:[1]}).sub===5500, "TOI Mumbai property 5 lines");
 console.assert(Math.round(quote({paper:"Gujarat Samachar",city:"Ahmedabad",cat:"Business",type:"da",w:3.9,h:10,dates:[1]}).sub)===27600, "GS 10 col-cm × ₹2760");
-console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",dates:[1]})===null, "no card = on request");
+console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"ct",text:"w",dates:[1]}).sub===250, "Navgujarat Samay ₹25 a word, 10 minimum");
+console.assert(quote({paper:"Navgujarat Samay",city:"Ahmedabad",cat:"Property",type:"cd",w:4,h:5,dates:[1]})===null, "no card = on request");
 
 console.assert(!offers("Gujarat Samachar","bold") && offers("Gujarat Samachar","web") && offers("Sandesh","bold"), "GS prints website/email only");
 console.assert(adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Brides wanted","Patel"]).length===0 && adRules("Matrimonial","MATRIMONIAL bride wanted age 25 yrs",["Brides wanted","Other communities"]).length===1, "listed caste is enough");
@@ -505,4 +509,4 @@ console.assert(P.every(p=>p.cities.every(c=>GUJARAT.includes(c))), "Gujarat edit
 console.assert(areasFor("Property",[{city:"Ahmedabad"}]).includes("Bopal") && areasFor("Property",[{city:"Vadodara"}]).includes("Alkapuri") && !areasFor("Property",[{city:"Surat"}]).length && !areasFor("Business",[{city:"Ahmedabad"}]).length, "property areas by edition");
 for (const [k,v] of Object.entries(AD_SAMPLES)) for (const s of v) { const [cat,sub] = k.split("|"), filled = s.replace("98XXXXXXXX","9825012345"), words = wordCount(s);
  console.assert(adRules(cat,filled,[sub]).length===0 && words<=50 && adRules(cat,s,[sub]).length===1, "sample ad passes the rules once the number is filled: "+s); }
-if (typeof module!=="undefined") module.exports = {AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+if (typeof module!=="undefined") module.exports = {NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

@@ -10,7 +10,7 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, bookable, NO_BOOKING } = require("./site/pricing.js");
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
 const PORT = +process.env.PORT || 3000;
@@ -59,7 +59,7 @@ function checkBooking(b) {
   if (SUBCATS[b.cat] && !SUBCATS[b.cat].includes(b.sub)) err("Choose a sub-category.");
   if (CHILDCATS[b.cat + "|" + b.sub] && !CHILDCATS[b.cat + "|" + b.sub].includes(b.child)) err("Choose a sub-child category.");
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 50) err("Choose at least one edition.");
-  for (const it of b.items) { const p = P.find(x => x.name === it?.paper); if (!p || !p.cities.includes(it.city)) err("Unknown newspaper or edition."); }
+  for (const it of b.items) { const p = P.find(x => x.name === it?.paper); if (!p || !p.cities.includes(it.city)) err("Unknown newspaper or edition."); if (!bookable(it.paper)) err(`We do not take bookings for ${it.paper}.`); }
   if (new Set(b.items.map(i => i.paper + "|" + i.city)).size !== b.items.length) err("The same edition is chosen twice.");
   const gstin = String(b.gstin || "").trim().toUpperCase();
   if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) err("This GSTIN format looks wrong.");
@@ -174,6 +174,7 @@ function checkEnquiry(b) {
   if (!/^[6-9]\d{9}$/.test(b.phone)) err("Invalid mobile number.");
   if (!p || !p.cities.includes(b.city)) err("Unknown newspaper or edition.");
   if (b.whatsapp && !/^[6-9]\d{9}$/.test(b.whatsapp)) err("Invalid WhatsApp number.");
+  if (p && !bookable(p.name)) err(`We do not take bookings for ${p.name}.`);
   return { type: "da", cat: "Business", sub: "", child: "", items: [{ paper: p.name, city: b.city }], dates: [], text: String(b.text || "").slice(0, 700), enh: [], name, phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: "", gstin: "", quote: true, amount_paise: 0, status: "QUOTE" };
 }
 
@@ -319,7 +320,11 @@ if (process.argv[2] === "--check") {
   assert.throws(() => ops.changeCategory({ ...b, status: "PAID" }, { cat: "Sale" }), /sub-category/);
   const body = JSON.stringify({ event: "payment_link.paid", payload: {} });
   webhook(body, "bad signature").then(code => assert.equal(code, 400, "an unsigned payment notice is refused"));
-  const r = checkBooking({ ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] });
+  for (const paper of NO_BOOKING) { const city = require("./site/pricing.js").P.find(p => p.name === paper).cities[0];
+    assert.throws(() => checkBooking({ ...b, items: [{ paper, city }] }), /do not take/); assert.throws(() => checkEnquiry({ name: "Test", phone: "9000000001", paper, city }), /do not take/); }
+  const ng = { ...b, items: [{ paper: "Navgujarat Samay", city: "Ahmedabad" }] };
+  assert.equal(checkBooking(ng).amount_paise, 31500, "Navgujarat Samay: 12 words × ₹25 + 5% GST");
+  const r = checkBooking({ ...ng, type: "cd", w: 4, h: 5 });
   assert.ok(r.quote && r.amount_paise === 0, "no rate card = quote request, not a charge");
   assert.throws(() => checkBooking({ ...b, items: [{ paper: "Sandesh", city: "Nowhere" }] }), /edition/);
   assert.ok(safeEq(hmac("s", "o|p"), hmac("s", "o|p")) && !safeEq(hmac("s", "o|p"), hmac("s", "o|x")));
