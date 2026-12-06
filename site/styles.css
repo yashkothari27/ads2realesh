@@ -890,3 +890,11 @@ footer .disc p+p{border-left:var(--rule-hair) solid var(--color-on-band)}
 .done h3{margin-block:0 var(--space-sm);font-size:var(--text-xl)}
 .done p{margin-block:0 var(--space-sm)}
 .done p:last-child{margin-bottom:0}
+
+/* offers: the banner is a yellow fill under ink; the old price is struck through */
+.offerbar{background:var(--color-pop);color:var(--color-pop-ink);padding:8px 16px;text-align:center;font-weight:700;border-bottom:3px solid var(--color-rule)}
+s{font-weight:400;opacity:.65}
+
+/* touch screens: the footer credit stays readable and every button is a full-size target (qa/responsive.py checks both) */
+.base small{font-size:13px}
+@media (pointer:coarse){button,summary,select,input:not([type=checkbox]):not([type=radio]):not([type=file]){min-height:44px}footer a:not(.logo),.links a,header a,.topbar a,.r a,#langSel,.segb,.crumbs a,main > .wrap > a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}}

@@ -135,6 +135,113 @@ function changeAgency(list, input) {
   if (list.some(x => x.id !== a.id && x.phone === a.phone)) throw bad("Another agency already uses that mobile number.");
   return found ? list.map(x => x === found ? a : x) : [...list, a];
 }
+/* ---------- offers: a percentage off chosen papers between two Indian times, then prices go back by themselves ---------- */
+const istTime = s => { const d = new Date(String(s).length === 16 ? s + ":00+05:30" : s); return isNaN(d) ? null : d.toISOString(); };
+function changeCampaigns(list, input, papers) {
+  const id = clean(input.id, 20), found = list.find(c => c.id === id);
+  if (id && !found) throw bad("Offer not found.");
+  if (input.remove) return list.filter(c => c !== found);
+  const c = { id: found?.id || "OF-" + crypto.randomBytes(3).toString("hex"), name: clean(input.name, 60), pct: Number(input.pct), from: istTime(input.from), to: istTime(input.to),
+    papers: [...new Set((Array.isArray(input.papers) ? input.papers : []).map(String))], on: input.on !== false };
+  if (c.name.length < 2) throw bad("Give the offer a name, like Christmas offer.");
+  if (!(c.pct >= 1 && c.pct <= 90)) throw bad("Discount must be 1 to 90 percent.");
+  if (!c.from || !c.to) throw bad("Choose a start and an end date and time.");
+  if (c.to <= c.from) throw bad("The end must be after the start.");
+  if (c.papers.some(p => !papers.includes(p))) throw bad("Unknown newspaper.");
+  if (!found && list.length >= 50) throw bad("Delete some old offers first.");
+  return found ? list.map(x => x === found ? c : x) : [...list, c];
+}
+/* ---------- coupon codes: a percentage or a flat amount off a booking, with a window, a cap and a once-per-customer rule ---------- */
+const ymd = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s : "";
+function changeCoupons(list, input) {
+  const code = clean(input.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, ""), id = clean(input.id, 20), found = list.find(c => c.id === id);
+  if (id && !found) throw bad("Coupon not found.");
+  if (input.remove) return list.filter(c => c !== found);
+  const c = { id: found?.id || "CP-" + crypto.randomBytes(3).toString("hex"), code, pct: Math.max(0, Number(input.pct) || 0), flat: Math.max(0, Number(input.flat) || 0), from: ymd(input.from), to: ymd(input.to),
+    max: Math.max(0, Math.floor(Number(input.max) || 0)), once: !!input.once, on: input.on !== false };
+  if (code.length < 3) throw bad("The code needs 3 to 20 letters or numbers.");
+  if (!c.pct === !c.flat) throw bad("Give either a percentage or a flat amount off, not both.");
+  if (c.pct > 90) throw bad("A percentage coupon can be at most 90%.");
+  if (c.flat > 1e5) throw bad("Flat amount is too large.");
+  if (c.from && c.to && c.to < c.from) throw bad("The end date is before the start date.");
+  if (list.some(x => x.id !== c.id && x.code === code)) throw bad("That code already exists.");
+  return found ? list.map(x => x === found ? c : x) : [...list, c];
+}
+const couponUses = (bookings, code) => bookings.filter(b => b.coupon?.code === code && b.paid_at && !["REFUNDED", "REJECTED"].includes(b.status));
+// the coupon a customer may use now, or a plain-words reason they can't
+function findCoupon(list, code, bookings, who = {}, now = Date.now()) {
+  const c = list.find(x => x.code === clean(code, 20).toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  const today = istDay(now);
+  if (!c || c.on === false || (c.from && today < c.from)) throw bad("That code isn't valid.");
+  if (c.to && today > c.to) throw bad("That code has expired.");
+  const uses = couponUses(bookings, c.code);
+  const phone = String(who.phone || ""), email = String(who.email || "").toLowerCase(), mine = b => (phone && b.phone === phone) || (email && String(b.email).toLowerCase() === email);
+  // an order started in the last half hour holds a use until it is paid or lapses, so a limited code can't be taken by many people at once; your own earlier try doesn't hold it against you
+  const held = bookings.filter(b => b.coupon?.code === c.code && b.status === "CREATED" && !b.paid_at && now - Date.parse(b.created_at) < 30 * 60e3 && !mine(b)).length;
+  if (c.max && uses.length + held >= c.max) throw bad("That code has been used up.");
+  if (c.once && uses.some(mine)) throw bad("You have already used that code.");
+  return { code: c.code, pct: c.pct, flat: c.flat };
+}
+
+// After payment: was the code used beyond its limits (two orders started together, then both paid)? The money is already taken, so the desk is told to decide
+function couponAbuse(list, bookings, booking) {
+  const c = booking.coupon && list.find(x => x.code === booking.coupon.code); if (!c) return "";
+  const earlier = couponUses(bookings, c.code).filter(b => b.id !== booking.id && (b.paid_at < booking.paid_at || (b.paid_at === booking.paid_at && b.id < booking.id)));
+  if (c.max && earlier.length >= c.max) return `${c.code} was used more often than its limit of ${c.max}.`;
+  if (c.once && earlier.some(b => b.phone === booking.phone || String(b.email).toLowerCase() === String(booking.email).toLowerCase())) return `${c.code} was already used by this customer.`;
+  return "";
+}
+
+/* ---------- dates a paper does not publish (festival holidays) ---------- */
+function changeBlocked(list, input, papers) {
+  const id = clean(input.id, 20), found = list.find(x => x.id === id);
+  if (id && !found) throw bad("Entry not found.");
+  if (input.remove) return list.filter(x => x !== found);
+  const x = { id: found?.id || "BL-" + crypto.randomBytes(3).toString("hex"), paper: clean(input.paper, 60), from: ymd(input.from), to: ymd(input.to) || ymd(input.from), note: clean(input.note, 80) };
+  if (!x.from) throw bad("Choose the date.");
+  if (x.to < x.from) throw bad("The last date is before the first date.");
+  if (x.paper && !papers.includes(x.paper)) throw bad("Unknown newspaper.");
+  if (!found && list.length >= 300) throw bad("Delete some old entries first.");
+  return found ? list.map(y => y === found ? x : y) : [...list, x];
+}
+
+/* ---------- reports, customers, reminders, expiry, history ---------- */
+const counted = b => b.paid_at && b.amount_paise > 0 && !["REFUNDED", "REJECTED"].includes(b.status);
+function salesReport(bookings, now = Date.now()) {
+  const days = {}, months = {}, papers = {}, add = (m, k, paise) => { const e = m[k] ||= { count: 0, paise: 0 }; e.count++; e.paise += paise; };
+  for (const b of bookings.filter(counted)) {
+    const d = istDay(Date.parse(b.paid_at)); add(days, d, b.amount_paise); add(months, d.slice(0, 7), b.amount_paise);
+    if (!b.parent) for (const it of b.items || []) add(papers, it.paper, b.amount_paise / b.items.length); // an order for two papers is shared between them
+  }
+  const day = n => istDay(now - n * 864e5), last30 = Array.from({ length: 30 }, (_, i) => day(29 - i)), month = istDay(now).slice(0, 7);
+  const last12 = Array.from({ length: 12 }, (_, i) => { const [y, m] = month.split("-").map(Number), t = y * 12 + (m - 1) - (11 - i); return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`; });
+  return { days: last30.map(k => ({ key: k, ...(days[k] || { count: 0, paise: 0 }) })), months: last12.map(k => ({ key: k, ...(months[k] || { count: 0, paise: 0 }) })),
+    papers: Object.entries(papers).map(([name, v]) => ({ name, count: v.count, paise: Math.round(v.paise) })).sort((a, b) => b.paise - a.paise).slice(0, 10) };
+}
+function customers(bookings, notes = {}) {
+  const m = new Map();
+  for (const b of bookings) {
+    if (!b.phone || b.parent) continue;
+    const c = m.get(b.phone) || { phone: b.phone, name: b.name, email: b.email, bookings: 0, paid: 0, spent_paise: 0, first: b.created_at, last: b.created_at };
+    c.bookings++; if (counted(b)) { c.paid++; c.spent_paise += b.amount_paise; }
+    if (b.created_at >= c.last) Object.assign(c, { last: b.created_at, name: b.name, email: b.email }); if (b.created_at < c.first) c.first = b.created_at;
+    m.set(b.phone, c);
+  }
+  return [...m.values()].map(c => ({ ...c, repeat: c.paid > 1, note: notes[c.phone] || "" })).sort((a, b) => b.spent_paise - a.spent_paise || b.last.localeCompare(a.last));
+}
+// bookings that need a nudge: a payment, a correction or a quote nobody has answered for a day
+function reminders(bookings, now = Date.now(), hours = 24) {
+  const old = iso => iso && now - Date.parse(iso) > hours * 3600e3, out = [], wa = (b, text) => `https://wa.me/91${b.whatsapp || b.phone}?text=${encodeURIComponent(text)}`;
+  for (const b of bookings) {
+    if (b.status === "CREATED" && old(b.created_at)) out.push({ kind: "payment", id: b.id, name: b.name, since: b.created_at, wa: wa(b, `Hello ${b.name}, your Ads2AM booking ${b.id} is waiting for payment. Reply here and we will help you finish it.`) });
+    if (b.correction && old(b.correction.at) && ["QUOTE", "CREATED", "PAID", "APPROVED"].includes(b.status)) out.push({ kind: "correction", id: b.id, name: b.name, since: b.correction.at, wa: wa(b, `Hello ${b.name}, we are still waiting for a correction on booking ${b.id}: ${b.correction.note}`) });
+    if (b.status === "QUOTE" && old(b.created_at)) out.push({ kind: "quote", id: b.id, name: b.name, since: b.created_at, wa: wa(b, `Hello ${b.name}, about your quote request ${b.id}: would you like to go ahead?`) });
+  }
+  return out.sort((a, b) => a.since.localeCompare(b.since));
+}
+// an unpaid checkout nobody finished; paying it later still works and makes it PAID
+const expirable = (bookings, hours, now = Date.now()) => hours > 0 ? bookings.filter(b => b.status === "CREATED" && !b.paid_at && !b.payment_link && !b.parent && now - Date.parse(b.created_at) > hours * 3600e3).map(b => b.id) : [];
+const logEntry = (history, entry, now = new Date()) => [{ id: crypto.randomBytes(3).toString("hex"), at: now.toISOString(), ...entry }, ...(history || [])].slice(0, 300);
 // billed on credit, minus what the agency has paid, in paise
 const billed = (bookings, agency) => bookings.filter(b => b.agency === agency.id && b.paid_at && b.payment_method === CREDIT && !["REFUNDED", "REJECTED"].includes(b.status));
 const outstanding = (bookings, agency) => billed(bookings, agency).reduce((n, b) => n + b.amount_paise, 0) - agency.payments.reduce((n, p) => n + p.paise, 0);
@@ -156,4 +263,4 @@ function gstReport(bookings, month) {
   return { month, rows, totals: sum(live), b2b: sum(live.filter(r => r.kind === "B2B")), b2c: sum(live.filter(r => r.kind === "B2C")), refunded: sum(rows.filter(r => r.refunded)) };
 }
 
-module.exports = { changeCategory, bad, istDay, paperSettings, checkPapers, deadline, released, alerts, editBooking, cardPrice, hashPassword, passwordMatches, changeStaff, publicStaff, CREDIT, changeAgency, outstanding, statement, gstReport };
+module.exports = { changeCategory, bad, istDay, paperSettings, checkPapers, deadline, released, alerts, editBooking, cardPrice, hashPassword, passwordMatches, changeStaff, publicStaff, CREDIT, changeCoupons, findCoupon, couponAbuse, couponUses, changeBlocked, salesReport, customers, reminders, expirable, logEntry, changeCampaigns, changeAgency, outstanding, statement, gstReport };

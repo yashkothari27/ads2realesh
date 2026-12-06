@@ -237,6 +237,17 @@ function sizePrice(list, w, h){
 /* listed with their rates, but we do not take bookings for these (also hidden in styles.css) */
 const NO_BOOKING = ["Indian Express","Akila","Phulchhab","Kutchmitra"];
 const bookable = name => !NO_BOOKING.includes(name);
+// Dates a paper does not publish (set in the admin): the calendar greys them out and orders for them are refused.
+let BLOCKED = [];
+const applyBlocked = list => { BLOCKED = Array.isArray(list) ? list : []; };
+const blockedOn = (paper, date) => BLOCKED.find(x => (!x.paper || x.paper === paper) && date >= x.from && date <= x.to);
+
+// Offers (set in the admin): a percentage off chosen papers between two moments; each page reads them from the server.
+let CAMPAIGNS = [];
+const applyCampaigns = list => { CAMPAIGNS = Array.isArray(list) ? list : []; };
+const liveOffers = (now = Date.now()) => CAMPAIGNS.filter(c => c.on !== false && now >= Date.parse(c.from) && now < Date.parse(c.to));
+const liveOffer = (paper, now) => liveOffers(now).filter(c => !(c.papers || []).length || c.papers.includes(paper)).sort((a, b) => b.pct - a.pct)[0]; // never stacked: the best one wins
+
 function quote(s){
  const p = P.find(x=>x.name===s.paper); if(!p) return null;
  const city = s.city || p.cities[0], n = Math.max(1, (s.dates||[]).length);
@@ -264,8 +275,8 @@ function quote(s){
   if (r.flat) extra += r.flat; else if (r.words) extra += r.words * (s._wordRate || 0); else { extra += base * r.pct / 100; pct += r.pct; }
  }
  if (p.disc && p.disc.cats.includes(s.cat)) { base *= 1 - p.disc.pct/100; extra *= 1 - p.disc.pct/100; }
- const per = base + extra, sub = per*n, gst = sub*GST;
- return {base, unitLbl, pct, extra, per, n, sub, gst, total: sub+gst};
+ const list = base + extra, o = liveOffer(p.name), per = o ? list * (1 - o.pct/100) : list, sub = per*n, gst = sub*GST;
+ return {base, unitLbl, pct, extra, per, list, deal: o ? `${o.name} (${o.pct}% off)` : "", n, sub, gst, total: sub+gst};
 }
 
 // every selected edition; req = some editions need a quote, so the order can't be charged online yet
@@ -274,8 +285,10 @@ function quoteAll(s){
  if(!s.items || !s.items.length) return null;
  const qs = s.items.map(it=>({...it, q:shownQuote({...s, paper:it.paper, city:it.city})}));
  const priced = qs.filter(x=>x.q), req = priced.length < qs.length;
- const per = priced.reduce((a,x)=>a+x.q.per,0), n=Math.max(1,s.dates.length), sub=per*n, gst=sub*GST;
- return {qs, per, perGst:per*(1+GST), n, sub, gst, total:sub+gst, req};
+ const per = priced.reduce((a,x)=>a+x.q.per,0), n=Math.max(1,s.dates.length), sub0=per*n, cp=s.coupon,
+  couponOff = cp ? Math.min(cp.pct ? sub0*cp.pct/100 : (cp.flat||0), sub0*0.9) : 0, sub=sub0-couponOff, gst=sub*GST; // a coupon never takes off more than 90%
+ const list = priced.reduce((a,x)=>a+x.q.list,0), deals = [...new Set(priced.map(x=>x.q.deal).filter(Boolean))];
+ return {qs, per, list, listPerGst:list*(1+GST), deals, couponOff, perGst:per*(1+GST), n, sub, gst, total:sub+gst, req};
 }
 
 
@@ -509,4 +522,4 @@ console.assert(P.every(p=>p.cities.every(c=>GUJARAT.includes(c))), "Gujarat edit
 console.assert(areasFor("Property",[{city:"Ahmedabad"}]).includes("Bopal") && areasFor("Property",[{city:"Vadodara"}]).includes("Alkapuri") && !areasFor("Property",[{city:"Surat"}]).length && !areasFor("Business",[{city:"Ahmedabad"}]).length, "property areas by edition");
 for (const [k,v] of Object.entries(AD_SAMPLES)) for (const s of v) { const [cat,sub] = k.split("|"), filled = s.replace("98XXXXXXXX","9825012345"), words = wordCount(s);
  console.assert(adRules(cat,filled,[sub]).length===0 && words<=50 && adRules(cat,s,[sub]).length===1, "sample ad passes the rules once the number is filled: "+s); }
-if (typeof module!=="undefined") module.exports = {NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+if (typeof module!=="undefined") module.exports = {NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,applyCampaigns,liveOffers,applyBlocked,blockedOn,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

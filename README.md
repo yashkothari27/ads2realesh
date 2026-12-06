@@ -54,6 +54,10 @@ and downloads CSV. Serve it over HTTPS only.
 Settings live in the `settings` table (run `supabase.sql` again on an existing project) or `data/settings.json`.
 Gujarati search pages (`site/gu/`) are written in `build.js`.
 
+## Checks before every push
+
+`sh qa/check.sh` rebuilds the pages and runs the server self-check, the admin, coupon and payment checks (`qa/features.py`) and the responsive check (`qa/responsive.py`: desktop, tablet and phone sizes, portrait and landscape). Add `--full` for all 21 sizes. It needs `uv` (it fetches Playwright itself) and leaves your local `data/` folder as it was. Rules for changing the checks are in `CLAUDE.md`.
+
 ## Invoices by email and WhatsApp
 Each paid booking gets a numbered invoice at a private link. Set these to send it automatically:
 - `PUBLIC_URL`, `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_PHONE`, `SELLER_EMAIL`, `SELLER_GSTIN` (without a GSTIN it is a payment receipt)

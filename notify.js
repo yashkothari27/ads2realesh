@@ -109,7 +109,7 @@ async function deliverTo(b, subject, html, template, values) {
   const at = new Date().toISOString();
   const run = async (on, fn) => { if (!on) return { status: "not set up", at }; try { await fn(); return { status: "sent", at }; } catch (e) { return { status: "failed", at, error: e.message }; } };
   const [email, whatsapp] = await Promise.all([
-    run(emailOn(), () => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [b.email], subject, html })),
+    run(emailOn() && env.AUTO_EMAIL === "1", () => post(RESEND_API + "/emails", { authorization: "Bearer " + env.RESEND_API_KEY }, { from: env.MAIL_FROM, to: [b.email], subject, html })), // OTP-only by default (free Resend limit); AUTO_EMAIL=1 turns notices back on
     run(!!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && template), () => post(`${WHATSAPP_API}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN },
       { messaging_product: "whatsapp", to: "91" + (b.whatsapp || b.phone), type: "template", template: { name: template, language: { code: env.WHATSAPP_LANG || "en" },
         components: [{ type: "body", parameters: values.map(text => ({ type: "text", text })) }] } })),

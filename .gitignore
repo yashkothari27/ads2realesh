@@ -18,7 +18,8 @@ cdp-*/
 .hallmark/
 .impeccable/
 founder/
-qa/
+qa/out/
+qa/screenshots/
 
 # Vercel settings file with keys
 env.vercel
@@ -26,3 +27,4 @@ env.vercel
 
 # screenshots from local test runs
 /*.png
+qa/out/

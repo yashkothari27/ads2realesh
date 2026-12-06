@@ -298,7 +298,7 @@ function stepHTML(){
   ${areaF}${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${vkHTML()}${tr}`; }
  case 3: { const m=viewMonth, md=minDate(); const days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(); const lead=(m.getDay()+6)%7;
   let cells=["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<span class="dh">${d}</span>`).join("")+"<span></span>".repeat(lead);
-  for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); cells+=`<button data-date="${k}" ${dt<md?"disabled":""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}">${d}</button>`;}
+  for(let d=1;d<=days;d++){const dt=new Date(m.getFullYear(),m.getMonth(),d), k=iso(dt); const bl=S.items.map(it=>blockedOn(it.paper,k)).find(Boolean); cells+=`<button data-date="${k}" ${dt<md||bl?"disabled":""} ${bl?`title="${esc(bl.note||"No publishing")}"`:""} aria-pressed="${S.dates.includes(k)}" aria-label="${fmt(k)}${bl?", no publishing"+(bl.note?": "+esc(bl.note):""):""}">${d}</button>`;}
   const canPrev = m > new Date(md.getFullYear(),md.getMonth(),1);
   return `<h3>Pick publishing dates</h3><p class="muted sm">Book by 4 pm to run in tomorrow's paper. Earliest date now: ${fmt(iso(md))}. Every date you pick runs in all ${S.items.length} selected edition${S.items.length>1?"s":""}.</p>
   <div class="calhd"><button class="btn sm" data-mon="-1" ${canPrev?"":"disabled"} aria-label="Previous month"><svg class="i"><use href="#i-chevl"/></svg></button><strong>${m.toLocaleDateString(LOCALE,{month:"long",year:"numeric"})}</strong><button class="btn sm" data-mon="1" aria-label="Next month"><svg class="i"><use href="#i-chev"/></svg></button></div>
@@ -317,6 +317,7 @@ function stepHTML(){
   <div id="waFld" ${S.waSame?"hidden":""}>${F("whatsapp","WhatsApp number",`<input id="whatsapp" type="tel" inputmode="numeric" maxlength="10" value="${esc(S.whatsapp)}" placeholder="10-digit number">`)}</div>
   ${F("email","Email (for tracking your booking)",`<input id="email" type="email" autocomplete="email" value="${esc(S.email)}">`)}
   ${OTP_ON&&!NO_SERVER?`${F("otp","Email code",`<input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${esc(S.otp||"")}" placeholder="6-digit code">`)}<p class="sm"><button type="button" class="btn sm" id="otpSend">Send code to my email</button> <span id="otpMsg" role="status"></span></p>`:""}
+  ${NO_SERVER?"":`${F("coupon","Coupon code (optional)",`<input id="coupon" autocomplete="off" maxlength="20" style="text-transform:uppercase" value="${esc(S.couponText||(S.coupon?S.coupon.code:""))}">`)}<p class="sm"><button type="button" class="btn sm" id="cpApply">Apply code</button> <span id="cpMsg" role="status">${S.coupon?esc("Code "+S.coupon.code+" applied: "+(S.coupon.pct?S.coupon.pct+"% off":"₹"+S.coupon.flat+" off")):""}</span></p>`}
   ${F("gstin","GSTIN (optional, for business invoice)",`<input id="gstin" maxlength="15" style="text-transform:uppercase" value="${esc(S.gstin)}">`)}
   <label style="display:flex;gap:10px;align-items:start;margin-top:12px;font-size:14px"><input type="checkbox" id="terms" style="width:auto;min-height:auto;margin-top:4px" ${S.terms?"checked":""}> I confirm the ad content is lawful and accept the terms, refund and privacy policies.</label><p class="sm" style="margin:4px 0 0;display:flex;gap:16px;flex-wrap:wrap"><a href="/terms.html" target="_blank" rel="noopener">Terms and conditions</a><a href="/refund-policy.html" target="_blank" rel="noopener">Refund policy</a><a href="/privacy-policy.html" target="_blank" rel="noopener">Privacy policy</a></p><p class="err" id="e-terms"></p>
   ${NO_SERVER?`<p class="muted sm">Online payment isn't available yet. Send your booking on WhatsApp and our desk will confirm the price and payment.</p>`:q.req?`<p class="muted sm">Some editions you picked don't publish an online rate. We'll send you a quote for the whole order before you pay. Nothing is charged now.</p>`:`<p class="muted sm">Total ${inr(q.total)} for ${q.n} date${q.n>1?"s":""} × ${S.items.length} edition${S.items.length>1?"s":""}. You'll pay on the secure Razorpay page with UPI, card or netbanking.</p>`}`; }
@@ -328,8 +329,8 @@ function sideHTML(){
  const q = quoteAll(S), L=(k,v)=>`<div class="ln"><span>${k}</span><b>${v}</b></div>`;
  return `<strong>Your selection</strong>
   ${L("Format",TYPES[S.type].n)}${L("Category",esc(S.cat)||"-")}
-  ${S.items.length?`<hr style="border:none;border-top:1px solid var(--line)">`+(q.qs.map(x=>L(`${esc(x.paper)}<br><small>${esc(x.city)}</small>`,x.q?inr(x.q.per):"On request")).join("")):L("Editions","-")}
-  ${q?`<hr style="border:none;border-top:1px solid var(--line)">${L("Total / insertion",inr(q.perGst))}${L("Dates",S.dates.length||"-")}${L("Subtotal",inr(q.sub))}${L("GST 5%",inr(q.gst))}<div class="ln tot"><span>Total</span><span>${inr(q.total)}</span></div>${step<1?`<p class="hint">Shown for a minimum-length ad. The final price is set once you write the ad.</p>`:""}`:`<p class="muted sm" style="margin-top:10px">Pick an edition to see the price.</p>`}
+  ${S.items.length?`<hr style="border:none;border-top:1px solid var(--line)">`+(q.qs.map(x=>L(`${esc(x.paper)}<br><small>${esc(x.city)}</small>`,x.q?(x.q.deal?`<s>${inr(x.q.list)}</s> `:"")+inr(x.q.per):"On request")).join("")):L("Editions","-")}
+  ${q?`<hr style="border:none;border-top:1px solid var(--line)">${q.deals.length?L("Offer",esc(q.deals.join(", "))):""}${q.couponOff?L("Coupon "+esc(S.coupon.code),"-"+inr(q.couponOff)):""}${L("Total / insertion",(q.deals.length?`<s>${inr(q.listPerGst)}</s> `:"")+inr(q.perGst))}${L("Dates",S.dates.length||"-")}${L("Subtotal",inr(q.sub))}${L("GST 5%",inr(q.gst))}<div class="ln tot"><span>Total</span><span>${inr(q.total)}</span></div>${step<1?`<p class="hint">Shown for a minimum-length ad. The final price is set once you write the ad.</p>`:""}`:`<p class="muted sm" style="margin-top:10px">Pick an edition to see the price.</p>`}
   <div class="help"><a href="tel:+919879207132"><svg class="i"><use href="#i-phone"/></svg>Call us</a><a href="https://wa.me/919879207132"><svg class="i"><use href="#i-chat"/></svg>WhatsApp</a></div>`;
 }
 function render(){
@@ -337,7 +338,7 @@ function render(){
  $("#prog").innerHTML = STEPS.map((s,i)=>`<span class="${i<=step?"on":""}">${i+1}. ${s}</span>`).join("");
  $("#prog").style.display = fin?"none":"";
  const q = quoteAll(S);
- $("#selbar").innerHTML = fin||step===0?"":`<span>${S.items.length?`<b>${S.items.length}</b> edition${S.items.length>1?"s":""} selected`:"No edition selected yet"}</span><span>Total / insertion <b>${!q?"-":q.req&&!q.per?"On request":inr(q.perGst)+(q.req?" + quote":"")}</b></span>`;
+ $("#selbar").innerHTML = fin||step===0?"":`<span>${S.items.length?`<b>${S.items.length}</b> edition${S.items.length>1?"s":""} selected`:"No edition selected yet"}</span><span>Total / insertion <b>${!q?"-":q.req&&!q.per?"On request":(q.deals.length?`<s>${inr(q.listPerGst)}</s> `:"")+inr(q.perGst)+(q.req?" + quote":"")}</b></span>`;
  const box=$("#stepBox"), moved=box.dataset.step!==String(step); box.classList.toggle("enter", moved); box.dataset.step=step; box.innerHTML = stepHTML(); if(moved) $(".wz-body").scrollTop=0; $("#side").innerHTML = sideHTML();
  $("#side").style.display = fin||step===0?"none":"";
  { const sg=$("#sugg"), tx=$("#text"); if (sg && tx && tx.parentNode) tx.after(sg); const vk=$(".vkb",$("#stepBox")); if (tx && vk.parentNode) { tx.after(vk); tx.inputMode = S.vk && KB_NAMES[S.kb] ? "none" : "text"; } } // word bar right under the text box
@@ -420,6 +421,7 @@ $("#stepBox").addEventListener("input",e=>{
  if (id==="whatsapp"){ t.value=t.value.replace(/\D/g,""); S.whatsapp=t.value; }
  if (id==="waSame"){ S.waSame=t.checked; $("#waFld").hidden=t.checked; }
  if (id==="otp"){ t.value=t.value.replace(/\D/g,""); S.otp=t.value; }
+ if (id==="coupon"){ S.couponText=t.value.toUpperCase().trim(); return; }
  if (id==="gstin"){ S.gstin=t.value.toUpperCase().trim(); }
  if (id==="terms") S.terms=t.checked;
  refreshSide(); saveDraft();
@@ -437,7 +439,21 @@ async function go(dir){
  step = Math.max(0,Math.min(4,step+dir)); render(); $(".wz-body").scrollTop=0; $(".wz").scrollTop=0;
 }
 
+// the running offers, as a banner above every page
+(()=>{ const on = liveOffers(); if(!on.length) return; const fmt = d => new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
+ const el = document.createElement("div"); el.className = "offerbar"; el.setAttribute("role","note");
+ el.innerHTML = on.map(c=>`<b>${esc(c.name)}:</b> ${c.pct}% off ${(c.papers||[]).length?"on "+esc(c.papers.join(", ")):"on every newspaper"} until ${fmt(c.to)}`).join(" &nbsp; ");
+ document.body.prepend(el); })();
+
 document.addEventListener("click", async e => {
+ if (e.target.id==="cpApply"){ // the server checks the code; the price shown here is only a preview of what the server will charge
+  const btn=e.target, say=m=>{ const el=$("#cpMsg"); if(el) el.textContent=m; }, code=(S.couponText||"").trim();
+  if (!code){ S.coupon=null; render(); return; }
+  btn.disabled=true;
+  try { const c=await api("/api/coupon",{code,phone:S.phone,email:S.email}); S.coupon={code:c.code,pct:c.pct,flat:c.flat}; S.couponText=""; saveDraft(); render(); }
+  catch (err) { S.coupon=null; say(err.message); }
+  btn.disabled=false; return;
+ }
  if (e.target.id!=="otpSend") return;
  const btn=e.target, say=m=>{ const el=$("#otpMsg"); if(el) el.textContent=m; };
  if (!/^\S+@\S+\.\S+$/.test(S.email)) return say("Enter a valid email address.");
@@ -698,7 +714,7 @@ if (document.getElementById("dsPaper")){
 }
 
 /* ---------- manage booking (my/sign-in.html) ---------- */
-const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",APPROVED:"Approved. Waiting for the publish date.",REJECTED:"Not accepted. We'll contact you.",REFUNDED:"Refunded",DEMO:"Demo booking",PUBLISHED:"Published",EXTRA:"Extra amount paid"};
+const STATUS={QUOTE:"Quote requested. We'll call you.",CREATED:"Awaiting payment",PAID:"Paid. Our desk is reviewing your ad.",APPROVED:"Approved. Waiting for the publish date.",REJECTED:"Not accepted. We'll contact you.",REFUNDED:"Refunded",DEMO:"Demo booking",PUBLISHED:"Published",EXTRA:"Extra amount paid",EXPIRED:"Expired: the payment was not completed. Start a new booking."};
 const clipLinks = b => (b.clippings||[]).map(c=>`<a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">Clipping ${esc(fmt(c.date))}</a>`).join(" ");
 async function findBooking(id,email){
  try{ const r=await fetch(`/api/booking/${encodeURIComponent(id)}?email=${encodeURIComponent(email)}`); if(r.ok) return {id,...(await r.json())}; }catch{}

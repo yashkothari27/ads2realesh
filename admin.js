@@ -5,7 +5,7 @@ const ops = require("./ops.js");
 const { P, CATS, SUBCATS, CHILDCATS, REQUIRED_DOCS, adRules, areasFor, rateFields, rateName, applyRates } = require("./site/pricing.js");
 
 // which status the desk may move a booking to; money-related moves go through "pay" and "REFUNDED"
-const NEXT = { EXTRA: ["REFUNDED"], QUOTE: ["REJECTED"], CREATED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
+const NEXT = { EXTRA: ["REFUNDED"], QUOTE: ["REJECTED"], CREATED: ["REJECTED"], EXPIRED: ["REJECTED"], PAID: ["APPROVED", "REJECTED", "REFUNDED"], APPROVED: ["PUBLISHED", "REJECTED", "REFUNDED"], PUBLISHED: ["REFUNDED"], REJECTED: ["PAID", "REFUNDED"], REFUNDED: [] };
 const waiting = b => b.status === "CREATED" && !!b.payment_link;
 // the second bill for a price difference carries the booking's details, so its invoice reads the same
 const difference = (b, amount, reason) => ({ parent: b.id, parent_invoice: b.invoice_no, reason, type: b.type, cat: b.cat, sub: b.sub, child: b.child, area: b.area, items: b.items, dates: [], text: "", enh: [], w: b.w, h: b.h,
@@ -78,13 +78,16 @@ async function admin(req, res, url, ctx) {
   if (req.method === "POST" && p === "/api/admin/login" && json) return login(req, res, ctx, safe);
   if (req.method === "POST" && p === "/api/admin/logout" && json) { res.writeHead(200, { ...safe, "content-type": "application/json", "set-cookie": setCookie(req, "", 0) }); return res.end('{"ok":true}'); }
   if (!signedIn) return send(res, 401, { error: "Please sign in again." });
-  const settings = async key => (await store.getSetting(key)) || (key === "staff" || key === "agencies" ? [] : {});
+  const settings = async key => (await store.getSetting(key)) || (["staff", "agencies", "campaigns", "coupons", "blocked", "history"].includes(key) ? [] : {});
   const page = (type, name, content) => { res.writeHead(200, { ...safe, "content-type": type, ...(name ? { "content-disposition": `attachment; filename="${name}"` } : {}) }); res.end(content); };
-  const ownerOnly = ["/api/admin/settings", "/api/admin/rates", "/api/admin/papers", "/api/admin/staff", "/api/admin/agency", "/api/admin/agency-payment", "/api/admin/statement", "/api/admin/gst", "/api/admin/cost"];
+  const ownerOnly = ["/api/admin/settings", "/api/admin/rates", "/api/admin/campaign", "/api/admin/coupon", "/api/admin/block", "/api/admin/note", "/api/admin/options", "/api/admin/undo", "/api/admin/report", "/api/admin/backup", "/api/admin/papers", "/api/admin/staff", "/api/admin/agency", "/api/admin/agency-payment", "/api/admin/statement", "/api/admin/gst", "/api/admin/cost"];
   if (ownerOnly.includes(p) && !me.owner) return send(res, 403, { error: "Only the owner can do this." });
   if (req.method === "GET" && p === "/api/admin/bookings") {
-    const all = await list(), papers = await settings("papers"), agencies = await settings("agencies");
-    return send(res, 200, { cats: CATS, subcats: SUBCATS, childcats: CHILDCATS, next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(), me, today: ops.istDay(), alerts: ops.alerts(all, papers),
+    let all = await list(); const papers = await settings("papers"), agencies = await settings("agencies"), options = await settings("options");
+    // an unpaid checkout nobody finished is closed after a set time (set under Reminders); paying it later still works
+    const stale = ops.expirable(all, options.expire_hours ?? 48);
+    if (stale.length) { await Promise.all(stale.map(id => store.modify(id, x => { if (x.status === "CREATED" && !x.paid_at) { x.status = "EXPIRED"; x.expired_at = new Date().toISOString(); } }))); all = await list(); }
+    return send(res, 200, { cats: CATS, subcats: SUBCATS, childcats: CHILDCATS, next: NEXT, methods: METHODS, email: emailOn(), whatsapp: whatsappOn(), me, today: ops.istDay(), alerts: ops.alerts(all, papers), reminders: ops.reminders(all), expire_hours: options.expire_hours ?? 48,
       publishers: Object.fromEntries(P.map(x => [x.name, ops.paperSettings(papers, x.name).email])),
       agencies: agencies.map(a => ({ id: a.id, name: a.name, phone: a.phone, discount: a.discount, limit: a.limit, outstanding: ops.outstanding(all, a) })),
       bookings: all.map(({ cost_paise, ...b }) => ({ ...b, ...(me.owner && cost_paise != null ? { cost_paise } : {}), gst: gstSplit(b.amount_paise, b.gstin), card_paise: ops.cardPrice(b), areas: areasFor("Property", b.items),
@@ -94,9 +97,16 @@ async function admin(req, res, url, ctx) {
   if (req.method === "GET" && p === "/api/admin/export.csv") return page("text/csv; charset=utf-8", "bookings.csv", csv(await list(), me.owner));
   if (req.method === "GET" && p === "/api/admin/settings") {
     const all = await list(), changes = await settings("rates"), papers = await settings("papers");
-    return send(res, 200, { staff: ops.publicStaff(await settings("staff")), agencies: (await settings("agencies")).map(a => ({ ...a, outstanding: ops.outstanding(all, a) })),
+    const all2 = all, coupons = (await settings("coupons")).map(c => ({ ...c, used: ops.couponUses(all2, c.code).length }));
+    return send(res, 200, { campaigns: await settings("campaigns"), coupons, blocked: await settings("blocked"), history: await settings("history"), customers: ops.customers(all, await settings("notes")), staff: ops.publicStaff(await settings("staff")), agencies: (await settings("agencies")).map(a => ({ ...a, outstanding: ops.outstanding(all, a) })),
       papers: P.map(x => ({ name: x.name, from: x.from, ...ops.paperSettings(papers, x.name),
         rates: rateFields(x).map(([path, value]) => ({ key: x.name + "|" + path, label: rateName(path), value, changed: Object.hasOwn(changes, x.name + "|" + path) })) })) });
+  }
+  if (req.method === "GET" && p === "/api/admin/report") return send(res, 200, ops.salesReport(await list()));
+  if (req.method === "GET" && p === "/api/admin/backup") { // everything needed to rebuild: bookings, customers and settings (staff passwords are left out)
+    const all = await list(), notes = await settings("notes"), staff = ops.publicStaff(await settings("staff"));
+    const file = { saved_at: new Date().toISOString(), bookings: all, customers: ops.customers(all, notes), staff, settings: Object.fromEntries(await Promise.all(["rates", "campaigns", "coupons", "blocked", "papers", "agencies", "notes", "options", "history"].map(async k => [k, await settings(k)]))) };
+    return page("application/json", `ads2am-backup-${ops.istDay()}.json`, JSON.stringify(file, null, 1));
   }
   if (req.method === "GET" && p === "/api/admin/gst") {
     let report; try { report = ops.gstReport(await list(), url.searchParams.get("month") || ""); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
@@ -126,13 +136,50 @@ async function admin(req, res, url, ctx) {
   /* settings (owner) */
   if (p === "/api/admin/rates") {
     const changes = { ...(await settings("rates")) }, known = new Set(P.flatMap(x => rateFields(x).map(([path]) => x.name + "|" + path)));
+    const effective = Object.fromEntries(P.flatMap(x => rateFields(x).map(([path, v]) => [x.name + "|" + path, v]))), before = { ...changes }, notes = [];
     for (const [key, value] of Object.entries(body.changes || {})) {
       if (!known.has(key)) return bad("That rate is not on the card.");
       if (value === null) delete changes[key];
       else if (typeof value === "number" && value >= 0 && value <= 1e6) changes[key] = value; else return bad("Rates must be numbers from 0 to 10,00,000.");
     }
-    await store.putSetting("rates", changes); applyRates(changes); ctx.rates.changes = changes;
+    applyRates(changes); const now = Object.fromEntries(P.flatMap(x => rateFields(x).map(([path, v]) => [x.name + "|" + path, v])));
+    for (const key of Object.keys(body.changes || {})) if (now[key] !== effective[key]) notes.push({ kind: "rate", key, was: Object.hasOwn(before, key) ? before[key] : null, text: `${key.split("|")[0]}: ${rateName(key.split("|")[1])} ₹${effective[key]} to ₹${now[key]}` });
+    let history = await settings("history"); for (const n of notes) history = ops.logEntry(history, { who: me.name, ...n });
+    if (notes.length) await store.putSetting("history", history);
+    await store.putSetting("rates", changes); ctx.rates.changes = changes; await ctx.reload(true);
     return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/campaign") {
+    await store.putSetting("campaigns", ops.changeCampaigns(await settings("campaigns"), body, P.map(x => x.name)));
+    await store.putSetting("history", ops.logEntry(await settings("history"), { who: me.name, kind: "offer", text: body.remove ? "Deleted an offer" : `Saved offer "${body.name}" ${body.pct}% off` }));
+    await ctx.reload(true); return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/undo") { // put one rate back the way it was
+    const history = await settings("history"), entry = history.find(h => h.id === body.id);
+    if (!entry || entry.kind !== "rate" || entry.undone) return bad("That change can't be undone.");
+    const changes = { ...(await settings("rates")) }; if (entry.was === null) delete changes[entry.key]; else changes[entry.key] = entry.was;
+    applyRates(changes); ctx.rates.changes = changes; await store.putSetting("rates", changes);
+    await store.putSetting("history", ops.logEntry(history.map(h => h === entry ? { ...h, undone: true } : h), { who: me.name, kind: "undo", text: `Undid: ${entry.text}` }));
+    await ctx.reload(true); return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/coupon") {
+    const next = ops.changeCoupons(await settings("coupons"), body); await store.putSetting("coupons", next);
+    await store.putSetting("history", ops.logEntry(await settings("history"), { who: me.name, kind: "coupon", text: body.remove ? "Deleted a coupon" : `Saved coupon ${String(body.code || "").toUpperCase()}` }));
+    return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/block") {
+    await store.putSetting("blocked", ops.changeBlocked(await settings("blocked"), body, P.map(x => x.name)));
+    await store.putSetting("history", ops.logEntry(await settings("history"), { who: me.name, kind: "block", text: body.remove ? "Removed a blocked date" : `Blocked ${body.paper || "every paper"} on ${body.from}${body.to && body.to !== body.from ? " to " + body.to : ""}` }));
+    await ctx.reload(true); return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/note") {
+    const phone = String(body.phone || ""); if (!/^[6-9]\d{9}$/.test(phone)) return bad("Unknown customer.");
+    const notes = { ...(await settings("notes")) }; const text = String(body.note || "").trim().slice(0, 500); if (text) notes[phone] = text; else delete notes[phone];
+    await store.putSetting("notes", notes); return send(res, 200, { ok: true });
+  }
+  if (p === "/api/admin/options") {
+    const hours = Number(body.expire_hours); if (!(hours >= 0 && hours <= 720)) return bad("Hours must be 0 to 720 (0 turns it off).");
+    await store.putSetting("options", { ...(await settings("options")), expire_hours: Math.round(hours) }); return send(res, 200, { ok: true });
   }
   if (p === "/api/admin/papers") { await store.putSetting("papers", ops.checkPapers(body.papers)); return send(res, 200, { ok: true }); }
   if (p === "/api/admin/staff") { await store.putSetting("staff", ops.changeStaff(await settings("staff"), body)); return send(res, 200, { ok: true }); }

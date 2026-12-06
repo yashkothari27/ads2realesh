@@ -70,6 +70,8 @@ window.A2R_T = {
 "We help you choose the right paper and write the ad. Phone and WhatsApp lines are open 10 am to 7 pm, Monday to Saturday.":["हम सही अख़बार चुनने और विज्ञापन लिखने में मदद करते हैं। फ़ोन और WhatsApp सोमवार से शनिवार, सुबह 10 से शाम 7 बजे तक खुले हैं।","અમે યોગ્ય અખબાર પસંદ કરવામાં અને જાહેરાત લખવામાં મદદ કરીએ છીએ. ફોન અને WhatsApp સોમવારથી શનિવાર, સવારે 10 થી સાંજે 7 સુધી ચાલુ છે."],
 "Read reviews of A & M Associates:":["A & M Associates की समीक्षाएँ पढ़ें:","A & M Associates ના રિવ્યૂ વાંચો:"],
 "Email code":["ईमेल कोड","ઈમેલ કોડ"],
+"Coupon code (optional)":["कूपन कोड (वैकल्पिक)","કૂપન કોડ (વૈકલ્પિક)"],
+"Apply code":["कोड लगाएँ","કોડ લાગુ કરો"],
 "Send code to my email":["मेरे ईमेल पर कोड भेजें","મારા ઈમેલ પર કોડ મોકલો"],
 "Code sent. Check your inbox and spam folder.":["कोड भेज दिया गया है। इनबॉक्स और स्पैम फ़ोल्डर देखें।","કોડ મોકલ્યો છે. ઇનબૉક્સ અને સ્પામ ફોલ્ડર જુઓ."],
 "Enter the 6-digit code sent to your email.":["ईमेल पर भेजा गया 6 अंकों का कोड डालें।","ઈમેલ પર મોકલેલો 6 અંકનો કોડ દાખલ કરો."],

@@ -10,7 +10,8 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, bookable, NO_BOOKING } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, applyCampaigns, applyBlocked, blockedOn, bookable, NO_BOOKING } = require("./site/pricing.js");
+const CAMP = { list: [], blocked: [] }; // offers made in the admin panel
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
 const PORT = +process.env.PORT || 3000;
@@ -68,6 +69,7 @@ function checkBooking(b) {
   const min = earliestDate();
   if (!Array.isArray(b.dates) || !b.dates.length || b.dates.length > 60) err("Pick at least one date.");
   for (const d of b.dates) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < min) err("A selected date is past the booking cutoff.");
+  for (const it of b.items) for (const d of b.dates) { const x = blockedOn(it.paper, d); if (x) err(`${it.paper} does not publish on ${d}${x.note ? " (" + x.note + ")" : ""}. Choose another date.`); }
   const text = String(b.text || "").slice(0, 1200);
   if (b.type === "ct" && wordCount(text) < 3) err("Ad text is too short.");
   if (b.type === "ct" && tooLong(b.items, text)) err(tooLong(b.items, text));
@@ -82,8 +84,12 @@ function checkBooking(b) {
   const clean = { area: areas.length ? b.area : "", type: b.type, cat: b.cat, sub: SUBCATS[b.cat] ? b.sub : "", child: (CHILDCATS[b.cat + "|" + b.sub] || []).includes(b.child) ? b.child : "", items: b.items.map(({ paper, city }) => ({ paper, city })), dates: [...new Set(b.dates)].sort(), text,
     enh: (Array.isArray(b.enh) ? b.enh : []).filter(x => ["bold", "tick", "bg", "web", "border"].includes(x) && b.items.some(i => offers(i.paper, x))), w, h, color: !!b.color, page: PAGES[b.page] ? b.page : "inside", file: String(b.file || "").slice(0, 200), doc: String(b.doc || "").slice(0, 200),
     fileKey: KEY_RE.test(b.fileKey || "") ? b.fileKey : "", docKey: KEY_RE.test(b.docKey || "") ? b.docKey : "",
-    name: String(b.name).trim().slice(0, 100), phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: String(b.email).slice(0, 200), gstin };
+    name: String(b.name).trim().slice(0, 100), phone: b.phone, whatsapp: b.whatsapp && b.whatsapp !== b.phone ? String(b.whatsapp) : "", email: String(b.email).slice(0, 200), gstin,
+    coupon: b.coupon?.code ? { code: String(b.coupon.code), pct: +b.coupon.pct || 0, flat: +b.coupon.flat || 0 } : undefined }; // only ever set by the server, from a coupon it checked
   const q = quoteAll(clean);
+  clean.offer = q.deals.join(", "); // which offer priced this booking, if any
+  if (q.req) delete clean.coupon; // nothing is charged on a quote request, so a coupon can't be used up by it
+  else if (Math.round(q.total * 100) < 100) err("This order is too small to charge online. Please contact us.");
   // editions without a published rate turn the whole order into a quote request; nothing is charged
   return { ...clean, quote: q.req, amount_paise: q.req ? 0 : Math.round(q.total * 100) };
 }
@@ -118,6 +124,10 @@ async function paid(id, paymentId, via, patch) {
   // ponytail: a second write after the payment transaction, so no database function change is needed
   const late = !!r.booking.reject_reason;
   const booking = late ? await store.modify(id, b => { b.status = "REJECTED"; b.late_payment = true; b.history = [...(b.history || []), { at: new Date().toISOString(), action: "payment after rejection", status: "REJECTED", by: "system" }]; }) : r.booking;
+  if (booking.coupon) { // a coupon used beyond its limits: keep the sale, tell the desk
+    const flag = ops.couponAbuse(await store.getSetting("coupons") || [], await store.all(), booking).trim();
+    if (flag) await store.modify(id, b => { b.coupon_flag = flag; }).catch(e => console.error("coupon flag:", id, e.message));
+  }
   await deliver(id).catch(e => console.error("invoice:", id, e.message));
   if (late && booking.email) await notify.sendRejected(booking);
   return booking;
@@ -190,6 +200,7 @@ function checkOtp(email, code, token, now = Date.now()) {
   otpTries.set(sig, tries - 1); // a right code doesn't use up a guess
 }
 
+const couponMiss = new Map(); // ponytail: per server instance; the general per-minute limit still applies everywhere
 const routes = {
   "POST /api/otp": async ({ email }) => {
     if (!notify.emailOn()) return { off: true };
@@ -214,8 +225,10 @@ const routes = {
     const slot = uploadSlot(body || {});
     return files ? { ...slot, url: await files.uploadUrl(slot.key) } : slot;
   },
+  "POST /api/coupon": async ({ code, phone, email }) => ({ ok: true, ...ops.findCoupon(await store.getSetting("coupons") || [], code, await store.all(), { phone, email }) }),
   "POST /api/order": async body => {
-    const checked = checkBooking(body);
+    const cp = body.coupon?.code ? ops.findCoupon(await store.getSetting("coupons") || [], body.coupon.code, await store.all(), { phone: body.phone, email: body.email }) : null;
+    const checked = checkBooking({ ...body, coupon: cp });
     if (!checked.quote && !LIVE && process.env.VERCEL && !process.env.ALLOW_DEMO) throw Object.assign(new Error("Online payment isn't set up yet. Please contact us to book."), { status: 503 });
     if (notify.emailOn()) checkOtp(checked.email, body.otp, body.otpToken);
     const booking = { ...checked, status: checked.quote ? "QUOTE" : "CREATED", created_at: new Date().toISOString() };
@@ -241,7 +254,9 @@ async function webhook(raw, sig) {
   const ev = JSON.parse(raw), pay = ev?.payload?.payment?.entity;
   if (ev.event === "payment.captured" || ev.event === "order.paid" || ev.event === "payment_link.paid") {
     const id = pay?.notes?.booking_id || ev.payload?.payment_link?.entity?.notes?.booking_id || (await store.findByOrder(pay?.order_id))?.id;
-    if (id) await paid(String(id), pay.id, "webhook");
+    const found = id && await store.get(String(id));
+    if (found && pay?.amount != null && pay.amount < found.amount_paise) console.error("webhook: payment smaller than the booking, not marked paid", id, pay.amount, found.amount_paise);
+    else if (id) await paid(String(id), pay.id, "webhook");
   }
   return 200;
 }
@@ -263,11 +278,13 @@ const remoteUrl = files ? k => files.downloadUrl(k) : GCS_ON ? k => gcsSignedUrl
 // the exact text sent (a chunk boundary must not split Gujarati or break the webhook signature); null if too large
 async function rawBody(req, max) { req.setEncoding("utf8"); let raw = ""; for await (const c of req) { raw += c; if (raw.length > max) return null; } return raw; }
 
+let reloadSettings = () => {};
 const handle = async (req, res) => {
   const url = new URL(req.url, "http://x");
+  if (url.pathname === "/pricing.js" || url.pathname === "/api/order") await reloadSettings();
   // Razorpay's webhook is exempt: it is signature-checked and must never be dropped
   if (url.pathname.startsWith("/api/") && url.pathname !== "/api/razorpay/webhook" && limited(clientIp(req))) return send(res, 429, { error: "Too many requests. Wait a minute and try again." });
-  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { store, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, remoteUrl, body: rawBody, rates: RATES, gateway: LIVE ? rzp : null });
+  if (url.pathname === "/admin" || url.pathname.startsWith("/api/admin/")) return admin(req, res, url, { reload: f => reloadSettings(f), store, send, secret: SECRET, clientIp, deliver, paid, uploads: UPLOADS, KEY_RE, remoteUrl, body: rawBody, rates: RATES, gateway: LIVE ? rzp : null });
   if (req.method === "GET" && url.pathname.startsWith("/invoice/")) {
     const b = await store.get(url.pathname.slice(9));
     if (!b?.paid_at || !safeEq(notify.token(b.id, SECRET), url.searchParams.get("t") || "")) return send(res, 404, { error: "Not found" });
@@ -301,8 +318,10 @@ const handle = async (req, res) => {
     const fn = routes["POST " + url.pathname]; if (!fn) return send(res, 404, { error: "Not found" });
     let input; try { input = JSON.parse(raw || "{}"); } catch {}
     if (!input || typeof input !== "object") return send(res, 400, { error: "Invalid request." });
+    const ip = clientIp(req), miss = (couponMiss.get(ip) || []).filter(t => Date.now() - t < 600e3);
+    if (url.pathname === "/api/coupon" && miss.length >= 10) return send(res, 429, { error: "Too many wrong codes. Try again in 10 minutes." });
     try { return send(res, 200, await fn(input)); }
-    catch (e) { return send(res, e.status || 500, { error: e.status ? e.message : "Server error." }); }
+    catch (e) { if (url.pathname === "/api/coupon" && e.status === 400) couponMiss.set(ip, [...miss, Date.now()]); return send(res, e.status || 500, { error: e.status ? e.message : "Server error." }); }
   }
   // static files, confined to /site
   const file = path.normalize(path.join(SITE, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
@@ -311,8 +330,9 @@ const handle = async (req, res) => {
   if (path.relative(SITE, file).split(path.sep).some(p => p.startsWith(".") || p.startsWith("cdp-"))) { res.writeHead(404); return res.end("Not found"); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
-    if (file === path.join(SITE, "pricing.js")) buf = Buffer.concat([buf, Buffer.from(`\napplyRates(${JSON.stringify(RATES.changes)});\n`)]);
-    res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream" }); res.end(buf);
+    const isPricing = file === path.join(SITE, "pricing.js"), now = Date.now();
+    if (isPricing) buf = Buffer.concat([buf, Buffer.from(`\napplyRates(${JSON.stringify(RATES.changes)});\napplyCampaigns(${JSON.stringify(CAMP.list.filter(c => c.on !== false && Date.parse(c.to) > now).map(({ name, pct, from, to, papers }) => ({ name, pct, from, to, papers })))});\napplyBlocked(${JSON.stringify(CAMP.blocked.map(({ paper, from, to, note }) => ({ paper, from, to, note })))});\n`)]);
+    res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream", ...(isPricing ? { "cache-control": "no-cache" } : {}) }); res.end(buf);
   });
 };
 // one bad request (malformed URL, odd payload) must not take the server down
@@ -414,19 +434,79 @@ if (process.argv[2] === "--check") {
     const rep = ops.gstReport([{ id: "1", invoice_no: "A", paid_at: "2026-11-30T20:00:00Z", status: "PAID", amount_paise: 31500 }, { id: "2", invoice_no: "B", paid_at: "2026-12-02T08:00:00Z", status: "REFUNDED", amount_paise: 10500 }], "2026-12");
     assert.deepEqual([rep.rows.length, rep.totals.total, rep.totals.taxable, rep.refunded.count], [2, 31500, 30000, 1], "month follows Indian time; refunds are kept apart");
     applyRates({ "Sandesh|ed.Ahmedabad.w": 30 }); assert.equal(checkBooking(b).amount_paise, 37800, "a changed rate prices the order"); applyRates({}); assert.equal(checkBooking(b).amount_paise, 31500); }
+  { const day = 864e5, at = d => new Date(Date.now() + d * day).toISOString(), offer = (o = {}) => ({ name: "Christmas", pct: 20, from: at(-1), to: at(1), papers: ["Sandesh"], ...o });
+    applyCampaigns([offer()]); assert.equal(checkBooking(b).amount_paise, 25200, "a running offer prices the order, 20% off 31500"); assert.equal(checkBooking(b).offer, "Christmas (20% off)");
+    applyCampaigns([offer({ pct: 10 }), offer({ pct: 30, name: "Big" })]); assert.equal(checkBooking(b).amount_paise, 22050, "the bigger offer wins, they never add up");
+    applyCampaigns([offer({ from: at(1), to: at(2) })]); assert.equal(checkBooking(b).amount_paise, 31500, "not started yet");
+    applyCampaigns([offer({ from: at(-2), to: at(-1) })]); assert.equal(checkBooking(b).amount_paise, 31500, "ended: back to normal by itself");
+    applyCampaigns([offer({ papers: ["Gujarat Samachar"] })]); assert.equal(checkBooking(b).amount_paise, 31500, "another paper's offer");
+    applyCampaigns([offer({ on: false })]); assert.equal(checkBooking(b).amount_paise, 31500, "switched off"); applyCampaigns([]);
+    const names = ["Sandesh"], ok = { name: "Xmas", pct: 10, from: "2026-12-20T10:00", to: "2026-12-31T23:59", papers: [] };
+    assert.equal(ops.changeCampaigns([], ok, names)[0].from, "2026-12-20T04:30:00.000Z", "typed in India time");
+    for (const [x, re] of [[{ pct: 95 }, /1 to 90/], [{ to: "2026-12-19T10:00" }, /after the start/], [{ papers: ["Nope"] }, /Unknown/], [{ name: "" }, /name/]]) assert.throws(() => ops.changeCampaigns([], { ...ok, ...x }, names), re);
+    const one = ops.changeCampaigns([], ok, names); assert.deepEqual(ops.changeCampaigns(one, { id: one[0].id, remove: true }, names), []); }
+  { // coupons
+    assert.equal(checkBooking({ ...b, coupon: { code: "X", pct: 10 } }).amount_paise, 28350, "10% off 300 before GST");
+    assert.equal(checkBooking({ ...b, coupon: { code: "X", flat: 100 } }).amount_paise, 21000, "100 off, then GST");
+    assert.equal(checkBooking({ ...b, coupon: { code: "X", flat: 9999 } }).amount_paise, 3150, "never more than 90% off");
+    const list = ops.changeCoupons([], { code: "new year-10", pct: 10, once: true, max: 2 }); assert.equal(list[0].code, "NEWYEAR10");
+    for (const x of [{ code: "AB", pct: 5 }, { code: "ABC" }, { code: "ABC", pct: 5, flat: 5 }, { code: "ABC", pct: 95 }, { code: "ABC", pct: 5, from: "2026-12-10", to: "2026-12-01" }]) assert.throws(() => ops.changeCoupons([], x), x.code === "AB" ? /3 to 20/ : /percentage|date/);
+    assert.throws(() => ops.changeCoupons(list, { code: "NEWYEAR10", flat: 50 }), /already exists/);
+    const used = (phone, status = "PAID") => ({ coupon: { code: "NEWYEAR10" }, phone, email: phone + "@x.in", paid_at: "2026-12-01T00:00:00Z", status });
+    assert.equal(ops.findCoupon(list, "newyear10", [], { phone: "9000000001" }).pct, 10);
+    assert.throws(() => ops.findCoupon(list, "NEWYEAR10", [used("9000000001")], { phone: "9000000001" }), /already used/);
+    assert.throws(() => ops.findCoupon(list, "NEWYEAR10", [used("9000000002"), used("9000000003")], { phone: "9000000004" }), /used up/);
+    assert.equal(ops.findCoupon(list, "NEWYEAR10", [used("9000000001", "REFUNDED")], { phone: "9000000001" }).code, "NEWYEAR10", "a refunded booking frees the code");
+    assert.throws(() => ops.findCoupon(list, "NOPE", [], {}), /isn't valid/);
+    const now2 = Date.now(), pend = (phone, ago = 60e3) => ({ coupon: { code: "NEWYEAR10" }, phone, email: phone + "@x.in", status: "CREATED", created_at: new Date(now2 - ago).toISOString() }), one = ops.changeCoupons([], { code: "ONLYONE", pct: 5, max: 1 });
+    assert.throws(() => ops.findCoupon(one, "ONLYONE", [{ ...pend("9000000002"), coupon: { code: "ONLYONE" } }], { phone: "9000000001" }), /used up/, "an order in progress holds the last use");
+    assert.equal(ops.findCoupon(one, "ONLYONE", [{ ...pend("9000000002", 40 * 60e3), coupon: { code: "ONLYONE" } }], { phone: "9000000001" }).code, "ONLYONE", "an abandoned order lets go after half an hour");
+    assert.equal(ops.findCoupon(one, "ONLYONE", [{ ...pend("9000000001"), coupon: { code: "ONLYONE" } }], { phone: "9000000001" }).code, "ONLYONE", "your own earlier try never blocks you");
+    // both orders started before either was paid, then both paid: the second is flagged
+    const two = ops.changeCoupons([], { code: "ONLYONE", pct: 5, max: 1 }), paidB = (id, phone, at) => ({ id, phone, email: phone + "@x.in", coupon: { code: "ONLYONE" }, paid_at: at, status: "PAID" });
+    const first = paidB("1", "9000000001", "2026-12-01T00:00:00Z"), second = paidB("2", "9000000002", "2026-12-01T00:00:05Z");
+    assert.equal(ops.couponAbuse(two, [first, second], first), ""); assert.match(ops.couponAbuse(two, [first, second], second), /limit of 1/);
+    const oncePer = ops.changeCoupons([], { code: "ONCE", pct: 5, once: true }), o1 = { ...paidB("3", "9000000001", "2026-12-01T00:00:00Z"), coupon: { code: "ONCE" } }, o2 = { ...o1, id: "4", paid_at: "2026-12-02T00:00:00Z" };
+    assert.match(ops.couponAbuse(oncePer, [o1, o2], o2), /already used by this customer/); assert.equal(ops.couponAbuse(oncePer, [o1, o2], o1), "");
+    assert.throws(() => ops.findCoupon([{ ...list[0], to: "2026-01-01" }], "NEWYEAR10", [], {}), /expired/);
+    assert.throws(() => ops.findCoupon([{ ...list[0], from: "2999-01-01" }], "NEWYEAR10", [], {}), /isn't valid/);
+    // blocked dates
+    const bd = b.dates[0]; applyBlocked([{ paper: "Sandesh", from: bd, to: bd, note: "Diwali" }]); assert.throws(() => checkBooking(b), /Sandesh does not publish on .*Diwali/);
+    applyBlocked([{ paper: "Divya Bhaskar", from: bd, to: bd }]); assert.equal(checkBooking(b).amount_paise, 31500, "another paper's holiday"); applyBlocked([{ paper: "", from: bd, to: bd }]); assert.throws(() => checkBooking(b), /does not publish/, "every paper"); applyBlocked([]);
+    assert.throws(() => ops.changeBlocked([], { paper: "Nope", from: bd }, ["Sandesh"]), /Unknown/); assert.equal(ops.changeBlocked([], { from: bd }, [])[0].to, bd, "one day by default");
+    // reports, customers, reminders, expiry
+    const now = Date.parse("2026-12-06T10:00:00+05:30"), mk = (o) => ({ id: "1", name: "A", phone: "9000000001", email: "a@x.in", items: [{ paper: "Sandesh", city: "Ahmedabad" }, { paper: "Divya Bhaskar", city: "Ahmedabad" }], created_at: "2026-12-05T10:00:00Z", status: "PAID", paid_at: "2026-12-05T10:00:00Z", amount_paise: 20000, ...o });
+    const rep = ops.salesReport([mk(), mk({ id: "2", paid_at: "2026-11-20T10:00:00Z", amount_paise: 10000 }), mk({ id: "3", status: "REFUNDED" }), mk({ id: "4", paid_at: null, status: "CREATED" })], now);
+    assert.equal(rep.days.length, 30); assert.equal(rep.months.length, 12); assert.equal(rep.days.find(x => x.key === "2026-12-05").paise, 20000, "refunded and unpaid are left out");
+    assert.equal(rep.months.at(-1).key, "2026-12"); assert.equal(rep.months.at(-2).paise, 10000); assert.equal(rep.papers[0].paise, 15000, "an order for two papers is shared");
+    const cu = ops.customers([mk(), mk({ id: "2", paid_at: "2026-12-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z" }), mk({ id: "5", phone: "9000000009", status: "CREATED", paid_at: null })], { "9000000001": "Prefers Sandesh" });
+    assert.equal(cu.length, 2); assert.equal(cu[0].repeat, true); assert.equal(cu[0].spent_paise, 40000); assert.equal(cu[0].note, "Prefers Sandesh"); assert.equal(cu[1].repeat, false);
+    const rm = ops.reminders([mk({ status: "CREATED", paid_at: null, created_at: "2026-12-04T00:00:00Z" }), mk({ id: "6", correction: { note: "fix phone", at: "2026-12-04T00:00:00Z" } }), mk({ id: "7", status: "QUOTE", paid_at: null, created_at: "2026-12-06T04:00:00Z" })], now);
+    assert.deepEqual(rm.map(r => r.kind), ["payment", "correction"], "a quote asked 1 hour ago isn't late yet"); assert.match(rm[0].wa, /^https:\/\/wa\.me\/919000000001\?text=/);
+    const unpaid = mk({ id: "8", status: "CREATED", paid_at: null, created_at: "2026-12-03T00:00:00Z" });
+    assert.deepEqual(ops.expirable([unpaid, mk({ id: "9", status: "CREATED", paid_at: null, created_at: "2026-12-06T00:00:00Z" }), { ...unpaid, id: "10", payment_link: { id: "x" } }, { ...unpaid, id: "11", parent: "8" }], 48, now), ["8"], "only old, unpaid, ordinary checkouts");
+    assert.deepEqual(ops.expirable([unpaid], 0, now), [], "0 turns it off");
+    assert.equal(ops.logEntry(Array.from({ length: 400 }, () => ({})), { kind: "x" }).length, 300, "history keeps the latest 300"); }
   assert.ok(SPELL.gu.ahmedabad === "અમદાવાદ" && TL_LANGS.includes("hi"));
   const db = { X: { status: "CREATED" } }; markPaid(db, "X", "pay_1", "webhook"); markPaid(db, "X", "pay_2", "webhook");
   assert.equal(db.X.razorpay_payment_id, "pay_1", "replayed payment must not overwrite");
   console.log("checks ok");
 } else {
-  // orders must not be priced from the printed card while saved changes are still unread
-  // ponytail: on Vercel each instance reads the rates once, so a rate change takes effect as instances restart
-  const loaded = store.getSetting("rates").then(c => { RATES.changes = c || {}; applyRates(RATES.changes); })
-    .catch(e => console.error("rates: using the printed card.", e.message));
+  // orders must not be priced from the printed card while saved changes are still unread; every server instance
+  // re-reads the rates and offers from the database at most every 30 seconds, so an admin change reaches all of them
+  let loadedAt = 0, loading = null;
+  const reload = force => (!force && Date.now() - loadedAt < 30e3) ? Promise.resolve() : (loading ||= (async () => {
+    try { const [c, o, bl] = await Promise.all([store.getSetting("rates"), store.getSetting("campaigns"), store.getSetting("blocked")]);
+      RATES.changes = c || {}; applyRates(RATES.changes); CAMP.list = Array.isArray(o) ? o : []; applyCampaigns(CAMP.list); CAMP.blocked = Array.isArray(bl) ? bl : []; applyBlocked(CAMP.blocked); loadedAt = Date.now(); }
+    catch (e) { console.error("rates and offers: keeping the last ones read.", e.message); }
+    finally { loading = null; }
+  })());
+  reloadSettings = reload;
+  const loaded = reload(true);
   if (require.main === module) loaded.finally(() => server.listen(PORT, () => console.log(`Ads2AM on http://localhost:${PORT} (${LIVE ? "Razorpay LIVE/TEST keys" : "DEMO mode: no keys set"})`)));
   // imported by api/index.js (Vercel). Without a database it serves the pages only, and the page offers WhatsApp instead.
   else module.exports = async (req, res) => {
     if (!SUPABASE && /^\/(api|admin|invoice|clipping)(\/|\?|$)/.test(req.url)) { res.writeHead(404); return res.end("Not found"); }
-    await loaded; return serve(req, res);
+    await loaded; await reload(); return serve(req, res);
   };
 }
