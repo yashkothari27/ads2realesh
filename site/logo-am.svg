@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 780" role="img" aria-label="A &amp; M Associates">
+<rect x="10" y="10" width="1340" height="760" rx="130" fill="#fff" stroke="#050503" stroke-width="14"/>
+<g transform="translate(45 40)" fill="#050503">
+<path d="M240 72H384L561 586Q576 628 535 628H88Q58 628 58 598V575Q58 562 70 545L164 292H290L246 460Q238 497 276 497H346Q386 497 370 460Z"/>
+<path d="M630 72H1110Q1212 72 1212 175V598Q1212 628 1182 628H1086Q1056 628 1056 598V228Q1056 202 1030 202H786Q760 202 760 228V598Q760 628 730 628H632Q602 628 602 598V100Q602 72 630 72Z"/>
+<rect x="832" y="276" width="150" height="352" rx="34"/>
+</g>
+</svg>

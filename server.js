@@ -348,6 +348,7 @@ if (process.argv[2] === "--check") {
   const d = new Date(); d.setDate(d.getDate() + 5); const day = d.toISOString().slice(0, 10);
   const b = checkBooking({ area: "Bopal", type: "ct", cat: "Property", sub: "For rent", child: "Flat", items: [{ paper: "Sandesh", city: "Ahmedabad" }], dates: [day], text: "FOR RENT flat in Bopal near BRTS call 9825041736 w w w", name: "Test User", phone: "9876543210", email: "a@b.in" });
   assert.equal(b.amount_paise, 31500, "server price must match the page (12 words × ₹25 + 5% GST)");
+  for (const city of ["Bhavnagar", "Bhuj"]) assert.equal(quoteAll({ type: "ct", cat: "Property", items: [{ paper: "Gujarat Samachar", city }], dates: [day], text: "Flat for rent" }).sub, 150, "GS " + city + " bills at least 25 words x Rs 6");
   const q1 = checkEnquiry({ name: "Test", phone: "9825000000", paper: "Gujarat Samachar", city: "Ahmedabad", amount_paise: 99 });
   assert.ok(q1.status === "QUOTE" && q1.amount_paise === 0, "an enquiry is never charged");
   assert.throws(() => checkEnquiry({ name: "Test", phone: "1", paper: "Sandesh", city: "Ahmedabad" }), /mobile/);

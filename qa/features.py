@@ -31,6 +31,9 @@ def main():
                 body = cust.evaluate("""([d, p, e, paper]) => { openWizardAt({cat:"Business",items:[{paper,city:"Ahmedabad"}],dates:d,text:"Shop for sale in Navrangpura Ahmedabad contact owner today",name:"Test Person",phone:p,email:e,terms:true}); S.sub=(SUBCATS[S.cat]||[])[0]||""; S.child=(CHILDCATS[S.cat+"|"+S.sub]||[])[0]||""; return JSON.parse(JSON.stringify({...S, _lang:undefined, _cityF:undefined, _open:undefined, _paperQ:undefined, _order:undefined, _art:undefined})); }""", [dates or [day], phone, email, paper])
                 if coupon: body["coupon"] = {"code": coupon}
                 return api("/api/order", body)
+            for city in ["Bhavnagar", "Bhuj"]:
+                sub = cust.evaluate("c => quoteAll({type:'ct',cat:'Property',items:[{paper:'Gujarat Samachar',city:c}],dates:['2030-01-07'],text:'Flat for rent'}).sub", city)
+                check(f"Gujarat Samachar {city} bills at least 25 words", sub == 150, sub)
             # ---- coupons
             st, j = adm("/api/admin/coupon", {"code": "newyear10", "pct": 10, "once": True, "max": 2}); check("owner can add a coupon", st == 200, j)
             st, j = adm("/api/admin/coupon", {"code": "NEWYEAR10", "flat": 50}); check("duplicate code refused", st == 400 and "already exists" in j.get("error", ""), j)
