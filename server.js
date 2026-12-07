@@ -323,6 +323,8 @@ const handle = async (req, res) => {
     try { return send(res, 200, await fn(input)); }
     catch (e) { if (url.pathname === "/api/coupon" && e.status === 400) couponMiss.set(ip, [...miss, Date.now()]); return send(res, e.status || 500, { error: e.status ? e.message : "Server error." }); }
   }
+  // one address for search engines; POSTs (payment webhook) are handled above and never redirected
+  if (req.headers.host === "www.ads2am.com") { res.writeHead(301, { location: "https://ads2am.com" + req.url }); return res.end(); }
   // static files, confined to /site
   const file = path.normalize(path.join(SITE, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
   if (!file.startsWith(SITE + path.sep)) { res.writeHead(403); return res.end(); }

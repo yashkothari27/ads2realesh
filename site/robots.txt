@@ -2,3 +2,4 @@ User-agent: *
 Disallow: /admin
 Disallow: /api/
 Disallow: /invoice/
+Sitemap: https://ads2am.com/sitemap.xml

@@ -33,8 +33,9 @@ const written = [];
 function page(rel, { title, desc, body }) {
   const up = "../".repeat(rel.split("/").length - 1);
   let h = head
+    .replace(/<!--home-seo-->[\s\S]*?<!--\/home-seo-->\n/, "")
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${SITE_URL}/${rel}">`);
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${SITE_URL}/${rel}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:image" content="${SITE_URL}/letterhead-top.jpg">`);
   const html = relink(h + mOpen[0] + "\n" + body + "\n</main>" + tail, up);
   const file = path.join(SITE, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -399,5 +400,5 @@ for (const g of GU) {
   if (fs.existsSync(other)) fs.writeFileSync(other, fs.readFileSync(other, "utf8").replace(/(<link rel="canonical"[^>]*>)/, (m) => m + "\n" + links).replace(/(<h2>Other ads in Ahmedabad<\/h2>)/, `<p><a href="../../../gu/${g.file}.html" lang="gu">આ પાનું ગુજરાતીમાં</a></p>$1`));
 }
 
-fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["index.html", ...written].map(r => `<url><loc>${SITE_URL}/${r}</loc></url>`).join("\n")}\n</urlset>\n`);
+fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["", ...written].map(r => `<url><loc>${SITE_URL}/${r}</loc></url>`).join("\n")}\n</urlset>\n`);
 console.log(`built ${written.length} pages + sitemap.xml`);
