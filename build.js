@@ -1,13 +1,14 @@
 // Generates the inner pages from site/index.html (shared header, footer, dialogs, scripts).
 // Run after editing index.html, pricing.js or the copy below:  node build.js
 const fs = require("node:fs"), path = require("node:path");
-const { P, CATS, CITIES_ORDER, GUJARAT, quote, inr, rateLabel, fromLabel, minWords, sampleAd } = require("./site/pricing.js");
+const { P, CATS, CITIES_ORDER, GUJARAT, quote, inr, rateLabel, fromLabel, minWords, sampleAd, bookable } = require("./site/pricing.js");
 
 const SITE = path.join(__dirname, "site");
 const SITE_URL = "https://ads2am.com"; // ponytail: set to the real domain before launch
 const src = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
 const mOpen = src.match(/<main\b[^>]*>/); if (!mOpen) throw new Error("index.html has no <main>");
 const head = src.slice(0, mOpen.index), main = src.slice(mOpen.index + mOpen[0].length, src.indexOf("</main>")), tail = src.slice(src.indexOf("</main>") + 7);
+const an = w => /^[aeiou]/i.test(w) ? "an" : "a";
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Gujarat editions with their own pages; "All Gujarat" is a booking edition, not a city
@@ -35,7 +36,7 @@ function page(rel, { title, desc, body }) {
   let h = head
     .replace(/<!--home-seo-->[\s\S]*?<!--\/home-seo-->\n/, "")
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${SITE_URL}/${rel}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:image" content="${SITE_URL}/letterhead-top.jpg">`);
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${SITE_URL}/${rel}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:image" content="${SITE_URL}/share.png">`);
   const html = relink(h + mOpen[0] + "\n" + body + "\n</main>" + tail, up);
   const file = path.join(SITE, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -74,7 +75,7 @@ const CL_FAQ = [
 /* ---- classified booking ---- */
 page("newspaper-classified/ad-booking.html", {
   title: "Book a Classified Ad in Any Newspaper | Ads2AM",
-  desc: "Book text and boxed classified ads in 100+ Indian newspapers. Pick a category, write your ad, choose dates and pay online.",
+  desc: "Book text and boxed classified ads in Gujarat's leading newspapers. Pick a category, write your ad, choose dates and pay online.",
   body: hero([["Home", "index.html"], ["Classified ads"]], "Book a classified ad in any newspaper",
     "Text and boxed classifieds in English and regional papers, at the newspaper's own card rate.",
     `<button class="btn primary" data-book="ct">Book a classified</button><a class="btn" href="newspaper-classified/rates-offer.html">See rates</a>`)
@@ -98,6 +99,11 @@ page("newspaper-classified/ad-booking.html", {
 </div></section>`
     + sec("notices") + faq("Classified ad questions", CL_FAQ) + popular(),
 });
+
+/* ---- home page rate table: written back into index.html so its prices follow the rate card ---- */
+{ const cats = ["Property", "Name change"], rows = P.filter(p => bookable(p.name) && p.cities.includes("Ahmedabad")).map(p => `<tr><td><b>${esc(p.name)}</b></td>${cats.map(c => `<td class="num" data-rate-label="${esc(p.name)}|Ahmedabad|${c}">${esc(rateLabel(p, "Ahmedabad", "ct", c))}</td>`).join("")}</tr>`).join("");
+  const table = `<!--home-rates-->\n<section><div class="wrap"><h2>Classified ad rates in Ahmedabad</h2><p class="muted">Text ads, from official rate cards, before GST.</p><div class="tbl"><table><thead><tr><th>Newspaper</th>${cats.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></div></section>\n<!--/home-rates-->`;
+  fs.writeFileSync(path.join(SITE, "index.html"), src.replace(/<!--home-rates-->[\s\S]*?<!--\/home-rates-->/, () => table)); }
 
 /* ---- rates & offers ---- */
 page("newspaper-classified/rates-offer.html", {
@@ -288,12 +294,12 @@ page("contact.html", {
 
 /* ---- city and city x category pages ---- */
 for (const city of CITIES) {
-  const papers = P.filter(p => p.cities.includes(city)), cs = slug(city);
+  const papers = P.filter(p => bookable(p.name) && p.cities.includes(city)), cs = slug(city);
   page(`newspaper/city/${cs}/index.html`, {
     title: `Newspaper Ads in ${city}: Rates and Booking | Ads2AM`,
     desc: `Book classified and display ads in ${papers.length} newspapers published in ${city}. Compare rates and book online.`,
     body: hero([["Home", "index.html"], ["Cities", "index.html#cities"], [city]], `Newspaper ads in ${esc(city)}`,
-      `${papers.length} newspapers publish a ${esc(city)} edition. Pick what you want to announce to compare rates.`,
+      `${papers.length} newspapers publish ${an(city)} ${esc(city)} edition. Pick what you want to announce to compare rates.`,
       `<button class="btn primary" data-city="${esc(city)}">Book an ad in ${esc(city)}</button>`)
       + `<section><div class="wrap"><h2>Choose a category</h2><div class="cats">${CATS.map(c => `<a class="cat" href="newspaper/city/${cs}/${slug(c)}.html"><span class="cico"><svg class="i"><use href="#i-tag"/></svg></span>${esc(c)}</a>`).join("")}</div></div></section>`
       + `<section style="background:var(--soft)"><div class="wrap"><h2>Newspapers in ${esc(city)}</h2><div class="plist">${papers.map(p => `<div class="pitem"><div><strong>${esc(p.name)}</strong><small>${p.lang} · <span data-rate-label="${esc(p.name)}|${esc(city)}">${rateLabel(p, city)}</span></small></div><button class="btn sm" data-paper="${esc(p.name)}" data-city="${esc(city)}">Book</button></div>`).join("")}</div></div></section>`
@@ -306,10 +312,10 @@ for (const city of CITIES) {
     const g = GUIDE[cat] || GUIDE._;
     page(`newspaper/city/${cs}/${slug(cat)}.html`, {
       title: `${cat} Ads in ${city} Newspapers: Rates and Booking | Ads2AM`,
-      desc: `Publish a ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 10 words` : ""}, then book and pay online.`,
+      desc: `Publish ${an(lc)} ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 10 words` : ""}, then book and pay online.`,
       body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], `${esc(cat)} ads in ${esc(city)} newspapers`,
-        `Book a ${esc(lc)} ad in any of ${rows.length} papers with a ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
-        `<button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Book a ${esc(lc)} ad</button><a class="btn" href="#ccRates">Compare rates</a>`)
+        `Book ${an(lc)} ${esc(lc)} ad in any of ${rows.length} papers with ${an(city)} ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
+        `<button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Book ${an(lc)} ${esc(lc)} ad</button><a class="btn" href="#ccRates">Compare rates</a>`)
         + `<section style="padding:28px 0;border-bottom:1px solid var(--line)"><div class="wrap grid4" style="grid-template-columns:repeat(4,1fr)">
  <div><b style="font:700 18px Outfit">We write it</b><p class="muted sm" style="margin:2px 0 0">Free drafting for your ${esc(lc)} ad.</p></div>
  <div><b style="font:700 18px Outfit">We translate it</b><p class="muted sm" style="margin:2px 0 0">Into the paper's own language.</p></div>
@@ -329,11 +335,11 @@ for (const city of CITIES) {
   <li><svg class="i"><use href="#i-check"/></svg><span><b>GST at 5%</b> is added. The total is shown before you pay.</span></li></ul></div>
 </div></section>`
         + `<section><div class="wrap split">
- <div><h2>Before you book a ${esc(lc)} ad</h2><ul class="ticks" style="margin-top:16px">${g.map(t => `<li><svg class="i"><use href="#i-check"/></svg><span>${t}</span></li>`).join("")}</ul></div>
+ <div><h2>Before you book ${an(lc)} ${esc(lc)} ad</h2><ul class="ticks" style="margin-top:16px">${g.map(t => `<li><svg class="i"><use href="#i-check"/></svg><span>${t}</span></li>`).join("")}</ul></div>
  <div class="box"><h3>One booking for every paper</h3><p class="muted">Pick several ${esc(city)} newspapers in the booking form and they share one payment, one invoice and one set of dates. Not sure which to choose? Call us and we'll suggest the best mix for your budget.</p><button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Start booking</button></div>
 </div></section>`
         + faq(`${esc(cat)} ads in ${esc(city)}: questions`, [
-          [`How much does a ${esc(lc)} ad cost in ${esc(city)}?`, lo ? `A 10-word ad costs between ${inr(lo.q.sub)} and ${inr(hi.q.sub)} per insertion before GST, depending on the newspaper.` : "Rates for this category are confirmed by our desk. Request a quote and we reply within the working day."],
+          [`How much does ${an(lc)} ${esc(lc)} ad cost in ${esc(city)}?`, lo ? `A 10-word ad costs between ${inr(lo.q.sub)} and ${inr(hi.q.sub)} per insertion before GST, depending on the newspaper.` : "Rates for this category are confirmed by our desk. Request a quote and we reply within the working day."],
           ["When is the booking deadline?", "Usually 4 pm the day before for text ads. Sunday editions close one or two days earlier, so book ahead for weekend dates."],
           [cat === "Matrimonial" || cat === "Obituary" || cat === "Remembrance" ? "Can I add a photo?" : "Can I make my ad stand out?", cat === "Matrimonial" || cat === "Obituary" || cat === "Remembrance" ? "Yes, as a boxed classified display ad charged per sq. cm. Choose Classified display in the booking form and upload the photo." : "Yes. Add bold text, a tick mark, a background colour or a border, or book a boxed ad with your logo."],
           ["Can you translate my ad?", "Yes. Write it in English and our desk translates it into Gujarati for free, and shows you the proof first."],
@@ -379,7 +385,7 @@ const GU = [
 ];
 for (const g of GU) {
   const rel = `gu/${g.file}.html`, english = `newspaper/city/ahmedabad/${g.english}.html`, subs = g.sub;
-  const rows = P.filter(p => p.cities.includes("Ahmedabad")).map(p => ({ p, q: quote({ paper: p.name, city: "Ahmedabad", cat: g.cat, type: "ct", text: "w ".repeat(10), enh: [], dates: [1] }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
+  const rows = P.filter(p => bookable(p.name) && p.cities.includes("Ahmedabad")).map(p => ({ p, q: quote({ paper: p.name, city: "Ahmedabad", cat: g.cat, type: "ct", text: "w ".repeat(10), enh: [], dates: [1] }) })).sort((a, b) => (a.q ? a.q.sub : 1e12) - (b.q ? b.q.sub : 1e12));
   const sample = sampleAd(g.cat, subs, "gu");
   const book = `<button class="btn primary" data-cat="${esc(g.cat)}" data-city="Ahmedabad">જાહેરાત બુક કરો</button><a class="btn" href="#bhav">ભાવ જુઓ</a>`;
   page(rel, {

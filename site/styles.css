@@ -898,3 +898,6 @@ s{font-weight:400;opacity:.65}
 /* touch screens: the footer credit stays readable and every button is a full-size target (qa/responsive.py checks both) */
 .base small{font-size:13px}
 @media (pointer:coarse){button,summary,select,input:not([type=checkbox]):not([type=radio]):not([type=file]){min-height:44px}footer a:not(.logo),.links a,header a,.topbar a,.r a,#langSel,.segb,.crumbs a,main > .wrap > a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}}
+
+/* narrow phones: keep the sample ad inside its newspaper */
+@media (max-width:30rem){.clip{font-size:12px;line-height:1.35;padding:var(--space-xs)}.clip h4{font-size:16px}}
