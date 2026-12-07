@@ -330,15 +330,21 @@ const handle = async (req, res) => {
   if (!file.startsWith(SITE + path.sep)) { res.writeHead(403); return res.end(); }
   // dot files and temporary browser profiles (cdp-*) are never public
   if (path.relative(SITE, file).split(path.sep).some(p => p.startsWith(".") || p.startsWith("cdp-"))) { res.writeHead(404); return res.end("Not found"); }
+  const go = to => { res.writeHead(301, { location: to + url.search }); res.end(); };
+  if (url.pathname === "/index.html") return go("/");
   fs.readFile(file, (err, buf) => {
-    if (err) { res.writeHead(404); return res.end("Not found"); }
+    if (err) { // /about -> /about.html, /newspaper/city/surat/ -> its index.html. The target is built from the path inside /site, so it can't leave this site.
+      const found = [file.replace(/[\\/]+$/, "") + ".html", path.join(file, "index.html")].find(f => fs.existsSync(f));
+      if (found) return go("/" + path.relative(SITE, found).split(path.sep).join("/"));
+      res.writeHead(404, { "content-type": "text/html; charset=utf-8" }); return res.end(NOT_FOUND); }
     const isPricing = file === path.join(SITE, "pricing.js"), now = Date.now();
     if (isPricing) buf = Buffer.concat([buf, Buffer.from(`\napplyRates(${JSON.stringify(RATES.changes)});\napplyCampaigns(${JSON.stringify(CAMP.list.filter(c => c.on !== false && Date.parse(c.to) > now).map(({ name, pct, from, to, papers }) => ({ name, pct, from, to, papers })))});\napplyBlocked(${JSON.stringify(CAMP.blocked.map(({ paper, from, to, note }) => ({ paper, from, to, note })))});\n`)]);
-    res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream", ...(isPricing ? { "cache-control": "no-cache" } : {}) }); res.end(buf);
+    res.writeHead(200, { "content-type": TYPES_MIME[path.extname(file)] || "application/octet-stream", ...(isPricing ? { "cache-control": "no-cache" } : /\.(png|jpg|svg|ico|webp)$/.test(file) ? { "cache-control": "public, max-age=86400" } : file.endsWith(".html") ? { "cache-control": "public, max-age=0, s-maxage=300" } : {}) }); res.end(buf);
   });
 };
 // one bad request (malformed URL, odd payload) must not take the server down
-const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "referrer-policy": "strict-origin-when-cross-origin" };
+const NOT_FOUND = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found | Ads2AM</title><body style="font:17px/1.6 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem"><h1>Page not found</h1><p><a href="/">Home</a></p><p><a href="/newspaper-classified/rates-offer.html">Classified ad rates</a></p><p><a href="/contact.html">Contact us</a></p>';
+const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "referrer-policy": "strict-origin-when-cross-origin", "permissions-policy": "camera=(), microphone=(), geolocation=()" };
 const serve = (req, res) => { for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   return handle(req, res).catch(e => { console.error(req.method, req.url, e.message); if (!res.headersSent) res.writeHead(400); res.end(); }); };
 const server = http.createServer(serve);

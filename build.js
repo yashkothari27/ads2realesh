@@ -27,6 +27,7 @@ function relink(html, up) {
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
   return html
     .replace(/(?<!<use )href="#([A-Za-z][\w-]*)"/g, (m, id) => ids.has(id) ? m : `href="index.html#${id}"`)
+    .replace(/href="index\.html(?=["#?])/g, 'href="/') // the home page has one address
     .replace(/\b(href|src)="(?!#|https?:|mailto:|tel:|data:|\/|\$\{)([^"]+)"/g, (m, a, v) => `${a}="${up}${v}"`);
 }
 
@@ -37,6 +38,10 @@ function page(rel, { title, desc, body }) {
     .replace(/<!--home-seo-->[\s\S]*?<!--\/home-seo-->\n/, "")
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">\n<link rel="canonical" href="${SITE_URL}/${rel}">\n<meta property="og:title" content="${esc(title)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:image" content="${SITE_URL}/share.png">`);
+  const crumbs = (body.match(/<nav class="crumbs"[^>]*>([\s\S]*?)<\/nav>/) || [])[1];
+  if (crumbs) { const items = [...crumbs.matchAll(/<a href="([^"#]*)[^"]*">([^<]*)<\/a>|<span aria-current="page">([^<]*)<\/span>/g)].map((m, i) => ({ "@type": "ListItem", position: i + 1, name: (m[2] || m[3]).replace(/&amp;/g, "&"), item: `${SITE_URL}/${m[3] ? rel : m[1] === "index.html" || m[1] === "/" ? "" : m[1]}` }));
+    h = h.replace("</head>", () => `<meta name="twitter:card" content="summary_large_image">\n<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items }).replace(/</g, "\\u003c")}</script>\n</head>`); }
+  if (rel === "my/sign-in.html") h = h.replace("</head>", '<meta name="robots" content="noindex">\n</head>');
   const html = relink(h + mOpen[0] + "\n" + body + "\n</main>" + tail, up);
   const file = path.join(SITE, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -90,7 +95,7 @@ page("newspaper-classified/ad-booking.html", {
  </div>
  <div class="tbl box"><h3>At a glance</h3><table><tbody>
   <tr><th>Charged by</th><td>Word or line (text), sq. cm (boxed)</td></tr>
-  <tr><th>Typical cost</th><td>₹200 to ₹3,500 per insertion</td></tr>
+  <tr><th>Typical cost</th><td>Depends on the newspaper, city and length</td></tr>
   <tr><th>Next-day cutoff</th><td>About 4 pm, varies by paper</td></tr>
   <tr><th>Languages</th><td>Gujarati and English</td></tr>
   <tr><th>Payment</th><td>UPI, card, netbanking, with GST invoice</td></tr>
@@ -197,12 +202,13 @@ const GUIDE = {
   "Matrimonial": ["Sandesh publishes matrimonial ads only on Sunday, across all its Gujarat editions. Book by Thursday or Friday.", "Photos are allowed only in boxed (classified display) ads.", "Include age, profession, community preference if any, and a contact.", "Ads are published under the paper's matrimonial headings, such as Brides Wanted or Grooms Wanted.", "Mention your community or preference so the ad is placed under the right community heading."],
   "Name change": ["Most papers need a copy of your affidavit or gazette notification.", "Publish in one English and one regional paper if your purpose (passport, gazette) asks for it.", "Write old and new names exactly as in your affidavit.", "Keep the clipping: you will need it for official records."],
   "Property": ["State locality, size, price and whether it is for rent or sale.", "Sunday property pages get the most readers.", "Avoid exact flat numbers for safety. A phone number is enough.", "Boxed ads with a photo work well for larger properties."],
-  "Recruitment": ["Appointment pages run on Thursday and Saturday in Gujarat Samachar and Divya Bhaskar, and on Tuesday, Thursday and Saturday in Sandesh and Kutchmitra.", "Mention the role, experience needed, location and how to apply.", "Walk-in ads should give the date, time and full address.", "Recruitment is charged at a higher rate in most papers.", "Boxed ads with your logo are easier to spot on busy job pages."],
+  "Recruitment": ["Appointment pages run on Thursday and Saturday in Gujarat Samachar and Divya Bhaskar, and on Tuesday, Thursday and Saturday in Sandesh.", "Mention the role, experience needed, location and how to apply.", "Walk-in ads should give the date, time and full address.", "Recruitment is charged at a higher rate in most papers.", "Boxed ads with your logo are easier to spot on busy job pages."],
   "Obituary": ["Besnu and Shraddhanjali ads are sold in fixed sizes (for example 9 × 5 cm) with a charge for each extra sq. cm. Obituary and remembrance ads can include a photo as a boxed ad.", "Many papers accept same-day bookings for next-day obituaries. Call us if urgent.", "Include the name, date and details of the prayer meeting if any.", "We can write the text in the family's language."],
   "Public notice": ["Legal notices often need publication in both an English and a regional paper.", "Use the exact wording given by your lawyer.", "Notices are charged at a special rate.", "Keep the clipping and invoice as proof of publication."],
   "Lost documents": ["Mention the document type, number if known, and where it was lost.", "Banks and registries often ask for the notice in two papers.", "Attach the police complaint number if you have one.", "Keep the clipping for your application."],
   "Tenders": ["Tender notices are charged at a special rate.", "Check the publication date against the tender's opening date.", "Most departments require both an English and a regional paper.", "Send the exact approved text. We do not edit tender wording."],
 };
+Object.entries({"Remembrance":["Give the name, the date being remembered and the family members' names.","A photo needs a boxed ad.","Book ahead so the ad runs on the exact date."],"Court notice":["Send the wording exactly as the court or your advocate issued it.","Check the order for the language and newspaper it requires.","Note the hearing date and publish well before it.","Keep the full newspaper page as proof for the court."],"Title clear notice":["Use your advocate's draft, with survey, plot or flat details exactly as in the documents.","State how many days people have to raise objections and where to send them.","Keep the clipping with the property file."],"Finance and loans":["State what is offered or needed, the city and a contact number.","Avoid promises of guaranteed approval or returns."],"Medical":["Give the service, clinic address, timings and phone number.","Do not promise a cure. Check claims against the rules for medical advertising."],"Lost and found":["Describe the item, and when and where it was lost or found.","For found items, hold back one detail so the owner can prove it is theirs."],"Lost share certificate":["Give the company, folio number, certificate numbers and share numbers.","Use the wording your company or registrar asks for."],"Business":["Say what you offer or want, the location and the investment range if it applies.","Name one clear way to respond."],"Personal and greetings":["Give the names, the occasion and the date it should appear.","A photo needs a boxed ad."],"Vehicles":["Give make, model, year, kilometres run, price and a phone number.","Mention the number of owners and the registration city."],"Education":["State the course, eligibility, last date to apply and campus address.","Publish before the admission season closes."],"Travel":["Give the destination, travel dates, price per person and what is included."],"To let":["State locality, size, rent, deposit and whether it is furnished.","A phone number is enough. Leave out the exact flat number."],"Astrology":["Give the service, place, timings and phone number.","Avoid guaranteed results."],"Retail":["Lead with the offer, then the dates it is valid and the store address."],"Services":["Name the service, the areas you cover and a phone number."],"Marriage bureau":["Give the bureau's name, the communities served, address and phone number."],"Situation wanted":["State your role, years of experience, preferred location and contact."],"Announcement":["Say what is happening, with the date, time and place."],"Computers":["Name the product or service, its condition, price and warranty."],"Wedding services":["Name the service, the areas covered and the dates still open."],"Sale":["Describe the item, its condition, price and where it can be seen."],"Purchase":["Say what you want to buy, the quantity or size, your budget and location."]}).forEach(([cat, tips]) => { GUIDE[cat] = [...tips, ...["Book before the cutoff, usually 4 pm the day before.","Check names, numbers and dates on the proof before you approve it."]]; });
 /* ---- refund policy (business terms set by Ads2AM; have a lawyer review before launch) ---- */
 const POL = (h, items) => `<h2 style="font-size:22px;margin-top:32px">${h}</h2>` + (Array.isArray(items) ? `<ul class="ticks" style="display:grid;gap:8px">${items.map(i => `<li><svg class="i"><use href="#i-check"/></svg><span>${i}</span></li>`).join("")}</ul>` : `<p class="muted">${items}</p>`);
 page("refund-policy.html", {
@@ -274,7 +280,7 @@ page("about.html", {
   desc: "Ads2AM books newspaper ads across Gujarat. Run by A & M Associates, Ahmedabad.",
   body: hero([["Home", "index.html"], ["About us"]], "About us", "Newspaper ad booking for classified, display and legal notices across Gujarat.", "")
    + `<section><div class="wrap" style="max-width:820px">`
-   + POL("Who we are", "Ads2AM is the dedicated online newspaper classified booking portal operated by A &amp; M Associates. Designed to make print advertising fast, transparent, and accessible 24/7, we help individuals, families, and businesses publish verified classified and display ads across Gujarat’s most-read newspapers—including Gujarat Samachar, Sandesh, and Divya Bhaskar—as well as national dailies across India. Whether you need to publish a Name Change notice, Matrimonial listing, Property ad, or Obituary, our team ensures accurate formatting, timely newspaper submission, and complete billing support.")
+   + POL("Who we are", "Ads2AM is the dedicated online newspaper classified booking portal operated by A &amp; M Associates, an Ahmedabad advertising agency working since 2009. Designed to make print advertising fast, transparent, and accessible 24/7, we help individuals, families, and businesses publish verified classified and display ads across Gujarat’s most-read newspapers—including Gujarat Samachar, Sandesh, and Divya Bhaskar—as well as national dailies across India. Whether you need to publish a Name Change notice, Matrimonial listing, Property ad, or Obituary, our team ensures accurate formatting, timely newspaper submission, and complete billing support.")
    + POL("Registration", "A &amp; M Associates (ads2am.com), Ahmedabad. GSTIN 24AEOPV8911M1ZP.")
    + POL("What we do", ["Book text classified, classified display and display ads.", "Cover Gujarati and English newspapers across Gujarat.", "Help you write your ad and check the documents a notice needs."])
    + POL("Talk to us", `See our <a href="contact.html">contact details</a>.`)
@@ -311,7 +317,7 @@ for (const city of CITIES) {
     const lc = cat.toLowerCase();
     const g = GUIDE[cat] || GUIDE._;
     page(`newspaper/city/${cs}/${slug(cat)}.html`, {
-      title: `${cat} Ads in ${city} Newspapers: Rates and Booking | Ads2AM`,
+      title: `${cat} Ads in ${city}: Rates | Ads2AM`,
       desc: `Publish ${an(lc)} ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 10 words` : ""}, then book and pay online.`,
       body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], `${esc(cat)} ads in ${esc(city)} newspapers`,
         `Book ${an(lc)} ${esc(lc)} ad in any of ${rows.length} papers with ${an(city)} ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
@@ -406,5 +412,5 @@ for (const g of GU) {
   if (fs.existsSync(other)) fs.writeFileSync(other, fs.readFileSync(other, "utf8").replace(/(<link rel="canonical"[^>]*>)/, (m) => m + "\n" + links).replace(/(<h2>Other ads in Ahmedabad<\/h2>)/, `<p><a href="../../../gu/${g.file}.html" lang="gu">આ પાનું ગુજરાતીમાં</a></p>$1`));
 }
 
-fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["", ...written].map(r => `<url><loc>${SITE_URL}/${r}</loc></url>`).join("\n")}\n</urlset>\n`);
+fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["", ...written.filter(r => r !== "my/sign-in.html")].map(r => `<url><loc>${SITE_URL}/${r}</loc></url>`).join("\n")}\n</urlset>\n`);
 console.log(`built ${written.length} pages + sitemap.xml`);
