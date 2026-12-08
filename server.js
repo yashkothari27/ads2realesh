@@ -346,7 +346,7 @@ const handle = async (req, res) => {
 };
 // one bad request (malformed URL, odd payload) must not take the server down
 const NOT_FOUND = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found | Ads2AM</title><body style="font:17px/1.6 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem"><h1>Page not found</h1><p><a href="/">Home</a></p><p><a href="/newspaper-classified/rates-offer.html">Classified ad rates</a></p><p><a href="/contact.html">Contact us</a></p>';
-const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "referrer-policy": "strict-origin-when-cross-origin", "permissions-policy": "camera=(), microphone=(), geolocation=()" };
+const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "referrer-policy": "strict-origin-when-cross-origin", "permissions-policy": "camera=(), microphone=(), geolocation=()", "strict-transport-security": "max-age=63072000; includeSubDomains", "content-security-policy": "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests" }; // ponytail: CSP without script-src (inline scripts + Razorpay); tighten with nonces later
 const serve = (req, res) => { for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   return handle(req, res).catch(e => { console.error(req.method, req.url, e.message); if (!res.headersSent) res.writeHead(400); res.end(); }); };
 const server = http.createServer(serve);

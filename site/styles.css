@@ -933,3 +933,6 @@ footer .fcontact a{overflow-wrap:anywhere}
 @media (pointer:coarse){footer .fcontact a:not(.logo){justify-content:flex-start}}
 @media (max-width:48rem){footer .cols > div:first-child{gap:var(--space-sm)}}
 .res tbody tr:hover td{color:var(--color-pop-ink)}
+/* pre-launch offer strip above the header: ink and paper only, yellow stays in the logo */
+.offerbar{background:var(--color-paper-3);color:var(--color-ink);text-align:center;padding:10px 16px;font-size:15px;font-weight:600;line-height:1.4;border-bottom:2px solid var(--color-ink)}
+.offerbar .pb{font-weight:900}.offerbar b{display:inline-block;background:var(--color-ink);color:var(--color-paper);padding:1px 8px;letter-spacing:.04em;margin:0 2px}

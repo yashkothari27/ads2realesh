@@ -5,7 +5,13 @@ const { P, CATS, CITIES_ORDER, GUJARAT, quote, inr, rateLabel, fromLabel, minWor
 
 const SITE = path.join(__dirname, "site");
 const SITE_URL = "https://ads2am.com"; // ponytail: set to the real domain before launch
-const src = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+const slug0 = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const esc0 = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// footer links are plain HTML so crawlers see them; the home page gets them too
+const foot = { fCats: CATS.slice(0, 7).map(c => `<a href="newspaper/city/ahmedabad/${slug0(c)}.html">${esc0(c)}</a>`), fPapers: P.map(p => `<a href="newspaper/${slug0(p.name)}.html">${esc0(p.name)}</a>`), fCities: GUJARAT.filter(c => c !== "All Gujarat").map(c => `<a href="newspaper/city/${slug0(c)}/index.html">${esc0(c)}</a>`) };
+let src = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+for (const [id, links] of Object.entries(foot)) src = src.replace(new RegExp(`<div id="${id}">[\\s\\S]*?</div></div>`), `<div id="${id}">${links.join("")}</div></div>`);
+fs.writeFileSync(path.join(SITE, "index.html"), src);
 const mOpen = src.match(/<main\b[^>]*>/); if (!mOpen) throw new Error("index.html has no <main>");
 const head = src.slice(0, mOpen.index), main = src.slice(mOpen.index + mOpen[0].length, src.indexOf("</main>")), tail = src.slice(src.indexOf("</main>") + 7);
 const an = w => /^[aeiou]/i.test(w) ? "an" : "a";
@@ -32,7 +38,9 @@ function relink(html, up) {
 }
 
 const written = [];
-function page(rel, { title, desc, body }) {
+// ponytail: city x category pages share ~97% of their text; only these cities are indexed until each gets its own local copy
+const INDEX_CITIES = ["Ahmedabad", "Surat", "Vadodara", "Rajkot"];
+function page(rel, { title, desc, body, schema, noindex }) {
   const up = "../".repeat(rel.split("/").length - 1);
   let h = head
     .replace(/<!--home-seo-->[\s\S]*?<!--\/home-seo-->\n/, "")
@@ -41,13 +49,15 @@ function page(rel, { title, desc, body }) {
   const crumbs = (body.match(/<nav class="crumbs"[^>]*>([\s\S]*?)<\/nav>/) || [])[1];
   if (crumbs) { const items = [...crumbs.matchAll(/<a href="([^"#]*)[^"]*">([^<]*)<\/a>|<span aria-current="page">([^<]*)<\/span>/g)].map((m, i) => ({ "@type": "ListItem", position: i + 1, name: (m[2] || m[3]).replace(/&amp;/g, "&"), item: `${SITE_URL}/${m[3] ? rel : m[1] === "index.html" || m[1] === "/" ? "" : m[1]}` }));
     h = h.replace("</head>", () => `<meta name="twitter:card" content="summary_large_image">\n<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items }).replace(/</g, "\\u003c")}</script>\n</head>`); }
-  if (rel === "my/sign-in.html") h = h.replace("</head>", '<meta name="robots" content="noindex">\n</head>');
+  if (schema) h = h.replace("</head>", () => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...schema }).replace(/</g, "\\u003c")}</script>\n</head>`);
+  if (noindex || rel === "my/sign-in.html") h = h.replace("</head>", '<meta name="robots" content="noindex, follow">\n</head>');
   const html = relink(h + mOpen[0] + "\n" + body + "\n</main>" + tail, up);
   const file = path.join(SITE, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, html);
-  written.push(rel);
+  written.push(rel); if (noindex) hidden.add(rel);
 }
+const hidden = new Set(["my/sign-in.html"]);
 const hero = (crumbs, h1, lead, ctas) => `<section class="phero"><div class="wrap">
  <nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(([t, u]) => u ? `<a href="${u}">${esc(t)}</a> /` : `<span aria-current="page">${esc(t)}</span>`).join(" ")}</nav>
  <h1>${h1}</h1><p class="lead muted">${lead}</p><div class="ctas">${ctas}</div>
@@ -197,6 +207,7 @@ page("my/sign-in.html", {
 <section id="siOut" hidden style="background:var(--soft)"><div class="wrap"><div class="head"><div><h2>Your bookings</h2><p class="muted" id="siWho" style="margin:0"></p></div><a class="btn" href="index.html" data-book>Book another ad</a></div><div id="siList" class="fl"></div></div></section>`,
 });
 
+const GUIDE_LINK = { "Name change": "name-change-process", "Lost share certificate": "lost-share-certificate-notice", "Title clear notice": "property-public-notice-documents", "Public notice": "property-public-notice-documents" };
 const GUIDE = {
   _: ["Keep it short and clear: what, where, price and a contact number.", "Book before the cutoff, usually 4 pm the day before.", "Check names, numbers and dates on the proof before you approve it.", "Weekend editions are read more widely but close earlier."],
   "Matrimonial": ["Sandesh publishes matrimonial ads only on Sunday, across all its Gujarat editions. Book by Thursday or Friday.", "Photos are allowed only in boxed (classified display) ads.", "Include age, profession, community preference if any, and a contact.", "Ads are published under the paper's matrimonial headings, such as Brides Wanted or Grooms Wanted.", "Mention your community or preference so the ad is placed under the right community heading."],
@@ -299,16 +310,23 @@ page("contact.html", {
 });
 
 /* ---- city and city x category pages ---- */
+// ideas for what to book, per city: no claims about local offices or volumes, only what the page can honestly offer
+const LOCAL = {
+  Surat: "Hiring for a textile or diamond unit, publishing a property notice or announcing a name change? Book it online and it runs in tomorrow's Surat edition.",
+  Vadodara: "Industrial and pharma hiring, property and legal notices, name changes and to-let ads can all be booked online for the Vadodara (Baroda) edition, without an office visit.",
+  Rajkot: "Besna and shraddhanjali notices, engineering jobs, property caution notices and matrimonials can be booked here for the Rajkot edition, in one order with one payment.",
+};
 for (const city of CITIES) {
   const papers = P.filter(p => bookable(p.name) && p.cities.includes(city)), cs = slug(city);
   page(`newspaper/city/${cs}/index.html`, {
-    title: `Newspaper Ads in ${city}: Rates and Booking | Ads2AM`,
-    desc: `Book classified and display ads in ${papers.length} newspapers published in ${city}. Compare rates and book online.`,
-    body: hero([["Home", "index.html"], ["Cities", "index.html#cities"], [city]], `Newspaper ads in ${esc(city)}`,
+    title: `Newspaper Ad Agency in ${city} | Classified & Display Rates | Ads2AM`,
+    desc: `Book newspaper ads in ${city} across ${papers.map(p => p.name).join(", ")} at official card rates.${city === "Ahmedabad" ? " Visit our Shahibaug desk or book online." : " Book online and pay securely."}`,
+    body: hero([["Home", "index.html"], ["Cities", "index.html#cities"], [city]], `Book newspaper ads in ${esc(city)} at card rates`,
       `${papers.length} newspapers publish ${an(city)} ${esc(city)} edition. Pick what you want to announce to compare rates.`,
       `<button class="btn primary" data-city="${esc(city)}">Book an ad in ${esc(city)}</button>`)
+      + (LOCAL[city] ? `<section><div class="wrap"><p class="lead">${esc(LOCAL[city])}</p></div></section>` : "")
       + `<section><div class="wrap"><h2>Choose a category</h2><div class="cats">${CATS.map(c => `<a class="cat" href="newspaper/city/${cs}/${slug(c)}.html"><span class="cico"><svg class="i"><use href="#i-tag"/></svg></span>${esc(c)}</a>`).join("")}</div></div></section>`
-      + `<section style="background:var(--soft)"><div class="wrap"><h2>Newspapers in ${esc(city)}</h2><div class="plist">${papers.map(p => `<div class="pitem"><div><strong>${esc(p.name)}</strong><small>${p.lang} · <span data-rate-label="${esc(p.name)}|${esc(city)}">${rateLabel(p, city)}</span></small></div><button class="btn sm" data-paper="${esc(p.name)}" data-city="${esc(city)}">Book</button></div>`).join("")}</div></div></section>`
+      + `<section style="background:var(--soft)"><div class="wrap"><h2>Newspapers in ${esc(city)}</h2><div class="plist">${papers.map(p => `<div class="pitem"><div><strong><a href="newspaper/${slug(p.name)}.html">${esc(p.name)}</a></strong><small>${p.lang} · <span data-rate-label="${esc(p.name)}|${esc(city)}">${rateLabel(p, city)}</span></small></div><button class="btn sm" data-paper="${esc(p.name)}" data-city="${esc(city)}">Book</button></div>`).join("")}</div></div></section>`
       + sec("how"),
   });
   for (const cat of CATS) {
@@ -316,10 +334,21 @@ for (const city of CITIES) {
     const priced = rows.filter(r => r.q), lo = priced[0], hi = priced[priced.length - 1];
     const lc = cat.toLowerCase();
     const g = GUIDE[cat] || GUIDE._;
+    const from = lo ? ` from ${inr(lo.q.sub)} for 10 words` : "";
+    const SEO = { // hand-written titles for the high-intent legal categories; prices come from the rate table
+      "Name change": { title: `Name Change Newspaper Ad Booking in ${city} | Ads2AM`, h1: `Name change newspaper ad booking in ${esc(city)}`, desc: `Book a name change ad for the Gazette, passport or PAN in ${city} newspapers${from}. Free drafting and online payment.` },
+      "Recruitment": { title: `Recruitment & Job Vacancy Ad Booking in ${city} | Ads2AM`, h1: `Recruitment and job vacancy ad booking in ${esc(city)}`, desc: `Hire staff in ${city}: book situation vacant text ads or boxed display job ads${from}, at official card rates.` },
+      "Matrimonial": { title: `Matrimonial Newspaper Ad Booking in ${city} | Bride & Groom Wanted | Ads2AM`, h1: `Matrimonial newspaper ad booking in ${esc(city)}`, desc: `Book bride wanted and groom wanted ads in ${city} newspapers${from}, including Sunday matrimonial editions. Free Gujarati translation.` },
+      "Obituary": { title: `Obituary & Besna Newspaper Ad Booking in ${city} | Ads2AM`, h1: `Obituary, besna and shraddhanjali ad booking in ${esc(city)}`, desc: `Publish besna, sad demise and shraddhanjali ads with a photo in ${city} newspapers. Call +91 98792 07132 for urgent next-day bookings.` },
+      "Public notice": { title: `Public Notice & Legal Ad Booking in ${city} | Ads2AM`, h1: `Legal and public notice ad booking in ${esc(city)}`, desc: `Book public, property, lost document and legal notices in English and Gujarati newspapers in ${city}${from}. Free drafting of the format.` },
+    }[cat];
     page(`newspaper/city/${cs}/${slug(cat)}.html`, {
-      title: `${cat} Ads in ${city}: Rates | Ads2AM`,
-      desc: `Publish ${an(lc)} ${lc} ad in ${city}. Compare ${rows.length} newspapers${lo ? ` from ${inr(lo.q.sub)} for 10 words` : ""}, then book and pay online.`,
-      body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], `${esc(cat)} ads in ${esc(city)} newspapers`,
+      title: SEO ? SEO.title : `${cat} Ads in ${city}: Rates | Ads2AM`,
+      noindex: !INDEX_CITIES.includes(city),
+      // no prices here: the admin can change rates at runtime, and markup must not disagree with checkBooking
+      schema: { "@type": "Service", name: `${cat} ads in ${city} newspapers`, serviceType: `${cat} newspaper advertisement`, areaServed: { "@type": "City", name: city }, provider: { "@id": `${SITE_URL}/#business` }, url: `${SITE_URL}/newspaper/city/${cs}/${slug(cat)}.html` },
+      desc: SEO ? SEO.desc : `Publish ${an(lc)} ${lc} ad in ${city}. Compare ${rows.length} newspapers${from}, then book and pay online.`,
+      body: hero([["Home", "index.html"], [city, `newspaper/city/${cs}/index.html`], [cat]], SEO ? SEO.h1 : `${esc(cat)} ads in ${esc(city)} newspapers`,
         `Book ${an(lc)} ${esc(lc)} ad in any of ${rows.length} papers with ${an(city)} ${esc(city)} edition. We write it, translate it and add the published clipping to your booking.`,
         `<button class="btn primary" data-cat="${esc(cat)}" data-city="${esc(city)}">Book ${an(lc)} ${esc(lc)} ad</button><a class="btn" href="#ccRates">Compare rates</a>`)
         + `<section style="padding:28px 0;border-bottom:1px solid var(--line)"><div class="wrap grid4" style="grid-template-columns:repeat(4,1fr)">
@@ -330,8 +359,9 @@ for (const city of CITIES) {
         + `<section id="ccRates"><div class="wrap">
  <div class="head"><div><h2>${esc(cat)} ad rates in ${esc(city)}</h2><p class="muted" style="margin:0">Prices for a 10-word text ad per insertion, before GST.${["Astrology","Business","Retail","Services","Education","Computers"].includes(cat) ? " Commercial rates apply to this category where the paper has them." : ""}</p></div>
   <div class="seg" role="group" aria-label="Sort newspapers"><button class="segb" aria-pressed="true" data-sort="price">Lowest price</button><button class="segb" aria-pressed="false" data-sort="reach">English first</button></div></div>
+ <p>In ${esc(city)}, ${rows.length} newspapers take ${esc(lc)} ads: ${rows.map(({ p }) => `${esc(p.name)} at <span data-rate-label="${esc(p.name)}|${esc(city)}|${esc(cat)}">${rateLabel(p, city, "ct", cat)}</span>`).join(", ")}.${LOCAL[city] ? " " + esc(LOCAL[city]) : ""}</p>
  <div class="tbl"><table><thead><tr><th>Newspaper</th><th>Language</th><th>Rate</th><th>Min. words</th><th>10-word ad</th><th></th></tr></thead><tbody id="ccTable">${rows.map(({ p, q }) => `<tr data-price="${q ? Math.round(q.sub) : 1e12}" data-lang="${p.lang}"><td><b>${esc(p.name)}</b></td><td>${p.lang}</td><td class="num" data-rate-label="${esc(p.name)}|${esc(city)}|${esc(cat)}">${rateLabel(p, city, "ct", cat)}</td><td class="num">${minWords(p, city, cat) || "-"}</td><td class="num"><b data-quote="${esc(p.name)}|${esc(city)}|${esc(cat)}">${q ? inr(q.sub) : "On request"}</b></td><td><button class="btn sm primary" data-paper="${esc(p.name)}" data-city="${esc(city)}" data-cat="${esc(cat)}" data-type="ct">${q ? "Book" : "Get a quote"}</button></td></tr>`).join("")}</tbody></table></div>
- <p class="muted sm" style="margin-top:12px">Indicative rates. You see the exact price for your ad before you pay.</p>
+ <p class="muted sm" style="margin-top:12px">Indicative rates. You see the exact price for your ad before you pay.${GUIDE_LINK[cat] ? ` Need the wording? Read <a href="guides/${GUIDE_LINK[cat]}.html">our guide with a ready format</a>.` : ""}</p>
 </div></section>`
         + `<section style="background:var(--soft)"><div class="wrap split">
  <div><h2>How the price is worked out</h2><ul class="ticks" style="margin-top:16px">
@@ -356,10 +386,91 @@ for (const city of CITIES) {
   }
 }
 
+/* ---- one page per newspaper: its editions and its own rates, straight from pricing.js ---- */
+for (const p of P) {
+  const ps = slug(p.name), cities = p.cities.filter(c => c !== "All Gujarat"), home = cities[0];
+  const rows = CATS.map(cat => ({ cat, q: bookable(p.name) ? quote({ paper: p.name, city: home, cat, type: "ct", text: "w ".repeat(10), enh: [], dates: [1], w: 4, h: 5 }) : null }));
+  const lo = rows.filter(r => r.q).sort((a, b) => a.q.sub - b.q.sub)[0];
+  page(`newspaper/${ps}.html`, {
+    title: `${p.name} Classified & Display Ad Rates | Online Booking | Ads2AM`,
+    desc: `Book a classified ad in ${p.name} (${p.lang}). ${cities.length > 1 ? `${cities.length} Gujarat editions` : `${home} edition`}${lo ? `, from ${inr(lo.q.sub)} for 10 words` : ""}.`,
+    schema: { "@type": "Service", name: `${p.name} newspaper ad booking`, serviceType: "Newspaper advertisement", areaServed: cities.map(c => ({ "@type": "City", name: c })), provider: { "@id": `${SITE_URL}/#business` }, url: `${SITE_URL}/newspaper/${ps}.html` },
+    body: hero([["Home", "index.html"], ["Newspapers", "index.html#cities"], [p.name]], `${esc(p.name)} newspaper ad booking and card rates`,
+      `${esc(p.name)} is ${an(p.lang)} ${p.lang} newspaper with ${cities.length > 1 ? `editions in ${cities.map(esc).join(", ")}${p.cities.includes("All Gujarat") ? " and an all-Gujarat package" : ""}` : `its edition in ${esc(home)}`}. ${bookable(p.name) ? "See the rate for your category and book online." : "Our desk confirms the rate for each ad; send a quote request."}`,
+      `<button class="btn primary" data-paper="${esc(p.name)}" data-city="${esc(home)}">${bookable(p.name) ? "Book" : "Get a quote"} in ${esc(p.name)}</button>`)
+      + `<section><div class="wrap"><div class="head"><div><h2>${esc(p.name)} rates in ${esc(home)}</h2><p class="muted" style="margin:0">10-word text ad, one insertion, before GST.</p></div></div>
+ <div class="tbl"><table><thead><tr><th>Category</th><th>Rate</th><th>10-word ad</th></tr></thead><tbody>${rows.map(({ cat, q }) => `<tr><td><a href="newspaper/city/${slug(home)}/${slug(cat)}.html">${esc(cat)}</a></td><td class="num" data-rate-label="${esc(p.name)}|${esc(home)}|${esc(cat)}">${rateLabel(p, home, "ct", cat)}</td><td class="num"><b ${q ? `data-quote="${esc(p.name)}|${esc(home)}|${esc(cat)}"` : ""}>${q ? inr(q.sub) : "On request"}</b></td></tr>`).join("")}</tbody></table></div>
+ <p class="muted sm" style="margin-top:12px">Indicative rates. You see the exact price for your ad before you pay.</p></div></section>`
+      + `<section style="background:var(--soft)"><div class="wrap"><h2>${esc(p.name)} editions</h2><div class="links" style="columns:2 160px">${cities.map(c => `<a href="newspaper/city/${slug(c)}/index.html">${esc(p.name)} ${esc(c)}</a>`).join("")}</div></div></section>`,
+  });
+}
+
+/* ---- landing page for paid search: one screen, two buttons, today's rates. noindex so it never competes with the home page ---- */
+{
+  const wa = "https://wa.me/919879207132?text=" + encodeURIComponent("Hi Ads2AM, I want to book a newspaper ad.");
+  const top = ["Sandesh", "Gujarat Samachar", "Divya Bhaskar", "Times of India"].map(n => P.find(p => p.name === n)).filter(Boolean);
+  const cats = [["Name change", "Name change"], ["Property notice", "Title clear notice"], ["Recruitment", "Recruitment"], ["Besna / obituary", "Obituary"], ["Matrimonial", "Matrimonial"]];
+  page("book-now.html", {
+    noindex: true,
+    title: "Book a Newspaper Ad for Tomorrow | Ads2AM", desc: "Book by 4 pm for tomorrow's paper. Official card rates for Gujarat Samachar, Divya Bhaskar, Sandesh and Times of India. Free drafting and translation.",
+    body: hero([], "Publish your newspaper ad tomorrow. Book by 4 pm", "Official card rates for Gujarat Samachar, Divya Bhaskar, Sandesh and Times of India. Free drafting and translation.",
+      `<a class="btn primary" href="${wa}">WhatsApp your ad text</a><a class="btn" href="tel:+919879207132">Call the desk: +91 98792 07132</a>`)
+      + `<section style="padding:20px 0;border-bottom:1px solid var(--line)"><div class="wrap"><p class="muted" style="margin:0"><b>Trusted since 2009</b> (A &amp; M Associates) · Instant GST invoice · Shahibaug, Ahmedabad</p></div></section>`
+      + `<section><div class="wrap"><h2>Rates in Ahmedabad</h2><p class="muted">Text classified, before GST. You see the exact price for your ad before you pay.</p>
+ <div class="tbl"><table><thead><tr><th>Newspaper</th><th>Rate</th></tr></thead><tbody>${top.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="num" data-rate-label="${esc(p.name)}|Ahmedabad">${rateLabel(p, "Ahmedabad")}</td></tr>`).join("")}</tbody></table></div></div></section>`
+      + `<section style="background:var(--soft)"><div class="wrap"><h2>What do you want to publish?</h2><div class="ctas">${cats.map(([t, c]) => `<button class="btn" data-cat="${esc(c)}" data-city="Ahmedabad">${esc(t)}</button>`).join("")}</div></div></section>`
+      + `<section><div class="wrap"><h2>Our office</h2><p>${ADDRESS}</p><p class="muted">Open Monday to Saturday, 10 am to 7 pm. <a href="https://maps.app.goo.gl/EYXkF9XZoM2uxQuN9">Get directions</a></p></div></section>`,
+  });
+}
+
+// a copy-ready ad format with a "book this format" button; [ ] parts are the reader's own details
+const fmt = (title, text, cat) => `<h2>${title}</h2><p class="box" style="white-space:pre-wrap">${esc(text)}</p><p class="muted sm">Replace every [ ] with your details. Our desk checks the wording before it goes to print.</p><p><button class="btn primary" data-cat="${esc(cat)}" data-city="Ahmedabad">Book this format now</button></p>`;
+const guide = (file, { title, desc, h1, lead, cat, html }) => page(`guides/${file}.html`, { title: `${title} | Ads2AM`, desc,
+  schema: { "@type": "Article", headline: h1, author: { "@id": `${SITE_URL}/#business` }, publisher: { "@id": `${SITE_URL}/#business` }, url: `${SITE_URL}/guides/${file}.html` },
+  body: hero([["Home", "index.html"], [h1]], esc(h1), esc(lead), `<button class="btn primary" data-cat="${esc(cat)}" data-city="Ahmedabad">Book the newspaper ad</button>`)
+    + `<section><div class="wrap" style="max-width:860px">${html}<p class="muted sm" style="margin-top:24px">This is general information, not legal advice. Requirements differ by company, office and purpose.</p></div></section>` });
+
+guide("lost-share-certificate-notice", { cat: "Lost share certificate",
+  title: "Lost Share Certificate Notice: Format and How to Publish", h1: "How to publish a lost share certificate notice",
+  desc: "Steps to get duplicate share certificates in India and a copy-ready newspaper notice format for lost or misplaced share certificates.",
+  lead: "Before a company issues duplicate share certificates it usually asks for a newspaper notice. Here are the steps and a format you can copy.",
+  html: `<h2>The steps</h2><ol><li>Tell the company or its registrar and transfer agent (RTA) in writing that the certificates are lost, with your folio number.</li><li>Ask them for their list of documents. It usually includes an affidavit, an indemnity bond and ID proof, and sometimes a police complaint.</li><li>Publish the notice in the newspapers they name, often one English and one regional paper.</li><li>Send them the full newspaper pages. Once the claim period passes without objections, they issue duplicates.</li></ol>
+${fmt("Notice format", "NOTICE\\n[COMPANY NAME] LIMITED\\nRegd. Office: [ADDRESS]\\nNotice is hereby given that the following share certificate(s) have been reported lost/misplaced and the holder(s) have applied to the Company for issue of duplicate certificate(s):\\nFolio No.: [FOLIO]  Certificate No(s).: [NUMBERS]  Distinctive Nos.: [FROM] to [TO]  No. of shares: [COUNT]\\nName of holder(s): [NAME(S)]\\nAny person having a claim in respect of the said shares should lodge it with the Company or its Registrar, [RTA NAME AND ADDRESS], within [15] days of this notice, failing which the Company will proceed to issue duplicate certificate(s).\\nPlace: [CITY]  Date: [DATE]  [HOLDER NAME]", "Lost share certificate")}
+<p>Use the number of days and the wording your company or RTA gives you if they differ. <a href="newspaper/city/ahmedabad/lost-share-certificate.html">See lost share certificate ad rates</a>.</p>` });
+
+guide("property-public-notice-documents", { cat: "Title clear notice",
+  title: "Property Public Notice in Ahmedabad: Documents and Format", h1: "Documents for a property public notice in Ahmedabad",
+  desc: "What you need before publishing a title clear or property public notice in Ahmedabad, plus a copy-ready notice format.",
+  lead: "Before buying property or taking a loan against it, buyers and banks often publish a public notice inviting objections. Here is what to keep ready and a format to start from.",
+  html: `<h2>Documents to keep ready</h2><ul><li>The title documents: the current sale deed and the earlier deeds in the chain.</li><li>The land record: 7/12 extract or property card, with survey, block, TP scheme and final plot numbers as they appear in it.</li><li>Names of every current owner exactly as in the documents.</li><li>For a flat or shop: the society or building name, flat number, floor and area.</li><li>The name and address of the advocate who will receive objections.</li></ul>
+${fmt("Notice format", "PUBLIC NOTICE\\nNotice is hereby given that my client [BUYER NAME] intends to purchase the property described below from [OWNER NAME(S)], who have represented that the property is free from all encumbrances.\\nAny person having any right, title, interest or claim in the said property by way of sale, mortgage, gift, lease, lien, inheritance or otherwise should inform the undersigned in writing, with documentary proof, within [7] days of this notice, failing which it will be presumed that there is no such claim.\\nSCHEDULE OF PROPERTY: [Survey/Block No., TP Scheme No., Final Plot No., area, village, taluka, district / flat details]\\n[ADVOCATE NAME], Advocate\\n[OFFICE ADDRESS]  [PHONE]\\nDate: [DATE]", "Title clear notice")}
+<p>Ask your advocate to finalise the wording; the bank or buyer may name the papers and the number of days. <a href="newspaper/city/ahmedabad/title-clear-notice.html">See title clear notice rates in Ahmedabad</a>.</p>` });
+
+/* ---- name change: the whole process, not just the ad ---- */
+page("guides/name-change-process.html", {
+  title: "How to Change Your Name in Gujarat: Affidavit, Newspaper Ad, Gazette | Ads2AM",
+  desc: "The three steps to a legal name change in Gujarat: an affidavit, a newspaper ad and a Gazette notification. What each needs and what to keep.",
+  schema: { "@type": "Article", headline: "How to change your name in Gujarat", author: { "@id": `${SITE_URL}/#business` }, publisher: { "@id": `${SITE_URL}/#business` }, url: `${SITE_URL}/guides/name-change-process.html` },
+  body: hero([["Home", "index.html"], ["Name change process"]], "How to change your name in Gujarat",
+    "A legal name change has three steps: swear an affidavit, publish it in newspapers, then get it notified in the Gazette. Here is what each step needs.",
+    `<button class="btn primary" data-cat="Name change" data-city="Ahmedabad">Book the newspaper ad</button>`)
+    + `<section><div class="wrap" style="max-width:860px">
+ <h2>1. Swear an affidavit</h2><p>Write an affidavit on non-judicial stamp paper giving your old name, your new name, your address and the reason for the change, and sign it before a notary or an executive magistrate. Keep the original: the newspaper and the Gazette office both ask for a copy.</p>
+ <h2>2. Publish it in newspapers</h2><p>Publish a short notice saying you have changed your name, with the old name, the new name and your address. Many offices, including passport offices, ask for one English and one local-language paper. Ask the office you are applying to which papers and editions it accepts before you book.</p>
+ <p><a href="newspaper/city/ahmedabad/name-change.html">Compare name change ad rates in Ahmedabad</a> · <a href="gu/name-change.html" lang="gu">નામ બદલવાની જાહેરાત</a></p>
+ ${fmt("Newspaper ad format", "CHANGE OF NAME\nI, [OLD NAME], S/o or W/o or D/o [FATHER'S OR HUSBAND'S NAME], residing at [FULL ADDRESS], have changed my name from [OLD NAME] to [NEW NAME] vide affidavit dated [DATE] sworn before [NOTARY / MAGISTRATE], [CITY].", "Name change")}
+ ${fmt("ગુજરાતી નમૂનો", "નામ બદલેલ છે\nઆથી જાહેર જનતાને જણાવવાનું કે મેં મારું જૂનું નામ [જૂનું નામ] બદલીને નવું નામ [નવું નામ] રાખેલ છે. સરનામું: [પૂરું સરનામું].", "Name change")}
+ <p><b>Documents for the booking:</b> a copy of the notarised affidavit and a government ID such as Aadhaar or PAN.</p>
+ <h2>3. Get it notified in the Gazette</h2><p>Apply for publication in the Gazette with the affidavit, both newspaper clippings, ID proof and photos. Residents of Gujarat usually apply to the Gujarat state Gazette; central government employees apply to the Gazette of India through the online e-Gazette portal. Forms and fees change, so check the current requirements with the issuing office before you apply.</p>
+ <h2>What to keep</h2><ul class="ticks"><li><svg class="i"><use href="#i-check"/></svg><span>The original affidavit.</span></li><li><svg class="i"><use href="#i-check"/></svg><span>The full newspaper pages with your notice, not just the cutting, and the invoice.</span></li><li><svg class="i"><use href="#i-check"/></svg><span>The Gazette copy once it is published.</span></li></ul>
+ <p class="muted sm">This is general information, not legal advice. Requirements differ by purpose and office.</p>
+</div></section>`,
+});
+
 /* ---- Gujarati pages for what people search, Ahmedabad first. Written by hand, one by one: no mass-produced copies. ---- */
 const GU = [
   { file: "name-change", cat: "Name change", sub: "", english: "name-change",
-    title: "અમદાવાદમાં નામ બદલવાની જાહેરાત: ભાવ અને રીત", h1: "નામ બદલવાની જાહેરાત (Name change ad), અમદાવાદ",
+    title: "નામ બદલવાની જાહેરાત બુક કરો: ગુજરાત સમાચાર, દિવ્ય ભાસ્કર, સંદેશ", h1: "ગુજરાતનાં અખબારોમાં નામ બદલવાની જાહેરાત (Name change ad)",
     lead: "ગુજરાતી કે અંગ્રેજી અખબારમાં નામ બદલવાની જાહેરાત ઑનલાઇન બુક કરો. છાપવાના ભાવ પહેલાંથી જુઓ.",
     need: ["એફિડેવિટ અથવા ગેઝેટ નોટિફિકેશન. તેના વિના અખબાર આ જાહેરાત છાપતું નથી.", "જૂનું નામ, નવું નામ અને પૂરું સરનામું.", "તમારો મોબાઇલ નંબર અને ઈમેલ."],
     faq: [["જાહેરાતમાં શું લખવું?", "\"મેં મારું નામ ... થી બદલીને ... રાખેલ છે\" અને સરનામું. \"all purposes\" કે એફિડેવિટની તારીખ લખવાની જરૂર નથી."], ["પાસપોર્ટ માટે કેટલાં અખબારમાં છપાવવું?", "સામાન્ય રીતે એક અંગ્રેજી અને એક સ્થાનિક ભાષાના અખબારમાં છપાવવાનું કહેવાય છે. તમારી પાસપોર્ટ ઑફિસ પાસે પહેલાં ખાતરી કરો."]] },
@@ -369,7 +480,7 @@ const GU = [
     need: ["ભાડે કે વેચાણ, અને પ્રોપર્ટીનો પ્રકાર: ફ્લેટ, બંગલો, દુકાન, ઑફિસ કે પ્લોટ.", "વિસ્તારનું નામ, જેમ કે બોપલ, સેટેલાઇટ કે નવરંગપુરા.", "સંપર્ક માટે મોબાઇલ નંબર."],
     faq: [["એક જાહેરાતમાં કેટલી પ્રોપર્ટી?", "એક જાહેરાતમાં એક પ્રોપર્ટી. કિંમત લખવાની પરવાનગી ક્લાસિફાઇડમાં નથી."], ["ક્યારે છપાય?", "સામાન્ય રીતે આગલા દિવસે સાંજે 4 વાગ્યા સુધીમાં બુક કરેલી જાહેરાત બીજા દિવસે છપાય છે. રવિવાર માટે વહેલું બુક કરો."]] },
   { file: "besnu", cat: "Obituary", sub: "Besnu (prayer meeting)", english: "obituary",
-    title: "બેસણાની જાહેરાત અમદાવાદ: ગુજરાત સમાચાર, સંદેશ, દિવ્ય ભાસ્કર", h1: "બેસણું અને શ્રદ્ધાંજલિની જાહેરાત",
+    title: "બેસણું, ઉત્તરક્રિયા અને શ્રદ્ધાંજલિ જાહેરાત બુકિંગ: ગુજરાત સમાચાર, સંદેશ, દિવ્ય ભાસ્કર", h1: "બેસણું અને શ્રદ્ધાંજલિ જાહેરાત બુકિંગ",
     lead: "બેસણાની વિગત ગુજરાતીમાં લખો અને અમદાવાદના અખબારમાં બુક કરો. ઉતાવળ હોય તો અમને ફોન કરો: +91 98792 07132.",
     need: ["સ્વર્ગસ્થનું પૂરું નામ.", "બેસણાની તારીખ, સમય અને સ્થળ.", "ફોટો સાથેની જાહેરાત માટે સ્પષ્ટ ફોટો."],
     faq: [["ફોટો સાથે છપાય?", "હા. ફોટો સાથે બોક્સ જાહેરાત (Classified display) પસંદ કરો. તેનો ભાવ માપ પ્રમાણે હોય છે."], ["ક્યાં સુધીમાં બુક કરવું?", "બીજા દિવસના અખબાર માટે સાંજે 4 વાગ્યા પહેલાં બુક કરો. મોડું થયું હોય તો ફોન કરો, અમે તપાસીને કહીશું."]] },
@@ -384,7 +495,7 @@ const GU = [
     need: ["કઈ જગ્યા માટે માણસ જોઈએ છે.", "લાયકાત અને અનુભવ, ટૂંકમાં.", "કામનું સ્થળ અને સંપર્ક નંબર."],
     faq: [["કયા દિવસે વધુ વંચાય?", "ઘણાં અખબારોનાં નોકરીનાં પાનાં ચોક્કસ દિવસે આવે છે. તારીખ નક્કી કરતાં પહેલાં અમારા ડેસ્કને પૂછો."], ["બોક્સમાં છપાવી શકાય?", "હા. લોગો કે મોટા અક્ષર માટે બોક્સ જાહેરાત પસંદ કરો."]] },
   { file: "matrimonial", cat: "Matrimonial", sub: "", english: "matrimonial",
-    title: "લગ્ન વિષયક જાહેરાત અમદાવાદ: ભાવ અને નમૂનો", h1: "લગ્ન વિષયક જાહેરાત (Matrimonial)",
+    title: "લગ્ન વિષયક (Matrimonial) જાહેરાત બુકિંગ: ભાવ અને નમૂનો", h1: "ગુજરાતનાં અખબારોમાં લગ્ન વિષયક જાહેરાત બુકિંગ",
     lead: "દીકરા કે દીકરી માટે લગ્ન વિષયક જાહેરાત ગુજરાતીમાં લખો અને ઑનલાઇન બુક કરો.",
     need: ["ઉંમર, જ્ઞાતિ, અભ્યાસ અને વ્યવસાય.", "તમને કેવું પાત્ર જોઈએ છે, ટૂંકમાં.", "સંપર્ક નંબર અથવા ઈમેલ."],
     faq: [["સંદેશમાં ક્યારે છપાય?", "સંદેશની લગ્ન વિષયક જાહેરાત રવિવારે ગુજરાતની બધી આવૃત્તિમાં છપાય છે. બે દિવસ વહેલું બુક કરો."], ["મારે અંગ્રેજીમાં લખવું હોય તો?", "લખી શકો. ગુજરાતી અખબાર માટે અમારું ડેસ્ક અનુવાદ કરી આપશે."]] },
@@ -406,11 +517,19 @@ for (const g of GU) {
       + `<section><div class="wrap gu-page" style="max-width:820px"><h2>વારંવાર પુછાતા સવાલ</h2>${g.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}<p style="margin-top:24px"><a href="${english}" lang="en">This page in English</a></p></div></section>`,
   });
   // say which pages are the same thing in two languages
-  const links = `<link rel="alternate" hreflang="gu" href="${SITE_URL}/${rel}">\n<link rel="alternate" hreflang="en" href="${SITE_URL}/${english}">`;
+  const links = `<link rel="alternate" hreflang="gu" href="${SITE_URL}/${rel}">\n<link rel="alternate" hreflang="en" href="${SITE_URL}/${english}">\n<link rel="alternate" hreflang="x-default" href="${SITE_URL}/${english}">`;
   const out = path.join(SITE, rel), other = path.join(SITE, english);
   fs.writeFileSync(out, fs.readFileSync(out, "utf8").replace(/<html lang="en">/, '<html lang="gu" data-page-lang="gu">').replace(/(<link rel="canonical"[^>]*>)/, (m) => m + "\n" + links));
   if (fs.existsSync(other)) fs.writeFileSync(other, fs.readFileSync(other, "utf8").replace(/(<link rel="canonical"[^>]*>)/, (m) => m + "\n" + links).replace(/(<h2>Other ads in Ahmedabad<\/h2>)/, `<p><a href="../../../gu/${g.file}.html" lang="gu">આ પાનું ગુજરાતીમાં</a></p>$1`));
 }
 
-fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["", ...written.filter(r => r !== "my/sign-in.html")].map(r => `<url><loc>${SITE_URL}/${r}</loc></url>`).join("\n")}\n</urlset>\n`);
-console.log(`built ${written.length} pages + sitemap.xml`);
+// lastmod is the page's last commit date, or today when it differs from HEAD, so it only moves when the page really changes
+const { execFileSync } = require("node:child_process");
+const today = new Date().toISOString().slice(0, 10);
+const lastmod = r => { const f = path.join("site", r || "index.html");
+  try { execFileSync("git", ["diff", "--quiet", "HEAD", "--", f], { cwd: __dirname }); return execFileSync("git", ["log", "-1", "--format=%cs", "--", f], { cwd: __dirname }).toString().trim() || today; } catch { return today; } };
+const listed = ["", ...written.filter(r => !hidden.has(r))];
+fs.writeFileSync(path.join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed.map(r => `<url><loc>${SITE_URL}/${r}</loc><lastmod>${lastmod(r)}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+const titleOf = r => (fs.readFileSync(path.join(SITE, r || "index.html"), "utf8").match(/<title>([^<]*)/) || [])[1];
+fs.writeFileSync(path.join(SITE, "llms.txt"), `# Ads2AM\n\n> Book classified and display ads in Gujarat newspapers (Gujarat Samachar, Sandesh, Divya Bhaskar, Times of India and others) at the papers' card rates, with free drafting, translation and online payment. Run by A & M Associates, Ahmedabad. Phone +91 98792 07132.\n\n## Pages\n\n${listed.map(r => `- [${titleOf(r).replace(/\s*\|\s*Ads2AM\s*$/, "").replace(/&amp;/g, "&")}](${SITE_URL}/${r})`).join("\n")}\n`);
+console.log(`built ${written.length} pages + sitemap.xml + llms.txt`);

@@ -5,7 +5,6 @@ const $ = (s,r=document)=>r.querySelector(s)||NIL(), $$ = (s,r=document)=>[...r.
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CITIES = CITIES_ORDER.filter(c=>P.some(p=>p.cities.includes(c)));
 const CITY_PAGES = GUJARAT.filter(c=>c!=="All Gujarat");
-$("#fCities").innerHTML = CITY_PAGES.map(c=>`<a href="${new URL(".", document.currentScript.src).href}newspaper/city/${c.toLowerCase().replace(/[^a-z0-9]+/g,"-")}/index.html">${esc(c)}</a>`).join("");
 const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
 
 /* ---------- page render ---------- */
@@ -21,8 +20,6 @@ const CAT_SORTED = [...POPULAR, ...CATS.filter(c=>!POPULAR.includes(c))];
 $("#cats").innerHTML = CAT_SORTED.map((c,i)=>`<button class="cat" data-cat="${esc(c)}" ${i>=12?"data-extra hidden":""}><span class="cico" style="--h:${hueOf(c)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[c]||"i-tag"}"/></svg></span>${esc(c)}</button>`).join("");
 $("#catMore").textContent=`All ${CATS.length} categories`;
 $("#catMore").addEventListener("click",e=>{ const open=e.currentTarget.getAttribute("aria-expanded")!=="true"; $$("#cats [data-extra]").forEach(b=>b.hidden=!open); e.currentTarget.setAttribute("aria-expanded",open); e.currentTarget.textContent=open?"Show fewer":`All ${CATS.length} categories`; });
-$("#fCats").innerHTML = CATS.slice(0,7).map(c=>`<a href="#" data-cat="${esc(c)}">${esc(c)}</a>`).join("");
-$("#fPapers").innerHTML = P.slice(0,7).map(p=>`<a href="#" data-paper="${esc(p.name)}">${esc(p.name)}</a>`).join("");
 const ROOT = new URL(".", document.currentScript.src).href;
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 $("#clist").innerHTML = CITY_PAGES.map(c=>`<a href="${ROOT}newspaper/city/${slug(c)}/index.html">${esc(c)}</a>`).join("");
@@ -805,3 +802,11 @@ if (document.getElementById("dqForm")){
   catch { out.textContent = "Couldn't send. Please call or WhatsApp +91 98792 07132."; }
   btn.disabled=false; });
 }
+
+// Lead clicks for Google Tag Manager: call, WhatsApp and booking starts. GTM turns these into GA4 events.
+document.addEventListener("click", e => {
+  const el = e.target.closest("a,button"); if (!el) return;
+  const href = el.getAttribute("href") || "";
+  const ev = href.startsWith("tel:") ? "call_click" : /wa\.me|whatsapp\.com/.test(href) ? "whatsapp_click" : (el.dataset.cat || el.dataset.paper || el.dataset.book !== undefined) ? "start_booking" : "";
+  if (ev) (window.dataLayer = window.dataLayer || []).push({ event: ev, paper: el.dataset.paper || "", city: el.dataset.city || "", category: el.dataset.cat || "" });
+});
