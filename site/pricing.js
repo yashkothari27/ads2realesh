@@ -45,8 +45,8 @@ function TOI_EDITIONS(){
  // Times of India is booked in Ahmedabad only: Rs 280 per sq. cm for every category, Rs 335 for Recruitment
  Object.assign(ed["Ahmedabad"], { cd:280, cdPkg:[{w:3,h:5,price:4200}], da:[740,740], appt:335 });
  ed["Ahmedabad"].ov["Title clear notice"] = { cd: 360 };
- // Obituary and Remembrance: one fixed 8 x 5 cm size (280 per sq. cm x 40). The admin can change the price.
- for (const k of ["Obituary","Remembrance"]) ed["Ahmedabad"].ov[k] = { ...ed["Ahmedabad"].ov[k], pkg:{ w:8, h:5, price:11200, fixed:true } };
+ // Obituary and Remembrance: one fixed 8 x 5 cm size (185 per sq. cm x 40). The admin can change the price.
+ for (const k of ["Obituary","Remembrance"]) ed["Ahmedabad"].ov[k] = { ...ed["Ahmedabad"].ov[k], pkg:{ w:8, h:5, price:7400, fixed:true } };
  return ed;
 }
 const P = [
