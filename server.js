@@ -10,7 +10,7 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, applyCampaigns, applyBlocked, blockedOn, bookable, NO_BOOKING, cdSizeError } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, applyCampaigns, applyBlocked, blockedOn, bookable, NO_BOOKING, cdSizeError, BOX_ONLY } = require("./site/pricing.js");
 const CAMP = { list: [], blocked: [] }; // offers made in the admin panel
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
@@ -71,6 +71,7 @@ function checkBooking(b) {
   for (const d of b.dates) if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < min) err("A selected date is past the booking cutoff.");
   for (const it of b.items) for (const d of b.dates) { const x = blockedOn(it.paper, d); if (x) err(`${it.paper} does not publish on ${d}${x.note ? " (" + x.note + ")" : ""}. Choose another date.`); }
   const text = String(b.text || "").slice(0, 1200);
+  if (BOX_ONLY.includes(b.cat) && b.type === "ct") err(b.cat + " ads are booked as classified display, with a size.");
   if (b.type === "ct" && wordCount(text) < 3) err("Ad text is too short.");
   if (b.type === "ct" && tooLong(b.items, text)) err(tooLong(b.items, text));
   if (b.type === "ct") { const bad = adRules(b.cat, text, [b.sub, b.child]); if (bad.length) err(bad[0]); } // same wording rules as the form
@@ -363,6 +364,8 @@ if (process.argv[2] === "--check") {
   { const cd = (paper, w, h) => () => checkBooking({ ...b, type: "cd", cat: "Travel", sub: "Taxi and car rental", child: "", area: "", items: [{ paper, city: "Ahmedabad" }], w, h, text: "", file: "x" });
     assert.throws(cd("Gujarat Samachar", 3, 3), /fixed at 4/, "Gujarat Samachar width is fixed at 4"); assert.throws(cd("Gujarat Samachar", 4, 2), /3 to 52/, "Gujarat Samachar minimum height is 3");
     assert.throws(cd("Sandesh", 3, 4), /5 to 52/, "Sandesh minimum height is 5"); { applyRates({ "Sandesh|cdSize.minH": 6 }); assert.throws(cd("Sandesh", 3, 5), /6 to 52/, "the admin can change the minimum height"); applyRates({}); assert.doesNotThrow(cd("Sandesh", 3, 5), "back to the card minimum"); }
+    { const ob = (type, w, h) => () => checkBooking({ ...b, type, cat: "Obituary", sub: "Besnu (prayer meeting)", child: "", area: "", items: [{ paper: "Gujarat Samachar", city: "Ahmedabad" }], w, h, text: "x", file: "x" });
+      assert.throws(ob("ct", 8, 5), /classified display/, "obituary is not booked as plain text"); assert.throws(ob("cd", 7, 5), /fixed size of 8 × 5/, "obituary below the package size is refused"); assert.throws(ob("cd", 8, 4), /fixed size of 8 × 5/, "obituary below the package height is refused"); }
     assert.throws(cd("Divya Bhaskar", 4, 6), /fixed at 3/, "Divya Bhaskar width is fixed at 3"); assert.throws(cd("Times of India", 3, 4), /5 to 52/, "Times of India minimum height is 5"); }
   const exp = Date.now() + 60e3, tok = `${exp}.${otpSign("A@b.in", exp, "123456")}`;
   checkOtp("a@b.in", "123456", tok);

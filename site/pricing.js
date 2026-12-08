@@ -53,8 +53,8 @@ const P = [
    prem:{front:100,last:50,third:25},
    ed:{ "Ahmedabad":{w:40,c:120,min:10,cdPkg:[{w:4,h:3,price:8280}],da:[2760,4320],appt:3400,
           ov:{"Title clear notice":{line:{base:120,lines:1,extra:120,cpl:23}},"Court notice":{cc:480},
-              "Obituary":{pkg:{w:9,h:5,price:5100,extra:510,per:"cc",stepCc:2}},
-              "Remembrance":{pkg:{w:9,h:5,price:8100,fixed:true}}}},
+              "Obituary":{pkg:{w:8,h:5,price:5100,extra:510,per:"cc",stepCc:2}},
+              "Remembrance":{pkg:{w:8,h:5,price:8100,fixed:true}}}},
         "Vadodara":{w:18,min:10,da:[1173,1380]},
         "Surat":{w:21,min:10,da:[1173,1380]},
         "Rajkot":{w:18,min:10,da:[828,999]},
@@ -66,8 +66,8 @@ const P = [
    prem:{front:100,last:50,third:25}, mat:{w:30,min:10,note:"Runs in all Gujarat editions, Sunday only"},
    ed:{ "Ahmedabad":{w:25,c:85,min:10,cdPkg:[{w:3,h:4,price:3360}],da:[475,650],appt:325,
           ov:{"Title clear notice":{line:{base:110,lines:1,extra:110,cpl:23}},"Court notice":{cc:360},
-              "Obituary":{pkg:{w:9,h:5,price:2900,extra:60,per:"sqcm",stepSq:9}},
-              "Remembrance":{pkg:{w:9,h:5,price:4500,extra:100,per:"sqcm",stepSq:9}}}},
+              "Obituary":{pkg:{w:8,h:5,price:2900,extra:60,per:"sqcm",stepSq:9}},
+              "Remembrance":{pkg:{w:8,h:5,price:4500,extra:100,per:"sqcm",stepSq:9}}}},
         "Vadodara":{w:18,c:20,min:10,cd:150,da:[260,300],appt:150},
         "Surat":{w:20,c:25,min:10,cd:150,da:[260,300],appt:135},
         "Rajkot":{w:18,min:10,cd:95,da:[185,205],appt:90},
@@ -79,7 +79,7 @@ const P = [
    prem:{front:100,last:50,third:25}, mat:{w:35,min:10},
    ed:{ "Ahmedabad":{w:40,c:95,min:10,cdPkg:[{w:3,h:5,price:7000}],da:[4320,4320],appt:2050,
           ov:{"Title clear notice":{line:{base:120,lines:1,extra:120,cpl:23}},"Court notice":{cc:350},
-              "Obituary":{pkg:{w:9,h:5,price:5000,extra:55,per:"cc",stepCc:2}},
+              "Obituary":{pkg:{w:8,h:5,price:5000,extra:55,per:"cc",stepCc:2}},
               "Remembrance":{pkg:{w:8,h:5,price:7400,extra:1500,per:"cc",stepCc:2,maxCc:20}}}},
         "Vadodara":{w:18,min:10,cd:375},
         "Surat":{w:22,min:10,cd:330},
@@ -506,7 +506,7 @@ console.assert(adRules("Name change","I have changed my name from Hetal Patel to
 console.assert(Math.round(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"ct",text:"w ".repeat(12),dates:[1]}).total)===315, "Sandesh 12 words × ₹25 + GST");
 console.assert(Math.round(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Astrology",type:"ct",text:"w",dates:[1]}).sub)===850, "commercial rate, 10-word minimum");
 console.assert(quote({paper:"Times of India",city:"Ahmedabad",cat:"Property",type:"ct",text:"x".repeat(130),dates:[1]}).sub===1020, "TOI 130 chars = 6 lines = 850 + 170");
-console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Obituary",type:"cd",w:9,h:6,dates:[1]}).sub===2900+9*60, "Sandesh besnu 9x5 + one 9 sq. cm row");
+console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Obituary",type:"cd",w:8,h:5,dates:[1]}).sub===2900, "Sandesh obituary is one fixed 8x5 size at the package price");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Property",type:"cd",w:3,h:4,dates:[1]}).sub===7000, "DB boxed minimum 3x5 ₹7,000");
 console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"cd",w:3,h:5,dates:[1]}).sub===4200, "Sandesh boxed 3x5 at ₹280 per sq. cm = ₹4,200");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Astrology",type:"ct",text:"w",dates:[1]}).sub===950, "DB business rate ₹95");
@@ -532,11 +532,23 @@ function cdSize(items, cat){
  const ws = [...new Set(l.map(x => x.width).filter(x => x>0))]; if (ws.length>1) return {conflict:true};
  return {w:ws[0]||0, minH:Math.max(2,...l.map(x=>x.minH))};
 }
+const BOX_ONLY = ["Obituary","Remembrance"]; // sold only as classified display, never as plain text
+function pkgSize(items, cat){ // obituary and remembrance are one fixed size per paper: {w,h}, {conflict:true} when the papers differ, or null
+ const l = (items||[]).map(i => { const p = P.find(x => x.name===i.paper), e = p && edOf(p, i.city), k = e && e.ov && e.ov[cat] && e.ov[cat].pkg; return k && {w:k.w, h:k.h}; }).filter(Boolean);
+ if (!l.length) return null;
+ return l.every(x => x.w===l[0].w && x.h===l[0].h) ? l[0] : {conflict:true};
+}
+function pkgSizeError(type, items, cat, w, h){
+ const r = type==="cd" && pkgSize(items, cat); if (!r) return "";
+ if (r.conflict) return "These newspapers use different sizes for "+cat.toLowerCase()+" ads. Book them in separate orders.";
+ return +w===r.w && +h===r.h ? "" : cat+" ads are a fixed size of "+r.w+" × "+r.h+" cm.";
+}
 function cdSizeError(type, items, cat, w, h){
+ const pk = pkgSizeError(type, items, cat, w, h); if (pk) return pk;
  const r = type==="cd" && cdSize(items, cat); if (!r) return "";
  if (r.conflict) return "These newspapers use different column widths. Book them in separate orders.";
  if (r.w && +w!==r.w) return "Width is fixed at "+r.w+" cm for this newspaper.";
  return h>=r.minH && h<=52 ? "" : "Height must be "+r.minH+" to 52 cm.";
 }
 console.assert(cdSizeError("cd",[{paper:"Gujarat Samachar",city:"Ahmedabad"}],"Matrimonial",4,3)==="" && cdSizeError("cd",[{paper:"Gujarat Samachar",city:"Ahmedabad"}],"Matrimonial",4,2)!=="" && cdSizeError("cd",[{paper:"Sandesh",city:"Ahmedabad"}],"Matrimonial",3,4)!=="" && cdSizeError("cd",[{paper:"Divya Bhaskar",city:"Surat"}],"Property",4,5)!=="" && cdSizeError("cd",[{paper:"Sandesh",city:"Ahmedabad"}],"Matrimonial",3,5)==="", "classified display size rules");
-if (typeof module!=="undefined") module.exports = {cdSize,cdSizeError,NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,applyCampaigns,liveOffers,applyBlocked,blockedOn,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+if (typeof module!=="undefined") module.exports = {BOX_ONLY,pkgSize,cdSize,cdSizeError,NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,applyCampaigns,liveOffers,applyBlocked,blockedOn,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

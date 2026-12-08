@@ -259,7 +259,7 @@ function stepHTML(){
  case 1: { const open = P.find(x=>x.name===S._open);
   const list = P.filter(x=>bookable(x.name)&&(!S._lang||x.lang===S._lang)&&(!S._cityF||x.cities.includes(S._cityF))&&paperHit(x,S._paperQ));
   return `<h3>Choose newspapers and editions</h3>
-  <div class="seg" role="group" aria-label="Ad format">${Object.entries(TYPES).map(([k,t])=>`<button class="segb" aria-pressed="${S.type===k}" data-set="type" data-v="${k}"><svg class="i"><use href="#${t.ico}"/></svg>${t.n}</button>`).join("")}</div>
+  <div class="seg" role="group" aria-label="Ad format">${Object.entries(TYPES).map(([k,t])=>`<button class="segb" aria-pressed="${S.type===k}" data-set="type" data-v="${k}"><svg class="i"><use href="#${t.ico}"/></svg>${t.n}</button>`).join("")}</div>${BOX_ONLY.includes(S.cat)?`<p class="muted sm">${esc(S.cat)} ads are booked as classified display, in a set size.</p>`:""}
   <div class="r3" style="margin-top:4px">
    <div class="catpath" style="grid-column:1/-1"><span class="cico" style="--h:${hueOf(S.cat)}"><svg class="i" aria-hidden="true"><use href="#${CAT_ICON[S.cat]||"i-tag"}"/></svg></span><span><b>${esc(S.cat)}</b>${S.sub?` › ${esc(S.sub)}`:""}${S.child?` › ${esc(S.child)}`:""}</span><button class="btn sm ghost" data-go="0">Change</button></div>
    <details data-keep="_filtOpen" ${S._filtOpen||S._lang||S._cityF?"open":""} style="grid-column:1/-1"><summary>Filter by language or city</summary><div class="r3"><div>${F("wLang","Language",`<select id="wLang"><option value="">All languages</option>${LANGS.map(l=>`<option ${S._lang===l?"selected":""}>${l}</option>`).join("")}</select>`)}</div>
@@ -290,10 +290,11 @@ function stepHTML(){
   ${tr}
   <details data-keep="_enhOpen" ${S._enhOpen||S.enh.length?"open":""}><summary class="f">Add extras (optional)</summary><div class="checks">${ENH.filter(([k])=>S.items.some(i=>offers(i.paper,k))).map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div></details>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
+  const PK=S.type==="cd"?pkgSize(S.items,S.cat):null; if(PK&&!PK.conflict){S.w=PK.w;S.h=PK.h;}
   const LK=S.type==="cd"?cdSize(S.items,S.cat):null; if(LK&&!LK.conflict){if(LK.w)S.w=LK.w;S.h=Math.max(+S.h||0,LK.minH);}
   return `<h3>Size and artwork</h3>
   <div class="mockwrap"><p class="sm"><b>Rough preview</b> <span class="beta">Beta</span> <span class="muted">The newspaper's fonts and layout will differ.</span></p><div id="mock"></div></div>
-  <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}"${LK&&!LK.conflict&&LK.w?" readonly":""}>`,LK&&!LK.conflict&&LK.w?`Fixed at ${LK.w} cm for this newspaper`:"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="${LK&&!LK.conflict?LK.minH:2}" max="52" step="1" value="${S.h}">`,LK&&!LK.conflict?`Minimum ${LK.minH} cm`:"")}</div>
+  <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}"${(LK&&!LK.conflict&&LK.w)||(PK&&!PK.conflict)?" readonly":""}>`,PK&&!PK.conflict?`Fixed size ${PK.w} × ${PK.h} cm`:LK&&!LK.conflict&&LK.w?`Fixed at ${LK.w} cm for this newspaper`:"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="${LK&&!LK.conflict?LK.minH:2}" max="52" step="1" value="${S.h}"${PK&&!PK.conflict?" readonly":""}>`,LK&&!LK.conflict?`Minimum ${LK.minH} cm`:"")}</div>
   <div class="row2">${S.type==="da"?F("page","Page",`<select id="page">${Object.entries(PAGES).map(([k,v])=>`<option value="${k}" ${S.page===k?"selected":""}>${v}</option>`).join("")}</select>`,"Front +100%, last +50%, third +25% on most papers"):"<div></div>"}<div class="checks" style="align-self:center"><label><input type="checkbox" id="color" ${S.color?"checked":""}> Colour ad</label></div></div>
   ${F("file","Artwork (JPG, PNG or PDF, up to 10 MB)",`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="fn">${S.file?esc(S.file):"Click to upload your artwork"}</span><input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="sr"></label>`)}
   ${areaF}${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${vkHTML()}${tr}`; }
@@ -335,6 +336,7 @@ function sideHTML(){
   <div class="help"><a href="tel:+919879207132"><svg class="i"><use href="#i-phone"/></svg>Call us</a><a href="https://wa.me/919879207132"><svg class="i"><use href="#i-chat"/></svg>WhatsApp</a></div>`;
 }
 function render(){
+ if (BOX_ONLY.includes(S.cat) && S.type==="ct") { S.type="cd"; S.enh=[]; S._boxNote=true; }
  const fin = step>=5;
  $("#prog").innerHTML = STEPS.map((s,i)=>`<span class="${i<=step?"on":""}">${i+1}. ${s}</span>`).join("");
  $("#prog").style.display = fin?"none":"";
