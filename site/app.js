@@ -192,7 +192,7 @@ function validate(){
  if (step===2){
   { const a=areasFor(S.cat,S.items); if(a.length && !a.includes(S.area)) e.area="Choose the area of the property."; }
   if (S.type==="ct"){ { const n=wordCount(S.text), r=adRules(S.cat,S.text,[S.sub,S.child]); const long=tooLong(S.items,S.text); if(long) r.unshift(long); if(n<3) r.unshift(`Your ad has ${n} word${n===1?"":"s"}. Write at least 3 words.`); if(r.length) e.text=r.join(" "); } }
-  else { if(!(S.w>=2&&S.w<=33)) e.w="Width must be 2 to 33 cm."; if(!(S.h>=2&&S.h<=52)) e.h="Height must be 2 to 52 cm."; if(!S.file&&wordCount(S.text)<3) e.file="Upload your artwork, or describe the ad so our desk can design it."; }
+  else { if(!(S.w>=2&&S.w<=33)) e.w="Width must be 2 to 33 cm."; if(!(S.h>=2&&S.h<=52)) e.h="Height must be 2 to 52 cm."; { const m=cdSizeError(S.type,S.items,S.cat,S.w,S.h); if(m) e.h=m; } if(!S.file&&wordCount(S.text)<3) e.file="Upload your artwork, or describe the ad so our desk can design it."; }
  }
  if (step===2 && S._uploading) e.doc = e.file = "Please wait for the upload to finish.";
  if (step===2 && REQUIRED_DOCS[S.cat] && !S.docKey) e.doc = `Upload the ${REQUIRED_DOCS[S.cat].toLowerCase()}. The newspaper won't print this notice without it.`;
@@ -290,9 +290,10 @@ function stepHTML(){
   ${tr}
   <details data-keep="_enhOpen" ${S._enhOpen||S.enh.length?"open":""}><summary class="f">Add extras (optional)</summary><div class="checks">${ENH.filter(([k])=>S.items.some(i=>offers(i.paper,k))).map(([k,n,pc])=>`<label><input type="checkbox" data-enh="${k}" ${S.enh.includes(k)?"checked":""}> ${n} <span class="muted">${enhLabel(k,pc)}</span></label>`).join("")}</div></details>
   <label class="f">Preview</label><div class="preview ${S.text?"":"empty"}" id="pv" style="color:#1c1917;${S.enh.includes("bold")?"font-weight:700;":""}${S.enh.includes("bg")?"background:#fde8e6;":""}${S.enh.includes("border")?"border:2px solid #1c1917;":""}">${S.enh.includes("tick")?"&#10003; ":""}${esc(S.text)||"Start typing to see your ad as it will print."}</div>`;
+  const LK=S.type==="cd"?cdSize(S.items,S.cat):null; if(LK&&!LK.conflict){S.w=LK.w;S.h=Math.max(+S.h||0,LK.minH);}
   return `<h3>Size and artwork</h3>
   <div class="mockwrap"><p class="sm"><b>Rough preview</b> <span class="beta">Beta</span> <span class="muted">The newspaper's fonts and layout will differ.</span></p><div id="mock"></div></div>
-  <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}">`,"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="2" max="52" step="1" value="${S.h}">`)}</div>
+  <div class="row2">${F("w","Width (cm)",`<input id="w" type="number" min="2" max="33" step="1" value="${S.w}"${LK&&!LK.conflict?" readonly":""}>`,LK&&!LK.conflict?`Fixed at ${LK.w} cm for this newspaper`:"A standard column is about 4 cm")}${F("h","Height (cm)",`<input id="h" type="number" min="${LK&&!LK.conflict?LK.minH:2}" max="52" step="1" value="${S.h}">`,LK&&!LK.conflict?`Minimum ${LK.minH} cm`:"")}</div>
   <div class="row2">${S.type==="da"?F("page","Page",`<select id="page">${Object.entries(PAGES).map(([k,v])=>`<option value="${k}" ${S.page===k?"selected":""}>${v}</option>`).join("")}</select>`,"Front +100%, last +50%, third +25% on most papers"):"<div></div>"}<div class="checks" style="align-self:center"><label><input type="checkbox" id="color" ${S.color?"checked":""}> Colour ad</label></div></div>
   ${F("file","Artwork (JPG, PNG or PDF, up to 10 MB)",`<label class="drop" style="display:block;cursor:pointer"><svg class="i"><use href="#i-upload"/></svg><br><span id="fn">${S.file?esc(S.file):"Click to upload your artwork"}</span><input id="file" type="file" accept=".jpg,.jpeg,.png,.pdf" class="sr"></label>`)}
   ${areaF}${help}${docF}${kb}${F("text","Or describe the ad and our desk designs it",`<textarea id="text" maxlength="1200" placeholder="Headline, details, contact, and any logo or colours you want">${esc(S.text)}</textarea>`)}${vkHTML()}${tr}`; }

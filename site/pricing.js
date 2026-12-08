@@ -64,7 +64,7 @@ const P = [
  { name:"Sandesh", gu:"સંદેશ", lang:"Gujarati", unit:"sqcm", colW:3, from:"15 Oct 2023",
    enh:{bg:{pct:50}, web:{words:5}},
    prem:{front:100,last:50,third:25}, mat:{w:30,min:10,note:"Runs in all Gujarat editions, Sunday only"},
-   ed:{ "Ahmedabad":{w:25,c:85,min:10,cdPkg:[{w:3,h:4,price:4200}],da:[475,650],appt:325,
+   ed:{ "Ahmedabad":{w:25,c:85,min:10,cdPkg:[{w:3,h:4,price:3360}],da:[475,650],appt:325,
           ov:{"Title clear notice":{line:{base:110,lines:1,extra:110,cpl:23}},"Court notice":{cc:360},
               "Obituary":{pkg:{w:9,h:5,price:2900,extra:60,per:"sqcm",stepSq:9}},
               "Remembrance":{pkg:{w:9,h:5,price:4500,extra:100,per:"sqcm",stepSq:9}}}},
@@ -506,7 +506,7 @@ console.assert(Math.round(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Astrology
 console.assert(quote({paper:"Times of India",city:"Ahmedabad",cat:"Property",type:"ct",text:"x".repeat(130),dates:[1]}).sub===1020, "TOI 130 chars = 6 lines = 850 + 170");
 console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Obituary",type:"cd",w:9,h:6,dates:[1]}).sub===2900+9*60, "Sandesh besnu 9x5 + one 9 sq. cm row");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Property",type:"cd",w:3,h:4,dates:[1]}).sub===7000, "DB boxed minimum 3x5 ₹7,000");
-console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"cd",w:3,h:4,dates:[1]}).sub===4200, "Sandesh boxed minimum 3x4 ₹4,200");
+console.assert(quote({paper:"Sandesh",city:"Ahmedabad",cat:"Property",type:"cd",w:3,h:5,dates:[1]}).sub===4200, "Sandesh boxed 3x5 at ₹280 per sq. cm = ₹4,200");
 console.assert(quote({paper:"Divya Bhaskar",city:"Ahmedabad",cat:"Astrology",type:"ct",text:"w",dates:[1]}).sub===950, "DB business rate ₹95");
 console.assert(quote({paper:"Times of India",city:"Mumbai",cat:"Property",type:"ct",text:"x",dates:[1]}).sub===5500, "TOI Mumbai property 5 lines");
 console.assert(Math.round(quote({paper:"Gujarat Samachar",city:"Ahmedabad",cat:"Business",type:"da",w:3.9,h:10,dates:[1]}).sub)===27600, "GS 10 col-cm × ₹2760");
@@ -522,4 +522,19 @@ console.assert(P.every(p=>p.cities.every(c=>GUJARAT.includes(c))), "Gujarat edit
 console.assert(areasFor("Property",[{city:"Ahmedabad"}]).includes("Bopal") && areasFor("Property",[{city:"Vadodara"}]).includes("Alkapuri") && !areasFor("Property",[{city:"Surat"}]).length && !areasFor("Business",[{city:"Ahmedabad"}]).length, "property areas by edition");
 for (const [k,v] of Object.entries(AD_SAMPLES)) for (const s of v) { const [cat,sub] = k.split("|"), filled = s.replace("98XXXXXXXX","9825012345"), words = wordCount(s);
  console.assert(adRules(cat,filled,[sub]).length===0 && words<=50 && adRules(cat,s,[sub]).length===1, "sample ad passes the rules once the number is filled: "+s); }
-if (typeof module!=="undefined") module.exports = {NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,applyCampaigns,liveOffers,applyBlocked,blockedOn,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};
+/* classified display: width is fixed and height has a minimum, per newspaper (not for categories sold in fixed packages or per column) */
+const CD_SIZE = {"Gujarat Samachar":{w:4,minH:3},"Sandesh":{w:3,minH:5},"Divya Bhaskar":{w:3,minH:5},"Times of India":{w:3,minH:5}};
+function cdSize(items, cat){
+ const l = (items||[]).filter(i => { const p = P.find(x => x.name===i.paper), e = p && edOf(p, i.city), ov = e && e.ov && e.ov[cat];
+  return CD_SIZE[i.paper] && !(ov && (ov.pkg || ov.cd!=null || ov.cc!=null)) && !(cat==="Recruitment" && e && e.appt); }).map(i => CD_SIZE[i.paper]);
+ if (!l.length) return null;
+ return l.some(x => x.w!==l[0].w) ? {conflict:true} : {w:l[0].w, minH:Math.max(...l.map(x=>x.minH))};
+}
+function cdSizeError(type, items, cat, w, h){
+ const r = type==="cd" && cdSize(items, cat); if (!r) return "";
+ if (r.conflict) return "These newspapers use different column widths. Book them in separate orders.";
+ if (+w!==r.w) return "Width is fixed at "+r.w+" cm for this newspaper.";
+ return h>=r.minH && h<=52 ? "" : "Height must be "+r.minH+" to 52 cm.";
+}
+console.assert(cdSizeError("cd",[{paper:"Gujarat Samachar",city:"Ahmedabad"}],"Matrimonial",4,3)==="" && cdSizeError("cd",[{paper:"Gujarat Samachar",city:"Ahmedabad"}],"Matrimonial",4,2)!=="" && cdSizeError("cd",[{paper:"Sandesh",city:"Ahmedabad"}],"Matrimonial",3,4)!=="" && cdSizeError("cd",[{paper:"Divya Bhaskar",city:"Surat"}],"Property",4,5)!=="" && cdSizeError("cd",[{paper:"Sandesh",city:"Ahmedabad"}],"Matrimonial",3,5)==="", "classified display size rules");
+if (typeof module!=="undefined") module.exports = {cdSize,cdSizeError,NO_BOOKING,bookable,AREAS,areasFor,adSamples,tooLong,earliestDate,offers,rateFields,rateName,applyRates,applyCampaigns,liveOffers,applyBlocked,blockedOn,sampleAd,CHILDCATS,SUBCATS,REQUIRED_DOCS,adRules,AD_GUIDE,NAME_CHANGE_TEMPLATE,LANGS,GUJARAT,CITIES_ORDER,P,CATS,TYPES,PAGES,ENH,CUTOFF_DAYS,GST,inr,quote,quoteAll,wordCount,clsRule,minWords,boxRate,rateLabel,fromLabel};

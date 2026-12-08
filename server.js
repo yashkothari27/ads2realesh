@@ -10,7 +10,7 @@
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const notify = require("./notify.js"), { admin, csv, session, validSession } = require("./admin.js"), ops = require("./ops.js");
 const { store, files, SUPABASE, invoiceNo, markPaid } = require("./store.js");
-const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, applyCampaigns, applyBlocked, blockedOn, bookable, NO_BOOKING } = require("./site/pricing.js");
+const { P, offers, CATS, TYPES, PAGES, earliestDate, quoteAll, tooLong, wordCount, adRules, areasFor, REQUIRED_DOCS, SUBCATS, CHILDCATS, applyRates, applyCampaigns, applyBlocked, blockedOn, bookable, NO_BOOKING, cdSizeError } = require("./site/pricing.js");
 const CAMP = { list: [], blocked: [] }; // offers made in the admin panel
 const RATES = { changes: {} }; // rate changes made in the admin panel; the same ones price orders here and pages in the browser
 
@@ -77,6 +77,7 @@ function checkBooking(b) {
   if (REQUIRED_DOCS[b.cat] && !KEY_RE.test(b.docKey || "")) err(`${REQUIRED_DOCS[b.cat]} is required for this notice. Upload it again.`);
   const w = +b.w, h = +b.h;
   if (b.type !== "ct" && !(w >= 2 && w <= 33 && h >= 2 && h <= 52)) err("Invalid ad size.");
+  { const m = cdSizeError(b.type, b.items, b.cat, w, h); if (m) err(m); }
   if (String(b.name || "").trim().length < 2) err("Name is required.");
   if (!/^[6-9]\d{9}$/.test(b.phone)) err("Invalid mobile number.");
   if (b.whatsapp && !/^[6-9]\d{9}$/.test(b.whatsapp)) err("Invalid WhatsApp number.");
@@ -324,7 +325,7 @@ const handle = async (req, res) => {
     catch (e) { if (url.pathname === "/api/coupon" && e.status === 400) couponMiss.set(ip, [...miss, Date.now()]); return send(res, e.status || 500, { error: e.status ? e.message : "Server error." }); }
   }
   // one address for search engines; POSTs (payment webhook) are handled above and never redirected
-  if (req.headers.host === "www.ads2am.com") { res.writeHead(301, { location: "https://ads2am.com" + req.url }); return res.end(); }
+  if (req.headers.host === "www.ads2am.com" && !/^\/(favicon[\w.-]*|apple-touch-icon\.png)(\?|$)/.test(req.url)) { res.writeHead(301, { location: "https://ads2am.com" + req.url }); return res.end(); }
   // static files, confined to /site
   const file = path.normalize(path.join(SITE, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname)));
   if (!file.startsWith(SITE + path.sep)) { res.writeHead(403); return res.end(); }
@@ -359,6 +360,9 @@ if (process.argv[2] === "--check") {
   assert.ok(q1.status === "QUOTE" && q1.amount_paise === 0, "an enquiry is never charged");
   assert.throws(() => checkEnquiry({ name: "Test", phone: "1", paper: "Sandesh", city: "Ahmedabad" }), /mobile/);
   assert.equal(checkBooking({ ...b, whatsapp: "9000000002" }).whatsapp, "9000000002");
+  { const cd = (paper, w, h) => () => checkBooking({ ...b, type: "cd", cat: "Travel", sub: "Taxi and car rental", child: "", area: "", items: [{ paper, city: "Ahmedabad" }], w, h, text: "", file: "x" });
+    assert.throws(cd("Gujarat Samachar", 3, 3), /fixed at 4/, "Gujarat Samachar width is fixed at 4"); assert.throws(cd("Gujarat Samachar", 4, 2), /3 to 52/, "Gujarat Samachar minimum height is 3");
+    assert.throws(cd("Sandesh", 3, 4), /5 to 52/, "Sandesh minimum height is 5"); assert.throws(cd("Divya Bhaskar", 4, 6), /fixed at 3/, "Divya Bhaskar width is fixed at 3"); assert.throws(cd("Times of India", 3, 4), /5 to 52/, "Times of India minimum height is 5"); }
   const exp = Date.now() + 60e3, tok = `${exp}.${otpSign("A@b.in", exp, "123456")}`;
   checkOtp("a@b.in", "123456", tok);
   assert.throws(() => checkOtp("a@b.in", "000000", tok), /Wrong/);
