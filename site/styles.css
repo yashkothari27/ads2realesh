@@ -471,7 +471,7 @@ footer { padding-block: var(--space-2xl) 0; background: var(--color-band); color
 footer .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xl) var(--gap-columns); }
 footer .cols > div:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-lg); padding-bottom: var(--space-lg); border-bottom: 3px double var(--color-on-band); }
 footer .cols > div:first-child .logo { margin-right: auto; }
-footer .cols > div:first-child p { margin: 0 !important; flex-basis: 100%; order: 2; }
+footer .cols > div:first-child p { margin: 0 !important; flex-basis: 100%; }
 .fh { margin-bottom: var(--space-sm); font: 600 var(--text-md) var(--font-body); }
 footer a { display: block; padding-block: var(--space-2xs); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
@@ -901,3 +901,35 @@ s{font-weight:400;opacity:.65}
 
 /* narrow phones: keep the sample ad inside its newspaper */
 @media (max-width:30rem){.clip{font-size:12px;line-height:1.35;padding:var(--space-xs)}.clip h4{font-size:16px}}
+
+/* sample ads beside "Book by 4 pm" and "Free design" */
+.mock{padding:var(--space-lg);min-width:0}
+.mock .mh{display:flex;justify-content:space-between;gap:var(--space-sm);padding-bottom:var(--space-xs);margin-bottom:var(--space-md);border-bottom:3px double var(--color-ink);font:800 14px var(--font-body);letter-spacing:.04em}
+.mock .cols{columns:2 14rem;column-gap:var(--space-lg);column-rule:1px solid var(--color-rule);font-size:15px}
+.mock .cols p{break-inside:avoid;margin:0 0 var(--space-sm)}
+.mock .hl{padding:var(--space-xs);background:var(--color-pop);color:var(--color-pop-ink)}
+.mock .disp{display:grid;gap:var(--space-xs);padding:var(--space-lg);border:3px double var(--color-ink);text-align:center}
+.mock .disp p{margin:0}
+/* tick lists: the tick is the marker */
+ul.ticks{list-style:none;padding-left:0}
+.ticks li{display:flex;gap:var(--space-xs);align-items:flex-start}
+.ticks li svg{margin-top:2px}
+/* space under headings; city newspaper cards wide enough for the name and rate */
+.phero h1+p,.split>div>h2+p{margin-top:var(--space-md)}
+/* the rate result sits on paper, so its text is ink (it was white on white) */
+.res,.res .muted,.res th,.res td,.res .big{color:var(--color-ink)}
+.res th,.res td{border-color:var(--color-rule)}
+.plist{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+#rcOut+*,.plist{margin-top:var(--space-lg)}
+/* footer top: brand and address on the left, contact links in an aligned grid on the right */
+footer .cols > div:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-xl) var(--gap-columns);align-items:start}
+footer .fbrand{display:grid;gap:var(--space-sm);justify-items:start;min-width:0}
+footer .cols > div:first-child .fbrand p{order:0}
+footer .fbrand address{order:0;max-width:44ch;margin:0}
+footer .fcontact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2xs) var(--space-lg);min-width:0}
+footer .fcontact a{overflow-wrap:anywhere}
+@media (max-width:48rem){footer .cols > div:first-child{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:26rem){footer .fcontact{grid-template-columns:minmax(0,1fr)}}
+@media (pointer:coarse){footer .fcontact a:not(.logo){justify-content:flex-start}}
+@media (max-width:48rem){footer .cols > div:first-child{gap:var(--space-sm)}}
+.res tbody tr:hover td{color:var(--color-pop-ink)}
