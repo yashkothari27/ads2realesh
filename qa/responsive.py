@@ -18,7 +18,7 @@ MOBILE = [("iPhone SE", 375, 667), ("iPhone 14", 390, 844), ("iPhone Pro Max", 4
 VPS = [(n, w, h, "landscape") for n, w, h in DESKTOP]
 for n, w, h in TABLET + MOBILE: VPS += [(n, w, h, "portrait"), (n, h, w, "landscape")]
 if "--quick" in sys.argv: VPS = [v for v in VPS if (v[0], v[3]) in {("1366x768", "landscape"), ("iPad Air", "portrait"), ("iPhone SE", "portrait"), ("Galaxy S", "landscape")}]
-PAGES = ["/", "/about.html", "/contact.html", "/privacy-policy.html", "/newspaper-display-booking.html", "/newspaper/city/ahmedabad/announcement.html", "/gu/besnu.html", "/my/sign-in.html"]
+PAGES = ["/", "/about.html", "/contact.html", "/privacy-policy.html", "/newspaper-display-booking.html", "/newspaper/city/ahmedabad/business.html", "/gu/besnu.html", "/my/sign-in.html"]
 ADMIN_TABS = ["publishers", "rates", "offers", "blocked", "reports", "customers", "reminders", "history", "agencies", "staff", "gst"]
 
 CHECK = """(touch) => {

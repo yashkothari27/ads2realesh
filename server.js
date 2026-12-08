@@ -131,7 +131,7 @@ async function paid(id, paymentId, via, patch) {
     if (flag) await store.modify(id, b => { b.coupon_flag = flag; }).catch(e => console.error("coupon flag:", id, e.message));
   }
   await deliver(id).catch(e => console.error("invoice:", id, e.message));
-  if (late && booking.email) await notify.sendRejected(booking);
+  if (late && booking.email) await notify.sendRejected(booking).catch(e => console.error("reject mail:", e.message));
   return booking;
 }
 const newId = () => String(crypto.randomInt(10000, 100000));
@@ -405,14 +405,14 @@ if (process.argv[2] === "--check") {
   assert.notEqual(numbers("call 9825041736"), numbers("call 9825041737"));
   assert.deepEqual(notify.gstSplit(31500, "", "24ABCDE1234F1Z5"), { taxable: 30000, cgst: 750, sgst: 750, igst: 0 });
   assert.deepEqual(notify.gstSplit(31500, "27ABCDE1234F1Z5", "24ABCDE1234F1Z5"), { taxable: 30000, cgst: 0, sgst: 0, igst: 1500 });
-  assert.equal(invoiceNo({ a: { invoice_no: "26-27/W/007" } }, new Date("2027-03-31T10:00:00Z")), "26-27/W/008");
-  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-03-31T10:00:00Z")), "26-27/W/001", "the new series starts at 001");
-  assert.equal(invoiceNo({ a: { invoice_no: "26-27/W/007" } }, new Date("2027-04-01T10:00:00Z")), "27-28/W/001");
+  assert.equal(invoiceNo({ a: { invoice_no: "Ads2AM/26-27/007" } }, new Date("2027-03-31T10:00:00Z")), "Ads2AM/26-27/008");
+  assert.equal(invoiceNo({ a: { invoice_no: "A2R/26-27/0007" } }, new Date("2027-03-31T10:00:00Z")), "Ads2AM/26-27/001", "the new series starts at 001");
+  assert.equal(invoiceNo({ a: { invoice_no: "Ads2AM/26-27/007" } }, new Date("2027-04-01T10:00:00Z")), "Ads2AM/27-28/001");
   assert.ok(csv([{ ...b, id: "X", status: "PAID", created_at: "x", name: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`), "no spreadsheet formulas from customer text");
   { const later = { Y: { status: "PUBLISHED", paid_at: "x" } }; markPaid(later, "Y", "pay_9", "webhook"); assert.equal(later.Y.status, "PUBLISHED", "replay must not undo publishing"); }
   assert.ok(notify.invoiceHTML({ ...b, id: "Y", invoice_no: "2", paid_at: new Date().toISOString(), dates: [], parent: "A2R-1", parent_invoice: "1", reason: "more words" }).includes("Supplementary invoice"), "second bill names the first");
   { const bill = notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString() });
-    assert.ok(bill.includes("/letterhead-top.jpg") && bill.includes("/letterhead-foot.jpg") && bill.includes("A &amp; M Associates (") && !/Mahesh/i.test(bill), "bill on the letterhead, website in the brackets"); }
+    assert.ok(bill.includes("/logo-paper.png") && !bill.includes("letterhead") && bill.includes("A &amp; M Associates (") && !/Mahesh/i.test(bill), "bill carries the website logo, website in the brackets"); }
   assert.equal(notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString() }).includes("HSN/SAC 998363"), !!process.env.SELLER_GSTIN, "SAC code on tax invoices only");
   assert.ok(!notify.invoiceHTML({ ...b, id: "X", invoice_no: "1", paid_at: new Date().toISOString(), name: "<script>" }).includes("<script>"));
   { const { html, text } = notify.releaseOrder({ id: "A2R-1", name: "<b>x</b>", type: "ct", cat: "To let", sub: "", child: "", dates: ["2026-11-29"], items: [{ paper: "Gujarat Samachar", city: "Ahmedabad" }], enh: [], text: "ભાડે / વેચાણ આપવાની છે ઓફીસ ફૂલી ફર્નિચર યશ એકુઆ વિજય ચાર રસ્તા, નવરંગપુરા 6359990702" });

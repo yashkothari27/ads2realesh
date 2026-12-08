@@ -122,10 +122,10 @@ const P = [
                 ov:{"Public notice":{cd:220},"Court notice":{cd:220}}} } },
 ].map(p => JSON.parse(JSON.stringify({ ...p, cities: CITIES_ORDER.filter(c => p.ed[c]) }))).filter(p => p.cities.length); // the copy leaves no two entries sharing an object; no Gujarat edition, not sold
 
-const CATS = ["Name change","Matrimonial","Property","Recruitment","Obituary","Remembrance","Public notice","Court notice","Title clear notice","Finance and loans","Medical","Lost and found","Lost documents","Lost share certificate","Business","Personal and greetings","Vehicles","Education","Travel","To let","Tenders","Astrology","Retail","Services","Marriage bureau","Situation wanted","Announcement","Computers","Wedding services","Sale","Purchase"];
+const CATS = ["Name change","Matrimonial","Property","Recruitment","Obituary","Remembrance","Public notice","Court notice","Title clear notice","Finance and loans","Medical","Lost and found","Lost documents","Lost share certificate","Business","Personal and greetings","Vehicles","Education","Travel","To let","Tenders","Astrology","Situation wanted","Wedding services","Sale","Purchase"];
 // categories the papers bill at their "commercial" word rate where one exists
 // business categories: business, tours and travels, astrology, finance, loans, medical, education, hotel for sale
-const COMMERCIAL = new Set(["Business","Travel","Astrology","Finance and loans","Medical","Education"]);
+const COMMERCIAL = new Set(["Business","Sale","Purchase","Travel","Astrology","Finance and loans","Medical","Education"]);
 const TYPES = {ct:{n:"Classified text",d:"Per word or line, in the classifieds pages",ico:"i-text"},cd:{n:"Classified display",d:"Boxed, with logo or photo, per sq. cm",ico:"i-box"},da:{n:"Display ad",d:"Main news pages, per sq. cm",ico:"i-img"}};
 const PAGES = {inside:"Inside page",third:"Third page",last:"Last page",front:"Front page"};
 // extras: [id, label, default % on the ad] — papers with their own card override this in p.enh
@@ -323,8 +323,6 @@ const SUBCATS = {
  "Medical": ["Clinics and hospitals","Ayurveda and wellness"],
  "Astrology": ["Astrology","Vastu"],
  "Personal and greetings": ["Birthday","Anniversary","Congratulations","New born","Retirement"],
- "Services": ["Computer services","Medical services","Entertainment","Packers and movers","Home and repair","Other services"],
- "Announcement": ["Events","Inauguration","General announcement"],
  "Sale": ["Household items","Electronics and electricals","Furniture","Machinery","Building material","Animals and pets","Other items"],
  "Purchase": ["Household items","Electronics and electricals","Furniture","Machinery","Computers","Animals and pets","Other items"],
 };
@@ -534,7 +532,7 @@ function cdSize(items, cat){
  const ws = [...new Set(l.map(x => x.width).filter(x => x>0))]; if (ws.length>1) return {conflict:true};
  return {w:ws[0]||0, minH:Math.max(2,...l.map(x=>x.minH))};
 }
-const BOX_ONLY = ["Obituary","Remembrance"]; // sold only as classified display, never as plain text
+const BOX_ONLY = ["Obituary","Remembrance","Public notice","Court notice","Title clear notice","Tenders","Lost and found","Lost share certificate"]; // sold only as classified display, never as plain text
 function pkgSize(items, cat){ // obituary and remembrance are one fixed size per paper: {w,h}, {conflict:true} when the papers differ, or null
  const l = (items||[]).map(i => { const p = P.find(x => x.name===i.paper), e = p && edOf(p, i.city), k = e && e.ov && e.ov[cat] && e.ov[cat].pkg; return k && {w:k.w, h:k.h}; }).filter(Boolean);
  if (!l.length) return null;

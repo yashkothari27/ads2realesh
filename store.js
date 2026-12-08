@@ -11,8 +11,8 @@ function financialYear(at = new Date()) {
   return `${y % 100}-${(y + 1) % 100}`;
 }
 function invoiceNo(db, at = new Date()) {
-  const fy = financialYear(at), last = Math.max(0, ...Object.values(db).map(b => b.invoice_no?.startsWith(`${fy}/W/`) ? +b.invoice_no.split("/")[2] : 0));
-  return `${fy}/W/${String(last + 1).padStart(3, "0")}`;
+  const fy = financialYear(at), last = Math.max(0, ...Object.values(db).map(b => b.invoice_no?.startsWith(`Ads2AM/${fy}/`) ? +b.invoice_no.split("/")[2] : 0));
+  return `Ads2AM/${fy}/${String(last + 1).padStart(3, "0")}`;
 }
 function markPaid(db, id, paymentId, via) {
   const b = db[id]; if (!b) return false;

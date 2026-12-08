@@ -29,8 +29,10 @@ const token = (id, secret) => crypto.createHmac("sha256", secret).update("invoic
 
 // bills carry the firm and its website, never a person's name in the brackets (even if SELLER_NAME has one)
 const sellerName = () => `${(env.SELLER_NAME || "A & M Associates").split(" (")[0]} (${base().replace(/^https?:\/\//, "")})`;
-// the firm's printed letterhead, cut into its head and foot; absolute addresses so it also shows in email
-const letterhead = part => `<img src="${esc(base())}/letterhead-${part}.jpg" alt="${part === "top" ? "A &amp; M Associates" : "A &amp; M Associates address and contacts"}" style="display:block;width:100%;height:auto;margin:${part === "top" ? "0 0 20px" : "32px 0 0"}">`;
+// the website's logo on top and the firm's address below; absolute addresses so it also shows in email
+const letterhead = part => part === "top"
+  ? `<img src="${esc(base())}/logo-paper.png" alt="Ads2AM" width="170" style="display:block;width:170px;height:auto;margin:0 0 4px"><div style="margin:0 0 20px;color:#57534e;font-size:13px">A digital initiative of A &amp; M Associates</div>`
+  : `<p style="margin:32px 0 0;padding-top:12px;border-top:1px solid #e7e5e4;color:#57534e;font-size:13px;text-align:center">A &amp; M Associates, E/146, 1st floor, SUMEL-11, above Torrent Power Office, near Namaste Circle, Shahibaug, Ahmedabad 380 004<br>98792 07132 · vijay.advertising@yahoo.com · a.massociates82@gmail.com</p>`;
 
 function invoiceHTML(b) {
   const g = gstSplit(b.amount_paise, b.gstin), tax = !!env.SELLER_GSTIN;
