@@ -42,9 +42,9 @@ function TOI_EDITIONS(){
   ed[c] = { line: L(r).line, cd: r[0], ov };
  }
  // Gujarat specifics supplied by the business
- Object.assign(ed["Ahmedabad"], { cdPkg:[{w:3,h:5,price:7500}], da:[740,740], appt:735 });
+ // Times of India is booked in Ahmedabad only: Rs 280 per sq. cm for every category, Rs 335 for Recruitment
+ Object.assign(ed["Ahmedabad"], { cd:280, cdPkg:[{w:3,h:5,price:4200}], da:[740,740], appt:335 });
  ed["Ahmedabad"].ov["Title clear notice"] = { cd: 360 };
- Object.assign(ed, { "Vadodara":{cd:372}, "Surat":{cd:110}, "Rajkot":{cd:165}, "All Gujarat":{cd:300,da:[1134,1143],appt:735} });
  return ed;
 }
 const P = [
@@ -145,9 +145,11 @@ function rateFields(p){
  const walk = (o, path) => { for (const [k, v] of Object.entries(o)) {
   if (SIZES_AND_COUNTS.has(k) || (k === "w" && "price" in o)) continue; // sizes, not money
   if (typeof v === "number") out.push([[...path, k].join("."), v]); else if (v && typeof v === "object") walk(v, [...path, k]); } };
- for (const top of ["ed","enh","prem","mat","disc"]) if (p[top]) walk(p[top], [top]);
+ for (const top of ["ed","enh","prem","mat","disc","cdSize"]) if (p[top]) walk(p[top], [top]);
  return out;
 }
+// classified display size: width is fixed, height has a minimum (cm). Listed in the admin with the rates.
+for (const [n, width, minH] of [["Gujarat Samachar",4,3],["Sandesh",3,5],["Divya Bhaskar",3,5],["Times of India",3,5]]) P.find(p => p.name===n).cdSize = {width, minH};
 const CARD = P.map(p => rateFields(p)); // the printed card, to go back to
 function applyRates(changes = {}){
  P.forEach((p, i) => { const set = (path, v) => { const keys = path.split("."), last = keys.pop(); keys.reduce((o, k) => o[k], p)[last] = v; };
@@ -155,7 +157,7 @@ function applyRates(changes = {}){
 }
 const RATE_WORDS = { ed:"", ov:"", w:"per word", c:"per word, business categories", min:"minimum words", cd:"boxed ad rate", cdClr:"boxed ad rate, colour", appt:"recruitment display rate", cc:"per column-cm",
  base:"starting price", extra:"each extra", price:"package price", pct:"% extra", flat:"flat charge", da:"display", pg:"page", prem:"page premium %", enh:"extras", mat:"matrimonial", disc:"discount", line:"line rate", wp:"word package", pkg:"package", cdPkg:"minimum size",
- bg:"yellow background", web:"website / email", bold:"bold text", tick:"tick mark", front:"front page", last:"last page", third:"third page" };
+ bg:"yellow background", web:"website / email", bold:"bold text", tick:"tick mark", front:"front page", last:"last page", third:"third page", cdSize:"classified display size", width:"fixed width (cm, 0 = not fixed)", minH:"minimum height (cm)" };
 function rateName(path){
  const k = path.split(".");
  return k.map((x, i) => /^\d+$/.test(x) ? (k[i-1] === "da" || k[i-2] === "pg" ? ["black and white","colour"][+x] : "") : RATE_WORDS[x] ?? x).filter(Boolean).join(" · ");
@@ -523,17 +525,17 @@ console.assert(areasFor("Property",[{city:"Ahmedabad"}]).includes("Bopal") && ar
 for (const [k,v] of Object.entries(AD_SAMPLES)) for (const s of v) { const [cat,sub] = k.split("|"), filled = s.replace("98XXXXXXXX","9825012345"), words = wordCount(s);
  console.assert(adRules(cat,filled,[sub]).length===0 && words<=50 && adRules(cat,s,[sub]).length===1, "sample ad passes the rules once the number is filled: "+s); }
 /* classified display: width is fixed and height has a minimum, per newspaper (not for categories sold in fixed packages or per column) */
-const CD_SIZE = {"Gujarat Samachar":{w:4,minH:3},"Sandesh":{w:3,minH:5},"Divya Bhaskar":{w:3,minH:5},"Times of India":{w:3,minH:5}};
 function cdSize(items, cat){
  const l = (items||[]).filter(i => { const p = P.find(x => x.name===i.paper), e = p && edOf(p, i.city), ov = e && e.ov && e.ov[cat];
-  return CD_SIZE[i.paper] && !(ov && (ov.pkg || ov.cd!=null || ov.cc!=null)) && !(cat==="Recruitment" && e && e.appt); }).map(i => CD_SIZE[i.paper]);
+  return p && p.cdSize && !(ov && (ov.pkg || ov.cd!=null || ov.cc!=null)) && !(cat==="Recruitment" && e && e.appt); }).map(i => P.find(x => x.name===i.paper).cdSize);
  if (!l.length) return null;
- return l.some(x => x.w!==l[0].w) ? {conflict:true} : {w:l[0].w, minH:Math.max(...l.map(x=>x.minH))};
+ const ws = [...new Set(l.map(x => x.width).filter(x => x>0))]; if (ws.length>1) return {conflict:true};
+ return {w:ws[0]||0, minH:Math.max(2,...l.map(x=>x.minH))};
 }
 function cdSizeError(type, items, cat, w, h){
  const r = type==="cd" && cdSize(items, cat); if (!r) return "";
  if (r.conflict) return "These newspapers use different column widths. Book them in separate orders.";
- if (+w!==r.w) return "Width is fixed at "+r.w+" cm for this newspaper.";
+ if (r.w && +w!==r.w) return "Width is fixed at "+r.w+" cm for this newspaper.";
  return h>=r.minH && h<=52 ? "" : "Height must be "+r.minH+" to 52 cm.";
 }
 console.assert(cdSizeError("cd",[{paper:"Gujarat Samachar",city:"Ahmedabad"}],"Matrimonial",4,3)==="" && cdSizeError("cd",[{paper:"Gujarat Samachar",city:"Ahmedabad"}],"Matrimonial",4,2)!=="" && cdSizeError("cd",[{paper:"Sandesh",city:"Ahmedabad"}],"Matrimonial",3,4)!=="" && cdSizeError("cd",[{paper:"Divya Bhaskar",city:"Surat"}],"Property",4,5)!=="" && cdSizeError("cd",[{paper:"Sandesh",city:"Ahmedabad"}],"Matrimonial",3,5)==="", "classified display size rules");

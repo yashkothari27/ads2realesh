@@ -362,7 +362,8 @@ if (process.argv[2] === "--check") {
   assert.equal(checkBooking({ ...b, whatsapp: "9000000002" }).whatsapp, "9000000002");
   { const cd = (paper, w, h) => () => checkBooking({ ...b, type: "cd", cat: "Travel", sub: "Taxi and car rental", child: "", area: "", items: [{ paper, city: "Ahmedabad" }], w, h, text: "", file: "x" });
     assert.throws(cd("Gujarat Samachar", 3, 3), /fixed at 4/, "Gujarat Samachar width is fixed at 4"); assert.throws(cd("Gujarat Samachar", 4, 2), /3 to 52/, "Gujarat Samachar minimum height is 3");
-    assert.throws(cd("Sandesh", 3, 4), /5 to 52/, "Sandesh minimum height is 5"); assert.throws(cd("Divya Bhaskar", 4, 6), /fixed at 3/, "Divya Bhaskar width is fixed at 3"); assert.throws(cd("Times of India", 3, 4), /5 to 52/, "Times of India minimum height is 5"); }
+    assert.throws(cd("Sandesh", 3, 4), /5 to 52/, "Sandesh minimum height is 5"); { applyRates({ "Sandesh|cdSize.minH": 6 }); assert.throws(cd("Sandesh", 3, 5), /6 to 52/, "the admin can change the minimum height"); applyRates({}); assert.doesNotThrow(cd("Sandesh", 3, 5), "back to the card minimum"); }
+    assert.throws(cd("Divya Bhaskar", 4, 6), /fixed at 3/, "Divya Bhaskar width is fixed at 3"); assert.throws(cd("Times of India", 3, 4), /5 to 52/, "Times of India minimum height is 5"); }
   const exp = Date.now() + 60e3, tok = `${exp}.${otpSign("A@b.in", exp, "123456")}`;
   checkOtp("a@b.in", "123456", tok);
   assert.throws(() => checkOtp("a@b.in", "000000", tok), /Wrong/);
